@@ -33,7 +33,7 @@ detekt = "1.23.8"
 composeRules = "0.4.28"
 ktlintGradle = "14.2.0"
 kover = "0.9.11"
-dokka = "2.2.0"
+dokka = "2.3.0"
 
 [libraries]
 # Compose lint rules for detekt; 0.4.x is the last line targeting detekt 1.x (0.5+ needs detekt 2).
