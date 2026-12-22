@@ -30,6 +30,13 @@ object DatabaseMigrations {
         }
     }
 
+    /** Adds the module `position`; rows cached before the migration keep position 0 until the course is next refreshed. */
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE course_modules ADD COLUMN position INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
     /** All migrations in order, as passed to the database builder. */
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }

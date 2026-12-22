@@ -95,7 +95,7 @@ Details:
 
 Offline, the refresh is skipped. The cache is shown as is. `SyncCoursesUseCase` (pull-to-refresh) is the opposite: it fails fast with `DataError.Network` when offline. Downloaded files and the viewer cache are plain files in app-private storage, so they open without a network.
 
-Room is the source of truth. Its schema version is 4 (`WeBeepDatabase`). Migrations are in `DatabaseMigrations.ALL`. Release builds fall back to a destructive reset only on downgrade; debug builds also reset on a missing migration (`core/di/DatabaseModule.kt`).
+Room is the source of truth. Its schema version is 5 (`WeBeepDatabase`). Migrations are in `DatabaseMigrations.ALL`. Release builds fall back to a destructive reset only on downgrade; debug builds also reset on a missing migration (`core/di/DatabaseModule.kt`).
 
 ## Error model
 

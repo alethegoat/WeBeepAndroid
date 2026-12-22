@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Fixed
+
+- Course materials are listed in the order set by the teacher instead of by internal id; courses already cached are reordered the next time they are refreshed.
+
 ## [1.2.0] - 2026-11-13
 
 ### Added
