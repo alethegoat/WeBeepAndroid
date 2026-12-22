@@ -39,14 +39,14 @@ class DownloadWorker @AssistedInject constructor(
         // Also loads the session: WorkManager may have started the process just for this.
         tokenProvider.getToken() ?: return Result.failure()
         val partial = storage.open(file) ?: return Result.failure()
+        if (keepsStartingOver(partial)) return giveUp(partial)
 
         return when (val transfer = transfer(partial)) {
             TransferResult.Complete -> if (storage.commit(partial)) Result.success() else Result.failure()
             is TransferResult.Interrupted -> if (shouldRetry(transfer)) {
                 Result.retry()
             } else {
-                partial.discard()
-                Result.failure()
+                giveUp(partial)
             }
             TransferResult.Rejected -> Result.failure()
         }
@@ -66,9 +66,22 @@ class DownloadWorker @AssistedInject constructor(
         result
     }
 
-    // Attempts that move the transfer forward are not counted against it, up to a hard limit.
+    /**
+     * WorkManager cancels a run that lasts 10 minutes and always schedules another, so [shouldRetry] never sees it. That
+     * is fine while each run resumes; without a validator every run would download the same bytes again, for ever.
+     */
+    private suspend fun keepsStartingOver(partial: PartialFile): Boolean =
+        runAttemptCount >= MAX_ATTEMPTS_FROM_ZERO && partial.length() > 0 && !partial.isResumable()
+
+    // The count includes the runs WorkManager stopped, so what is already on disk decides which limit applies.
     private fun shouldRetry(transfer: TransferResult.Interrupted): Boolean =
-        runAttemptCount + 1 < MAX_ATTEMPTS && (transfer.madeProgress || runAttemptCount < MAX_ATTEMPTS_WITHOUT_PROGRESS)
+        runAttemptCount + 1 < MAX_ATTEMPTS && (transfer.resumable || runAttemptCount < MAX_ATTEMPTS_FROM_ZERO)
+
+    /** Fails, leaving on disk what a new request by the user can resume. */
+    private suspend fun giveUp(partial: PartialFile): Result {
+        if (!partial.isResumable()) partial.discard()
+        return Result.failure()
+    }
 
     /** The progress it publishes. */
     companion object {
@@ -80,6 +93,6 @@ class DownloadWorker @AssistedInject constructor(
 
         private const val PROGRESS_INTERVAL_MS = 500L
         private const val MAX_ATTEMPTS = 20
-        private const val MAX_ATTEMPTS_WITHOUT_PROGRESS = 5
+        private const val MAX_ATTEMPTS_FROM_ZERO = 5
     }
 }

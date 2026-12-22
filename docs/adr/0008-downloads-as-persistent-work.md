@@ -9,7 +9,7 @@ A download lived in a coroutine of the repository. Closing the app lost it, a dr
 ## Decision
 
 - Every download is a unique WorkManager work per Moodle file, with a network constraint and exponential backoff. A file is identified by its URL without token, query and Moodle's revision number.
-- It is not expedited and runs no foreground service. A foreground service would need a permission, a notification and a declared type, to protect transfers that are usually seconds long. WorkManager's 10-minute limit is harmless because the next run resumes.
+- It is not expedited and runs no foreground service. A foreground service would need a permission, a notification and a declared type, to protect transfers that are usually seconds long. WorkManager's 10-minute limit is harmless when the next run can resume; a file that cannot be resumed is given up after 5 runs instead of being downloaded from zero for ever.
 - A partial file is resumed with `Range` and `If-Range`. Moodle's PHP ignores `If-Range`, so the app also compares the `ETag` of a `206` with the stored one and checks where the range starts; on any mismatch it starts again. Without a strong `ETag` it never resumes, so two versions of a file are never joined.
 - A Room table records what is on the device and which Moodle file it is, without a foreign key to the course tables.
 - Because WorkManager stops workers asynchronously, a writer must still own its file for every step that creates, truncates or commits it.

@@ -50,7 +50,8 @@ class FileViewerViewModel @Inject constructor(
     private val initialFile = ViewerFile(
         url = MoodleFileUrlBuilder.stripAuthFromUrl(route.url),
         title = route.title,
-        mimeType = route.mimeType.orEmpty()
+        mimeType = route.mimeType.orEmpty(),
+        timeModified = route.timeModified
     )
     private val courseId: Int? = route.courseId
 

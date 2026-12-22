@@ -335,7 +335,7 @@ class CourseDetailViewModelTest {
 
             val effect = awaitItem() as CourseDetailEffect.OpenViewer
             assertEquals(
-                FileViewer(url = firstFile().fileUrl, title = "syllabus.pdf", mimeType = "application/pdf", courseId = 5),
+                FileViewer(firstFile().fileUrl, "syllabus.pdf", "application/pdf", courseId = 5, timeModified = 1000L),
                 effect.route
             )
         }

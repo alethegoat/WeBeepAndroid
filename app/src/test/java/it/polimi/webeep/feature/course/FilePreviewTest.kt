@@ -26,7 +26,7 @@ class FilePreviewTest {
         val target = previewTargetFor(file(url, mimeType = "application/pdf"), courseId = 5)
 
         assertEquals(
-            FilePreviewTarget.Viewer(FileViewer(url, "a.pdf", "application/pdf", courseId = 5)),
+            FilePreviewTarget.Viewer(FileViewer(url, "a.pdf", "application/pdf", courseId = 5, timeModified = 9L)),
             target
         )
     }
@@ -53,7 +53,7 @@ class FilePreviewTest {
     private fun file(url: String, mimeType: String? = null) = FileUiModel(
         filename = "a.pdf",
         filepath = "/",
-        download = DownloadableFile.of("https://example.com/f", "a.pdf"),
+        download = DownloadableFile.of("https://example.com/f", "a.pdf", timeModified = 9L),
         fileUrl = url,
         fileSize = 1L,
         mimeType = mimeType,

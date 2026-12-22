@@ -76,6 +76,8 @@ class DownloadRepositoryImpl internal constructor(
 
     override suspend fun downloadedCopy(file: DownloadableFile): File? = runCatchingCancellable { storage.copyOf(file.key) }.getOrNull()
 
+    override suspend fun currentCopy(file: DownloadableFile): File? = runCatchingCancellable { storage.currentCopyOf(file) }.getOrNull()
+
     override suspend fun clearAll() {
         runCatchingCancellable { workManager.cancelAllWorkByTag(TAG).await() }
         storage.clear()

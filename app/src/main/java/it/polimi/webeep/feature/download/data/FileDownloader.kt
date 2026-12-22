@@ -27,8 +27,8 @@ sealed interface TransferResult {
     /** The partial file holds the whole file. */
     data object Complete : TransferResult
 
-    /** Cut short by something that may pass; the partial file is kept when it can be resumed. */
-    data class Interrupted(val madeProgress: Boolean) : TransferResult
+    /** Cut short by something that may pass; [resumable] when the next attempt goes on from the bytes already on disk. */
+    data class Interrupted(val resumable: Boolean) : TransferResult
 
     /** Trying again would not help; nothing is left on disk. */
     data object Rejected : TransferResult
@@ -56,8 +56,6 @@ class FileDownloader @Inject constructor(private val client: OkHttpClient, @IoDi
     private data class Resume(val length: Long, val etag: String)
 
     private inner class Transfer(private val writer: PartialFile, private val onProgress: (Int?) -> Unit) {
-        private var written = 0L
-
         suspend fun run(): TransferResult {
             onProgress(null)
             return try {
@@ -68,7 +66,7 @@ class FileDownloader @Inject constructor(private val client: OkHttpClient, @IoDi
                 attempt(resume) ?: attempt(null) ?: reject()
             } catch (e: IOException) {
                 coroutineContext.ensureActive()
-                if (isOutOfSpace(e)) reject() else TransferResult.Interrupted(written > 0)
+                if (isOutOfSpace(e)) reject() else interrupted()
             } catch (_: IllegalArgumentException) {
                 reject()
             }
@@ -97,7 +95,7 @@ class FileDownloader @Inject constructor(private val client: OkHttpClient, @IoDi
                 code == HTTP_RANGE_NOT_SATISFIABLE -> restart()
                 // Moodle's PHP ignores If-Range, so a range of another version or from another offset must be caught here.
                 isPartial && (resume == null || !continues(response, resume)) -> restart()
-                isTransient(code) -> TransferResult.Interrupted(madeProgress = false)
+                isTransient(code) -> interrupted()
                 !response.isSuccessful -> reject()
                 else -> save(response, resume.takeIf { isPartial })
             }
@@ -107,6 +105,9 @@ class FileDownloader @Inject constructor(private val client: OkHttpClient, @IoDi
             writer.discard()
             return null
         }
+
+        private suspend fun interrupted(): TransferResult =
+            TransferResult.Interrupted(resumable = runCatchingCancellable { writer.isResumable() }.getOrDefault(false))
 
         private suspend fun reject(): TransferResult {
             runCatchingCancellable { writer.discard() }
@@ -132,7 +133,7 @@ class FileDownloader @Inject constructor(private val client: OkHttpClient, @IoDi
             }
             return if (total != null && writer.length() != total) {
                 writer.discard()
-                TransferResult.Interrupted(madeProgress = false)
+                TransferResult.Interrupted(resumable = false)
             } else {
                 TransferResult.Complete
             }
@@ -147,7 +148,6 @@ class FileDownloader @Inject constructor(private val client: OkHttpClient, @IoDi
                 coroutineContext.ensureActive()
                 output.write(buffer, 0, count)
                 position += count
-                written += count
                 val percent = total?.takeIf { it > 0 }?.let { (position * 100 / it).toInt().coerceIn(0, MAX_RUNNING_PERCENT) }
                 if (percent != reported) {
                     reported = percent

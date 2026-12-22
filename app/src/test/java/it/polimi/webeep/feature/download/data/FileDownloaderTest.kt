@@ -88,7 +88,7 @@ class FileDownloaderTest {
     /** Leaves a partial file of [CONTENT] with the validator "v1", and returns its length. */
     private fun interrupt(): Int {
         server.enqueue(cut())
-        assertEquals(TransferResult.Interrupted(madeProgress = true), download(open()))
+        assertEquals(TransferResult.Interrupted(resumable = true), download(open()))
         request()
         val length = partial().length().toInt()
         assertTrue(length in 1 until CONTENT.length)
@@ -167,7 +167,7 @@ class FileDownloaderTest {
     fun `without a strong validator there is no range request`() {
         listOf("W/\"v1\"", null).forEach { etag ->
             server.enqueue(cut(etag))
-            download(open())
+            assertEquals(TransferResult.Interrupted(resumable = false), download(open()))
             assertFalse(etagFile().exists())
             server.enqueue(response().build())
 
@@ -217,7 +217,7 @@ class FileDownloaderTest {
         val length = interrupt()
         server.enqueue(MockResponse.Builder().code(503).build())
 
-        assertEquals(TransferResult.Interrupted(madeProgress = false), download(open()))
+        assertEquals(TransferResult.Interrupted(resumable = true), download(open()))
 
         assertEquals(length.toLong(), partial().length())
         assertTrue(etagFile().exists())

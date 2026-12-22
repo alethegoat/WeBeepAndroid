@@ -85,6 +85,15 @@ class DownloadStorageTest {
     }
 
     @Test
+    fun `the current copy is found after the module was edited but not after the file changed`() = runBlocking {
+        val storage = env.storage()
+        storage.save(resourceFile(revision = 1, time = 100L), "saved")
+
+        assertEquals("saved", storage.currentCopyOf(resourceFile(revision = 2, time = 100L))!!.readText())
+        assertNull(storage.currentCopyOf(resourceFile(revision = 2, time = 200L)))
+    }
+
+    @Test
     fun `a discarded writer can neither commit nor write`() = runBlocking {
         val storage = env.storage()
         val file = resourceFile()

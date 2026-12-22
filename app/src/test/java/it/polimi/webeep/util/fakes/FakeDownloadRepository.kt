@@ -15,6 +15,9 @@ class FakeDownloadRepository : DownloadRepository {
     /** Copies on the device by file key. */
     val files = mutableMapOf<String, File>()
 
+    /** The subset of [files] that is outdated, by file key. */
+    val outdated = mutableSetOf<String>()
+
     var clears = 0
 
     override suspend fun enqueue(file: DownloadableFile) {
@@ -26,6 +29,8 @@ class FakeDownloadRepository : DownloadRepository {
     }
 
     override suspend fun downloadedCopy(file: DownloadableFile): File? = files[file.key]
+
+    override suspend fun currentCopy(file: DownloadableFile): File? = files[file.key]?.takeIf { file.key !in outdated }
 
     override suspend fun clearAll() {
         clears++

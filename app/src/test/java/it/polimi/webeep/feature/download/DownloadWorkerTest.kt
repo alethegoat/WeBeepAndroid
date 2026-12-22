@@ -39,14 +39,22 @@ class DownloadWorkerTest {
     fun tearDown() = env.close()
 
     /** The transfer writes a few bytes and ends as [result]. */
-    private fun transferEnds(result: TransferResult) {
+    private fun transferEnds(result: TransferResult, etag: String? = null) {
         coEvery { downloader.download(any(), any()) } coAnswers {
             val partial = firstArg<PartialFile>()
-            partial.openOutput(append = false).use { it.write("data".toByteArray()) }
+            partial.write(etag)
             secondArg<(Int?) -> Unit>().invoke(50)
             result
         }
     }
+
+    private suspend fun PartialFile.write(etag: String?) {
+        openOutput(append = false).use { it.write("data".toByteArray()) }
+        storeEtag(etag)
+    }
+
+    /** What a run stopped half way leaves behind. */
+    private fun leavePartial(etag: String?) = runBlocking { storage.open(file)!!.write(etag) }
 
     private fun run(attempt: Int = 0): ListenableWorker.Result = runBlocking {
         TestListenableWorkerBuilder<DownloadWorker>(env.context)
@@ -91,26 +99,52 @@ class DownloadWorkerTest {
 
     @Test
     fun `an interrupted transfer is retried and keeps its partial file`() {
-        transferEnds(TransferResult.Interrupted(madeProgress = false))
+        transferEnds(TransferResult.Interrupted(resumable = false))
 
         assertEquals(ListenableWorker.Result.retry(), run(attempt = 4))
         assertEquals(listOf("${file.localName}.part"), env.names())
     }
 
     @Test
-    fun `attempts without progress are limited`() {
-        transferEnds(TransferResult.Interrupted(madeProgress = false))
+    fun `attempts that start from zero are limited`() {
+        transferEnds(TransferResult.Interrupted(resumable = false))
 
         assertEquals(ListenableWorker.Result.failure(), run(attempt = 5))
         assertTrue(env.names().isEmpty())
     }
 
     @Test
-    fun `attempts with progress go on up to the hard limit`() {
-        transferEnds(TransferResult.Interrupted(madeProgress = true))
+    fun `a resumable transfer goes on up to the hard limit and stays on disk`() {
+        transferEnds(TransferResult.Interrupted(resumable = true), etag = "\"v1\"")
 
         assertEquals(ListenableWorker.Result.retry(), run(attempt = 18))
         assertEquals(ListenableWorker.Result.failure(), run(attempt = 19))
+        assertEquals(setOf("${file.localName}.part", "${file.localName}.part.etag"), env.names().toSet())
+    }
+
+    @Test
+    fun `a file that cannot be resumed is not downloaded from zero for ever`() {
+        leavePartial(etag = null)
+
+        assertEquals(ListenableWorker.Result.failure(), run(attempt = 5))
+
+        coVerify(exactly = 0) { downloader.download(any(), any()) }
+        assertTrue(env.names().isEmpty())
+    }
+
+    @Test
+    fun `runs stopped by the system do not end a transfer that can be resumed`() {
+        leavePartial(etag = "\"v1\"")
+        transferEnds(TransferResult.Complete)
+
+        assertEquals(ListenableWorker.Result.success(), run(attempt = 30))
+    }
+
+    @Test
+    fun `runs stopped before the first byte do not end the download`() {
+        transferEnds(TransferResult.Complete)
+
+        assertEquals(ListenableWorker.Result.success(), run(attempt = 30))
     }
 
     @Test

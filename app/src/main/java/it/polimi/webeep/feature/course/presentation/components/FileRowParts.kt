@@ -134,7 +134,7 @@ internal fun RowLabels(title: String, meta: String?, modifier: Modifier = Modifi
                 text = meta,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

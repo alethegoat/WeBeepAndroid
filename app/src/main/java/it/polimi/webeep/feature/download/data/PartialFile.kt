@@ -22,6 +22,9 @@ class PartialFile internal constructor(
     /** The validator of the version the partial file belongs to, when the server gave a strong one. */
     suspend fun etag(): String? = storage.owned(this) { etagFile.takeIf { it.isFile }?.readText()?.takeIf { it.isNotBlank() } }
 
+    /** Whether there are bytes on disk and the validator needed to go on from them. */
+    suspend fun isResumable(): Boolean = length() > 0 && etag() != null
+
     /** Remembers [etag] for the bytes about to be written; null forgets any earlier one. */
     suspend fun storeEtag(etag: String?) {
         storage.owned(this) {

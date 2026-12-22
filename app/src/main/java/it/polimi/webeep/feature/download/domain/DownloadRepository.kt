@@ -22,6 +22,9 @@ interface DownloadRepository {
     /** The finished copy of [file] on the device, current or not; null when there is none. */
     suspend fun downloadedCopy(file: DownloadableFile): File?
 
+    /** The finished copy of the version [file] describes; null when there is none or it is outdated. */
+    suspend fun currentCopy(file: DownloadableFile): File?
+
     /** Stops every download and deletes all downloaded files. Used when a session ends. */
     suspend fun clearAll()
 }

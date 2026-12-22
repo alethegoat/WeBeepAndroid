@@ -147,10 +147,16 @@ class DownloadStorage internal constructor(
     }
 
     /** The finished copy of the Moodle file [fileKey], whatever its version. */
-    suspend fun copyOf(fileKey: String): File? {
+    suspend fun copyOf(fileKey: String): File? = findCopy(fileKey) { true }
+
+    /** The finished copy of the version [file] describes, under whatever name it was saved. */
+    suspend fun currentCopyOf(file: DownloadableFile): File? = findCopy(file.key) { it.toCopy()?.isCurrentFor(file) == true }
+
+    private suspend fun findCopy(fileKey: String, matches: (DownloadEntity) -> Boolean): File? {
         reconcile()
         return withContext(ioDispatcher) {
             downloadDao.findByKey(fileKey)
+                .filter(matches)
                 .mapNotNull { containedChild(it.localName) }
                 .firstOrNull { it.isFile && it.length() > 0 }
         }
@@ -159,9 +165,11 @@ class DownloadStorage internal constructor(
     /** Copies on the device by file key, following the record. */
     fun observeCopies(): Flow<Map<String, DownloadedCopy>> = downloadDao.observeAll().map { rows ->
         rows.sortedBy { it.downloadedAt }
-            .mapNotNull { row -> row.fileKey?.let { DownloadedCopy(it, row.localName, row.sizeBytes, row.timeModified) } }
+            .mapNotNull { it.toCopy() }
             .associateBy { it.key }
     }
+
+    private fun DownloadEntity.toCopy(): DownloadedCopy? = fileKey?.let { DownloadedCopy(it, localName, sizeBytes, timeModified) }
 
     internal suspend fun <T> owned(partial: PartialFile, block: () -> T): T = locked {
         val owner = owners[partial.file.localName]
