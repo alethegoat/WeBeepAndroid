@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- New graphics: file icons that tell the types apart, a cover of its own for every course, drawings for empty and error screens and a short splash animation (Android 12+).
+
 ### Changed
 
 - Colours are easier to read, especially in the light theme, the dark theme stays in the same blue family, and the system's high-contrast setting is honoured (Android 14+).

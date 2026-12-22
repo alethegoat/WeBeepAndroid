@@ -1,20 +1,13 @@
 package it.polimi.webeep.feature.course.presentation.components
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.GroupedListItem
+import it.polimi.webeep.core.ui.icons.FileKind
 import it.polimi.webeep.core.ui.theme.WeBeepColors
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
@@ -94,10 +88,10 @@ internal fun ModuleItemRow(
 }
 
 private fun moduleIconAndColor(kind: ModuleKind, module: ModuleUiModel, colors: WeBeepColors): Pair<ImageVector, Color> = when (kind) {
-    ModuleKind.FOLDER -> Icons.Rounded.Folder to colors.fileFolder
-    ModuleKind.LINK -> Icons.Rounded.Link to colors.fileLink
+    ModuleKind.FOLDER -> fileIconAndColor(FileKind.Folder, colors)
+    ModuleKind.LINK -> fileIconAndColor(FileKind.Link, colors)
     ModuleKind.SINGLE_FILE -> fileIconAndColor(module.files.first().filename, colors)
-    ModuleKind.MULTI_FILE, ModuleKind.OTHER -> Icons.Rounded.Description to colors.fileGeneric
+    ModuleKind.MULTI_FILE, ModuleKind.OTHER -> fileIconAndColor(FileKind.Generic, colors)
 }
 
 @Composable
@@ -120,8 +114,11 @@ private fun ModuleMainRow(
                 top = WeBeepSpacing.xxs,
                 bottom = WeBeepSpacing.xxs
             )
+            // Rows without a button are as tall as the others.
+            .heightIn(min = WeBeepSpacing.touchTarget)
     ) {
-        FileTypeIcon(icon = icon, tint = tint)
+        // A link that opens a preview says so through its icon.
+        FileTypeIcon(icon = icon, tint = tint, contentDescription = if (hasLinkPreview) stringResource(R.string.cd_preview) else null)
         Spacer(modifier = Modifier.width(WeBeepSpacing.sm))
         RowLabels(
             title = module.name,
@@ -130,7 +127,6 @@ private fun ModuleMainRow(
         )
         ModuleTrailing(
             item = item,
-            hasLinkPreview = hasLinkPreview,
             onDownloadClick = onDownloadClick,
             onOpenClick = onOpenClick
         )
@@ -138,12 +134,7 @@ private fun ModuleMainRow(
 }
 
 @Composable
-private fun ModuleTrailing(
-    item: CourseListItem.Module,
-    hasLinkPreview: Boolean,
-    onDownloadClick: (FileUiModel) -> Unit,
-    onOpenClick: (FileUiModel) -> Unit
-) {
+private fun ModuleTrailing(item: CourseListItem.Module, onDownloadClick: (FileUiModel) -> Unit, onOpenClick: (FileUiModel) -> Unit) {
     when {
         item.kind == ModuleKind.FOLDER -> ExpandChevron(
             expanded = item.isFolderExpanded,
@@ -157,17 +148,6 @@ private fun ModuleTrailing(
                 state = file.downloadState,
                 onDownloadClick = { onDownloadClick(file) },
                 onOpenClick = { onOpenClick(file) }
-            )
-        }
-        hasLinkPreview -> Box(
-            modifier = Modifier.size(WeBeepSpacing.touchTarget),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Visibility,
-                contentDescription = stringResource(R.string.cd_preview),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(RowIconSize)
             )
         }
     }

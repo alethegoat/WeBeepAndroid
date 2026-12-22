@@ -78,6 +78,7 @@ class ColorContrastTest {
             Pairing("secondary on its progress track", scheme.secondary, scheme.surfaceContainerHighest, GRAPHICS) +
             iconPairs(scheme, colors) +
             gradientPairs(scheme) +
+            coverPairs(colors) +
             Pairing("favouriteOnMedia on the worst photo", colors.favouriteOnMedia, worstPhoto, GRAPHICS) +
             Pairing("onMedia star outline on the worst photo", colors.onMedia, worstPhoto, GRAPHICS)
     }
@@ -113,6 +114,8 @@ class ColorContrastTest {
             "fileZip" to colors.fileZip,
             "fileFolder" to colors.fileFolder,
             "fileLink" to colors.fileLink,
+            "fileMedia" to colors.fileMedia,
+            "fileCode" to colors.fileCode,
             "fileGeneric" to colors.fileGeneric
         )
         val tiles = files.flatMap { (name, color) ->
@@ -123,18 +126,31 @@ class ColorContrastTest {
         return on(rowSurfaces, files + ("favourite" to colors.favourite), GRAPHICS) + tiles
     }
 
+    /** Initials on a course cover: over the gradient and over its pattern, at the strongest the cover draws it. */
+    private fun coverPairs(colors: WeBeepColors): List<Pairing> {
+        assertEquals(CourseArtFamily.entries.size, colors.courseCovers.size)
+        return colors.courseCovers.zip(CourseArtFamily.entries).flatMap { (cover, family) ->
+            val gradient = listOf("start" to cover.start, "middle" to lerpSrgb(cover.start, cover.end, 0.5f), "end" to cover.end)
+            val patterned = gradient.map { (name, color) ->
+                "pattern over $name" to cover.pattern.copy(alpha = COURSE_PATTERN_MAX_ALPHA).compositeOver(color)
+            }
+            (gradient + patterned).map { (name, color) -> Pairing("$family cover text on $name", cover.content, color, TEXT) }
+        }
+    }
+
     /** The login button paints its label over a gradient, interpolated in sRGB. */
     private fun gradientPairs(scheme: ColorScheme) = (0..GRADIENT_STEPS).map { step ->
         val fraction = step / GRADIENT_STEPS.toFloat()
-        val from = scheme.primary
-        val to = scheme.secondary
-        val color = Color(
-            red = from.red + (to.red - from.red) * fraction,
-            green = from.green + (to.green - from.green) * fraction,
-            blue = from.blue + (to.blue - from.blue) * fraction
-        )
+        val color = lerpSrgb(scheme.primary, scheme.secondary, fraction)
         Pairing("onPrimary on the gradient at $step/$GRADIENT_STEPS", scheme.onPrimary, color, TEXT)
     }
+
+    /** Gradients are interpolated in sRGB, unlike Compose's `lerp`. */
+    private fun lerpSrgb(from: Color, to: Color, fraction: Float) = Color(
+        red = from.red + (to.red - from.red) * fraction,
+        green = from.green + (to.green - from.green) * fraction,
+        blue = from.blue + (to.blue - from.blue) * fraction
+    )
 
     private fun highContrastPairs(scheme: ColorScheme) = on(surfaces(scheme), textColors(scheme), HIGH_CONTRAST_TEXT) +
         on(surfaces(scheme), listOf("outline" to scheme.outline), TEXT)
