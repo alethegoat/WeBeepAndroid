@@ -31,7 +31,7 @@ appcompat = "1.8.0"
 coreSplashscreen = "1.2.0"
 detekt = "1.23.8"
 composeRules = "0.4.28"
-ktlintGradle = "14.2.0"
+ktlintGradle = "15.0.1"
 kover = "0.9.11"
 dokka = "2.2.0"
 
