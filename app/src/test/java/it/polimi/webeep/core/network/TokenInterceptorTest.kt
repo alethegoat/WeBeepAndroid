@@ -10,6 +10,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,6 +34,8 @@ class TokenInterceptorTest {
         every { tokenProvider.getTokenSync() } returns "test-token"
 
         client = OkHttpClient.Builder()
+            // Otherwise OkHttp resends by itself after a dropped connection, which hides how many calls the interceptor made.
+            .retryOnConnectionFailure(false)
             .addInterceptor(TokenInterceptor(tokenProvider, mockWebServer.hostName))
             .build()
     }
@@ -94,7 +97,7 @@ class TokenInterceptorTest {
         untrustedClient.newCall(formPost("/webservice/rest/server.php", "wsfunction=f")).execute().close()
 
         assertFalse(mockWebServer.takeRequest().body.readUtf8().contains("wstoken"))
-        verify(exactly = 0) { tokenProvider.clearSessionSync() }
+        verify(exactly = 0) { tokenProvider.expireSessionSync(any()) }
     }
 
     @Test
@@ -103,7 +106,7 @@ class TokenInterceptorTest {
 
         client.newCall(formPost("/webservice/rest/server.php", "wsfunction=f")).execute().close()
 
-        verify { tokenProvider.clearSessionSync() }
+        verify(exactly = 1) { tokenProvider.expireSessionSync("test-token") }
     }
 
     @Test
@@ -118,7 +121,7 @@ class TokenInterceptorTest {
 
         val recorded = mockWebServer.takeRequest()
         assertNull(recorded.requestUrl?.queryParameter("wstoken"))
-        verify(exactly = 0) { tokenProvider.clearSessionSync() }
+        verify(exactly = 0) { tokenProvider.expireSessionSync(any()) }
     }
 
     @Test
@@ -134,7 +137,7 @@ class TokenInterceptorTest {
             assertEquals(401, response.code)
         }
 
-        verify(exactly = 0) { tokenProvider.clearSessionSync() }
+        verify(exactly = 0) { tokenProvider.expireSessionSync(any()) }
     }
 
     @Test
@@ -149,7 +152,7 @@ class TokenInterceptorTest {
             assertTrue(response.isSuccessful)
         }
 
-        verify { tokenProvider.clearSessionSync() }
+        verify(exactly = 1) { tokenProvider.expireSessionSync("test-token") }
     }
 
     private fun proceededRequest(url: String): Request {
@@ -180,5 +183,146 @@ class TokenInterceptorTest {
 
         val buffer = okio.Buffer().also { sent.body!!.writeTo(it) }
         assertTrue(buffer.readUtf8().contains("wstoken=test-token"))
+    }
+
+    private val denied = """{"exception":"webservice_access_exception","errorcode":"accessexception"}"""
+    private val rejected = """{"exception":"moodle_exception","errorcode":"invalidtoken"}"""
+    private val restPath = "/webservice/rest/server.php"
+
+    private fun call(form: String = "wsfunction=f"): Pair<Int, String> =
+        client.newCall(formPost(restPath, form)).execute().use { it.code to it.body.string() }
+
+    private fun assertDenialKept(first: MockResponse, confirmation: MockResponse) {
+        mockWebServer.enqueue(first)
+        mockWebServer.enqueue(confirmation)
+
+        val (code, body) = call()
+
+        assertEquals(denied, body)
+        assertTrue(code == 200 || code == 403)
+        assertEquals(2, mockWebServer.requestCount)
+        verify(exactly = 0) { tokenProvider.expireSessionSync(any()) }
+    }
+
+    @Test
+    fun `keeps the session when an accessexception is not confirmed by site info`() {
+        assertDenialKept(MockResponse().setBody(denied), MockResponse().setBody("""{"sitename":"WeBeep"}"""))
+
+        mockWebServer.takeRequest()
+        val confirmation = mockWebServer.takeRequest()
+        assertEquals("POST", confirmation.method)
+        assertEquals(restPath, confirmation.path)
+        assertEquals(
+            "wstoken=test-token&wsfunction=core_webservice_get_site_info&moodlewsrestformat=json",
+            confirmation.body.readUtf8()
+        )
+    }
+
+    @Test
+    fun `expires the session when the confirmation answers invalidtoken`() {
+        mockWebServer.enqueue(MockResponse().setBody(denied))
+        mockWebServer.enqueue(MockResponse().setBody(rejected))
+
+        val (_, body) = call()
+
+        assertEquals(rejected, body)
+        assertEquals(2, mockWebServer.requestCount)
+        verify(exactly = 1) { tokenProvider.expireSessionSync("test-token") }
+    }
+
+    @Test
+    fun `expires the session when the confirmation answers 401`() {
+        mockWebServer.enqueue(MockResponse().setBody(denied))
+        mockWebServer.enqueue(MockResponse().setResponseCode(401))
+
+        val (code, _) = call()
+
+        assertEquals(401, code)
+        verify(exactly = 1) { tokenProvider.expireSessionSync("test-token") }
+    }
+
+    @Test
+    fun `keeps the session and confirms only once when access is denied twice`() {
+        assertDenialKept(MockResponse().setBody(denied), MockResponse().setBody(denied))
+    }
+
+    @Test
+    fun `keeps the session when the connection drops during the confirmation`() {
+        assertDenialKept(MockResponse().setBody(denied), MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+    }
+
+    @Test
+    fun `keeps the session when the confirmation fails with a server error`() {
+        assertDenialKept(MockResponse().setBody(denied), MockResponse().setResponseCode(503))
+    }
+
+    @Test
+    fun `confirms an accessexception sent with 403`() {
+        assertDenialKept(MockResponse().setResponseCode(403).setBody(denied), MockResponse().setBody("""{"sitename":"WeBeep"}"""))
+    }
+
+    @Test
+    fun `expires the session on a single invalidtoken answer`() {
+        mockWebServer.enqueue(MockResponse().setBody(rejected))
+
+        call()
+
+        assertEquals(1, mockWebServer.requestCount)
+        verify(exactly = 1) { tokenProvider.expireSessionSync("test-token") }
+    }
+
+    @Test
+    fun `a rejected explicit token never ends the stored session`() {
+        mockWebServer.enqueue(MockResponse().setBody(rejected))
+
+        call("wstoken=explicit&wsfunction=f")
+
+        verify(exactly = 1) { tokenProvider.expireSessionSync("explicit") }
+        verify(exactly = 0) { tokenProvider.expireSessionSync("test-token") }
+    }
+
+    @Test
+    fun `passes the sent token url-decoded`() {
+        every { tokenProvider.getTokenSync() } returns "a+b/c="
+        mockWebServer.enqueue(MockResponse().setBody(denied))
+        mockWebServer.enqueue(MockResponse().setBody(rejected))
+
+        call()
+
+        repeat(2) { assertTrue(mockWebServer.takeRequest().body.readUtf8().contains("wstoken=a%2Bb%2Fc%3D")) }
+        verify(exactly = 1) { tokenProvider.expireSessionSync("a+b/c=") }
+    }
+
+    @Test
+    fun `expires nothing when no token was sent`() {
+        every { tokenProvider.getTokenSync() } returns null
+        mockWebServer.enqueue(MockResponse().setResponseCode(401))
+        mockWebServer.enqueue(MockResponse().setBody(denied))
+
+        call()
+        call()
+
+        assertEquals(2, mockWebServer.requestCount)
+        verify(exactly = 0) { tokenProvider.expireSessionSync(any()) }
+    }
+
+    @Test
+    fun `ignores a 403 without markers`() {
+        mockWebServer.enqueue(MockResponse().setResponseCode(403).setBody("Forbidden"))
+
+        call()
+
+        assertEquals(1, mockWebServer.requestCount)
+        verify(exactly = 0) { tokenProvider.expireSessionSync(any()) }
+    }
+
+    @Test
+    fun `ignores auth markers outside the rest path`() {
+        mockWebServer.enqueue(MockResponse().setResponseCode(403).setBody(denied))
+
+        client.newCall(formPost("/other", "wstoken=test-token")).execute().close()
+
+        assertEquals(1, mockWebServer.requestCount)
+        verify(exactly = 0) { tokenProvider.expireSessionSync(any()) }
     }
 }

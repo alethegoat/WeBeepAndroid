@@ -18,7 +18,7 @@ class FakeTokenProvider : TokenProvider {
     override suspend fun getToken(): String? = token
     override suspend fun getUserId(): Int? = null
     override suspend fun clearAll() = Unit
-    override fun clearSessionSync() = Unit
+    override fun expireSessionSync(rejectedToken: String) = Unit
     override suspend fun savePendingPassport(passport: String) {
         passports.add(passport)
     }

@@ -11,6 +11,7 @@ class DataErrorMessagesTest {
     fun `every error has a localized message`() {
         assertEquals(R.string.error_data_network, DataError.Network.toMessageRes())
         assertEquals(R.string.error_session_expired, DataError.Unauthorized.toMessageRes())
+        assertEquals(R.string.error_data_forbidden, DataError.Forbidden.toMessageRes())
         assertEquals(R.string.error_data_server, DataError.Server("x").toMessageRes())
         assertEquals(R.string.error_data_storage, DataError.Storage.toMessageRes())
         assertEquals(R.string.error_data_unknown, DataError.Unknown.toMessageRes())

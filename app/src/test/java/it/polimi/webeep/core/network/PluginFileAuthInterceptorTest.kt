@@ -46,7 +46,7 @@ class PluginFileAuthInterceptorTest {
 
         val recorded = server.takeRequest()
         assertEquals("file-token", recorded.requestUrl?.queryParameter("token"))
-        verify(exactly = 0) { tokenProvider.clearSessionSync() }
+        verify(exactly = 0) { tokenProvider.expireSessionSync(any()) }
     }
 
     @Test

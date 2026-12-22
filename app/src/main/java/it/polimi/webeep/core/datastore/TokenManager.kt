@@ -122,8 +122,13 @@ class TokenManager internal constructor(
         }
     }
 
-    override fun clearSessionSync() {
-        clearInternal()
+    override fun expireSessionSync(rejectedToken: String) {
+        // Compare and clear under one lock, so a login cannot slip in between.
+        synchronized(clearLock) {
+            loadIfNeeded()
+            if (record.token != rejectedToken) return
+            clearInternal()
+        }
     }
 
     // The passport calls encrypt and write to disk: they run on IO because the login screen calls them from the main thread.

@@ -75,8 +75,8 @@ Moodle REST (webservice/rest/server.php)
 
 Details:
 
-- `MoodleApiService` has three calls: `getSiteInfo`, `getEnrolledCourses`, `getCourseContents`. Requests are `POST` forms. `TokenInterceptor` adds `wstoken` to the form body for the trusted host (`MoodleFileUrlBuilder.TRUSTED_HOST`). It also clears the session on 401, or on a 403/200 body that carries `invalidtoken` or `accessexception`.
-- `RetryInterceptor` retries only idempotent methods and POSTs marked read-only by `MoodleApiServiceImpl.READ_ONLY_WS_HEADER`, up to 3 attempts with backoff.
+- `MoodleApiService` has three calls: `getSiteInfo`, `getEnrolledCourses`, `getCourseContents`. Requests are `POST` forms. `TokenInterceptor` adds `wstoken` to the form body for the trusted host (`MoodleFileUrlBuilder.TRUSTED_HOST`). It ends the session only when the token actually sent is rejected (401, or a 2xx/403 body with `invalidtoken`) and is still the current one. `accessexception` can also be a plain permission denial, so it is first confirmed with one `core_webservice_get_site_info` call: an expired token answers `invalidtoken` to it.
+- `RetryInterceptor` retries only idempotent methods and POSTs marked read-only by `MoodleApiServiceImpl.READ_ONLY_WS_HEADER`, up to 3 attempts, on network errors, 429 and 5xx. It waits as `Retry-After` asks (beyond 10 s it returns the response), otherwise it backs off with jitter. Protocol and certificate failures are not retried. REST calls have a 60 s overall timeout covering all attempts; file downloads have none.
 - `PluginFileAuthInterceptor` appends `token=` to `pluginfile.php` file requests, because Moodle requires it there. `NoStoreAuthCacheInterceptor` marks such responses `no-store` so they never reach the OkHttp disk cache.
 - Moodle errors in a 200 response become `MoodleException`. `toDataError()` (`core/common/DataErrorMapper.kt`) classifies them.
 - The dashboard follows the same shape: `DashboardRepositoryImpl.syncCourses` maps `CourseDto` to `CourseEntity` and calls `CourseDao.replaceAllCourses`. `GetCoursesUseCase` wraps it in `cacheThenRefresh`.
@@ -100,7 +100,7 @@ Room is the source of truth. Its schema version is 5 (`WeBeepDatabase`). Migrati
 ## Error model
 
 - `Resource<T>` is `Success(data)` or `Error(error: DataError, throwable)`.
-- `DataError` is `Network`, `Unauthorized`, `Server(errorCode)`, `Storage` or `Unknown`.
+- `DataError` is `Network`, `Unauthorized`, `Forbidden`, `Server(errorCode)`, `Storage` or `Unknown`.
 - Data-layer calls return `Resource` through `resourceOf { ... }`. It maps any `Exception` with `toDataError()` and keeps the throwable for logging.
 - The UI never shows exception text. `DataError.toMessageRes()` (`core/ui/util/DataErrorMessages.kt`) maps each case to a string resource. The file viewer has its own finer mapping, `DataError.toViewerError()` in `feature/fileviewer/presentation/FileContentState.kt`. Login uses `LoginError` and `LoginErrorMapper`.
 - **Cancellation rule.** `resourceOf` rethrows `CancellationException`. Best-effort code that does not return a `Resource` uses `runCatchingCancellable`, which also rethrows it. Never use `runCatching` around suspending code, and never catch `Exception` without rethrowing cancellation.

@@ -86,12 +86,12 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `clearSessionSync clears all token data synchronously`() = runBlocking {
+    fun `expireSessionSync clears all token data synchronously`() = runBlocking {
         // Given
         tokenManager.saveAuthData("token", 1)
 
         // When
-        tokenManager.clearSessionSync()
+        tokenManager.expireSessionSync("token")
 
         // Then
         assertNull("Token sincrono deve essere null", tokenManager.getTokenSync())

@@ -38,8 +38,12 @@ interface TokenProvider {
     /** Erases the whole stored session (token, user id and pending passports). Idempotent. */
     suspend fun clearAll()
 
-    /** Same as [clearAll] for threads that cannot suspend, such as an interceptor that just saw a 401. Idempotent. */
-    fun clearSessionSync()
+    /**
+     * For threads that cannot suspend, such as an interceptor that just saw the server reject a token.
+     * Erases the whole stored session only if [rejectedToken] is still the current token, so a late answer
+     * to a request made with an older or explicit token cannot end a newer session. Idempotent.
+     */
+    fun expireSessionSync(rejectedToken: String)
 
     /**
      * Remembers an SSO passport sent to the login page, so the callback can later be checked against it.

@@ -7,6 +7,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Fixed
 
 - Course materials are listed in the order set by the teacher instead of by internal id; courses already cached are reordered the next time they are refreshed.
+- A permission denied by WeBeep on a single request no longer signs the user out and deletes the local data; only a rejected token does.
+- A late answer to a request made with an older token no longer ends the current session.
+- Network retries respect the server's `Retry-After` and are spread randomly, and WeBeep requests give up after 60 seconds in total.
 
 ## [1.2.0] - 2026-11-13
 

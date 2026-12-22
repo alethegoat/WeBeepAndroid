@@ -39,6 +39,7 @@ object NetworkModule {
     private const val CONNECT_TIMEOUT_SECONDS = 30L
     private const val READ_TIMEOUT_SECONDS = 30L
     private const val WRITE_TIMEOUT_SECONDS = 30L
+    private const val REST_CALL_TIMEOUT_SECONDS = 60L
     private const val HTTP_CACHE_SIZE_BYTES = 10L * 1024L * 1024L
 
     /** HTTP logging at body level in debug builds only; every line goes through `LogRedactor` first. */
@@ -102,12 +103,18 @@ object NetworkModule {
             .build()
     }
 
-    /** Ktor client that delegates to the shared [OkHttpClient], so it gets the same auth, retry and cache behavior. */
+    /**
+     * Ktor client for the REST API. It uses a client derived from the shared [OkHttpClient], which keeps the same pool, cache
+     * and interceptors, and adds an overall limit that covers all retries. File downloads use the base client, which has none,
+     * because a large file may legitimately take longer.
+     */
     @Provides
     @Singleton
     fun provideKtorHttpClient(okHttpClient: OkHttpClient): HttpClient = HttpClient(OkHttp) {
         engine {
-            preconfigured = okHttpClient
+            preconfigured = okHttpClient.newBuilder()
+                .callTimeout(REST_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .build()
         }
         defaultRequest {
             url(BASE_URL)
