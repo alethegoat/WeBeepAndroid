@@ -8,6 +8,7 @@ import it.polimi.webeep.core.database.entity.DownloadEntity
 import it.polimi.webeep.core.database.entity.ModuleContentEntity
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import java.io.File
+import java.io.RandomAccessFile
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -142,17 +143,82 @@ class DownloadStorageTest {
     }
 
     @Test
-    fun `eviction removes the record of the files it deletes`() = runBlocking {
-        val storage = env.storage(maxBytes = 6L)
-        val first = resourceFile(id = 1)
-        val second = resourceFile(id = 2)
+    fun `saving a file never deletes others, however much they take`() = runBlocking {
+        val storage = env.storage()
+        env.directory.mkdirs()
+        // Sparse: larger than the budget older versions enforced, without writing it.
+        RandomAccessFile(File(env.directory, "big.bin"), "rw").use { it.setLength(600L * 1024L * 1024L) }
+        storage.save(resourceFile(id = 1), "1111")
 
-        storage.save(first, "1111")
-        File(env.directory, first.localName).setLastModified(1_000L)
-        storage.save(second, "2222")
+        storage.save(resourceFile(id = 2), "2222")
 
-        assertEquals(listOf(second.localName), env.names())
-        assertEquals(listOf(second.localName), env.dao.getAll().map { it.localName })
+        assertEquals(3, env.names().size)
+        assertEquals(3, env.dao.getAll().size)
+    }
+
+    @Test
+    fun `deleting removes only the files and records asked for`() = runBlocking {
+        val storage = env.storage()
+        val gone = resourceFile(id = 1)
+        val kept = resourceFile(id = 2)
+        storage.save(gone)
+        storage.save(kept)
+
+        storage.delete(listOf(gone.localName))
+
+        assertEquals(listOf(kept.localName), env.names())
+        assertEquals(listOf(kept.localName), env.dao.getAll().map { it.localName })
+    }
+
+    @Test
+    fun `deleting a hostile name stays inside the directory`() = runBlocking {
+        val storage = env.storage()
+        storage.save(resourceFile())
+        val outside = File(env.context.filesDir, "outside").apply { writeText("keep") }
+
+        storage.delete(listOf("../outside", "..", ".", ""))
+
+        assertTrue(outside.exists())
+        assertEquals(1, env.names().size)
+        assertEquals(1, env.dao.getAll().size)
+    }
+
+    @Test
+    fun `a running download survives a deletion`() = runBlocking {
+        val storage = env.storage()
+        val old = resourceFile(time = 100L)
+        storage.save(old, "old")
+        val partial = storage.open(resourceFile(revision = 2, time = 200L))!!
+        partial.openOutput(append = false).use { it.write(1) }
+
+        storage.delete(listOf(old.localName, partial.part.name))
+
+        assertEquals(listOf(partial.part.name), env.names())
+        assertTrue(storage.commit(partial))
+    }
+
+    @Test
+    fun `more records than one statement can take are deleted`() = runBlocking {
+        val storage = env.storage()
+        env.directory.mkdirs()
+        val names = (1..1_200).map { "file$it" }
+        names.forEach { File(env.directory, it).writeText("x") }
+        storage.reconcile()
+
+        storage.delete(names)
+
+        assertTrue(env.names().isEmpty())
+        assertTrue(env.dao.getAll().isEmpty())
+    }
+
+    @Test
+    fun `available space keeps a margin and is never negative`() = runBlocking {
+        val storage = env.storage()
+
+        env.freeSpace = FREE_SPACE_MARGIN_BYTES + 5L
+        assertEquals(5L, storage.availableSpace())
+        env.freeSpace = 1L
+        assertEquals(0L, storage.availableSpace())
     }
 
     @Test

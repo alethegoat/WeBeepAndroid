@@ -29,6 +29,8 @@ import it.polimi.webeep.core.ui.components.GroupedListItem
 import it.polimi.webeep.core.ui.theme.WeBeepColors
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
+import it.polimi.webeep.feature.course.presentation.BulkAction
+import it.polimi.webeep.feature.course.presentation.CourseDetailAction
 import it.polimi.webeep.feature.course.presentation.CourseListItem
 import it.polimi.webeep.feature.course.presentation.FileUiModel
 import it.polimi.webeep.feature.course.presentation.ModuleKind
@@ -48,6 +50,8 @@ private val RowTextInset = WeBeepSpacing.md + FileIconContainerSize + WeBeepSpac
 internal fun ModuleItemRow(
     item: CourseListItem.Module,
     downloadState: DownloadState,
+    bulkAction: BulkAction,
+    onAction: (CourseDetailAction) -> Unit,
     onToggleFolder: (String) -> Unit,
     onPreviewClick: (FileUiModel) -> Unit,
     onDownloadClick: (FileUiModel) -> Unit,
@@ -80,6 +84,8 @@ internal fun ModuleItemRow(
             ModuleMainRow(
                 item = item,
                 downloadState = downloadState,
+                bulkAction = bulkAction,
+                onAction = onAction,
                 icon = moduleIcon,
                 tint = moduleColor,
                 hasLinkPreview = hasLinkPreview,
@@ -110,6 +116,8 @@ private fun moduleIconAndColor(kind: ModuleKind, module: ModuleUiModel, colors: 
 private fun ModuleMainRow(
     item: CourseListItem.Module,
     downloadState: DownloadState,
+    bulkAction: BulkAction,
+    onAction: (CourseDetailAction) -> Unit,
     icon: ImageVector,
     tint: Color,
     hasLinkPreview: Boolean,
@@ -136,6 +144,8 @@ private fun ModuleMainRow(
             meta = if (item.kind == ModuleKind.SINGLE_FILE) fileMeta(module.files.first().formattedSize, downloadState) else null,
             modifier = Modifier.weight(1f)
         )
+        // Only folders have files to act on together.
+        BulkActionButton(action = bulkAction, name = module.name, onAction = onAction)
         ModuleTrailing(
             item = item,
             downloadState = downloadState,

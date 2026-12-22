@@ -14,6 +14,7 @@ import it.polimi.webeep.feature.course.domain.GetCourseContentsUseCase
 import it.polimi.webeep.feature.course.domain.model.FileResource
 import it.polimi.webeep.feature.course.domain.model.Module
 import it.polimi.webeep.feature.course.domain.model.Section
+import it.polimi.webeep.feature.course.presentation.BulkDownloadPrompt
 import it.polimi.webeep.feature.course.presentation.CourseDetailAction
 import it.polimi.webeep.feature.course.presentation.CourseDetailContent
 import it.polimi.webeep.feature.course.presentation.CourseDetailEffect
@@ -25,6 +26,7 @@ import it.polimi.webeep.feature.course.presentation.FileUiModel
 import it.polimi.webeep.feature.course.presentation.ModuleKind
 import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadState
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.feature.download.domain.model.DownloadedCopy
 import it.polimi.webeep.navigation.FileViewer
 import it.polimi.webeep.util.MainDispatcherRule
@@ -391,4 +393,76 @@ class CourseDetailViewModelTest {
         ?.list?.items?.filterIsInstance<CourseListItem.Module>()?.firstOrNull()?.module?.files?.firstOrNull()
 
     private fun firstFile(): FileUiModel = viewModel.uiState.value.firstFileOrNull()!!
+
+    private fun pluginFile(name: String) = DownloadableFile.of(
+        "https://webeep.polimi.it/webservice/pluginfile.php/9/$name",
+        name,
+        sizeBytes = 100L
+    )
+
+    @Test
+    fun `asking to download many shows what it takes`() = runTest {
+        downloadRepository.free = 500L
+        initViewModel()
+        val files = listOf(pluginFile("a"), pluginFile("b"))
+
+        viewModel.uiState.test {
+            awaitState { it.content is CourseDetailContent.Content }
+            viewModel.onAction(CourseDetailAction.RequestBulkDownload(files))
+
+            val prompt = awaitState { it.bulkDownload != null }.bulkDownload!!
+            assertEquals(BulkDownloadPrompt(files, 200L, false, 500L), prompt)
+            assertFalse(prompt.notEnoughSpace)
+            assertTrue(downloadRepository.enqueued.isEmpty())
+        }
+    }
+
+    @Test
+    fun `without room nothing can be confirmed`() = runTest {
+        downloadRepository.free = 150L
+        initViewModel()
+
+        viewModel.uiState.test {
+            awaitState { it.content is CourseDetailContent.Content }
+            viewModel.onAction(CourseDetailAction.RequestBulkDownload(listOf(pluginFile("a"), pluginFile("b"))))
+            assertTrue(awaitState { it.bulkDownload != null }.bulkDownload!!.notEnoughSpace)
+
+            viewModel.onAction(CourseDetailAction.ConfirmBulkDownload)
+            assertTrue(downloadRepository.enqueued.isEmpty())
+
+            viewModel.onAction(CourseDetailAction.DismissBulkDownload)
+            awaitState { it.bulkDownload == null }
+        }
+    }
+
+    @Test
+    fun `confirming enqueues the files still pending`() = runTest {
+        initViewModel()
+        val a = pluginFile("a")
+        val b = pluginFile("b")
+        val c = pluginFile("c")
+
+        viewModel.uiState.test {
+            awaitState { it.content is CourseDetailContent.Content }
+            viewModel.onAction(CourseDetailAction.RequestBulkDownload(listOf(a, b, c)))
+            awaitState { it.bulkDownload != null }
+            downloadRepository.snapshot.value = DownloadSnapshot(active = mapOf(c.key to DownloadState.Queued))
+            awaitState { it.downloads.active.isNotEmpty() }
+
+            viewModel.onAction(CourseDetailAction.ConfirmBulkDownload)
+
+            awaitState { it.bulkDownload == null }
+            assertEquals(listOf(a, b), downloadRepository.enqueued)
+        }
+    }
+
+    @Test
+    fun `cancelling many stops them without asking`() = runTest {
+        initViewModel()
+        val files = listOf(pluginFile("a"), pluginFile("b"))
+
+        viewModel.onAction(CourseDetailAction.CancelBulkDownload(files))
+
+        assertEquals(files, downloadRepository.cancelled)
+    }
 }

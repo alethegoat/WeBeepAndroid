@@ -19,6 +19,7 @@ import it.polimi.webeep.feature.course.domain.CourseRepository
 import it.polimi.webeep.feature.course.domain.GetCourseContentsUseCase
 import it.polimi.webeep.feature.course.domain.model.Section
 import it.polimi.webeep.feature.download.domain.DownloadRepository
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.navigation.CourseDetail
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -99,9 +100,12 @@ class CourseDetailViewModel @Inject constructor(
         )
     }
 
+    private val bulkDownload = MutableStateFlow<BulkDownloadPrompt?>(null)
+
     /** Download progress is joined afterwards, so it never rebuilds the rows. */
-    val uiState: StateFlow<CourseDetailUiState> = screen
-        .combine(downloadRepository.snapshot) { state, downloads -> state.copy(downloads = downloads) }
+    val uiState: StateFlow<CourseDetailUiState> = combine(screen, downloadRepository.snapshot, bulkDownload) { state, downloads, prompt ->
+        state.copy(downloads = downloads, bulkDownload = prompt)
+    }
         .flowOn(defaultDispatcher)
         .stateIn(
             viewModelScope,
@@ -129,7 +133,31 @@ class CourseDetailViewModel @Inject constructor(
             is CourseDetailAction.DownloadFile -> viewModelScope.launch { downloadRepository.enqueue(action.file.download) }
             is CourseDetailAction.CancelDownload -> viewModelScope.launch { downloadRepository.cancel(action.file.download) }
             is CourseDetailAction.OpenFile -> openFile(action.file)
+            is CourseDetailAction.RequestBulkDownload -> askToDownload(action.files)
+            CourseDetailAction.ConfirmBulkDownload -> confirmBulkDownload()
+            CourseDetailAction.DismissBulkDownload -> bulkDownload.value = null
+            is CourseDetailAction.CancelBulkDownload -> viewModelScope.launch { downloadRepository.cancelAll(action.files) }
         }
+    }
+
+    private fun askToDownload(files: List<DownloadableFile>) {
+        val request = bulkActionFor(files, uiState.value.downloads) as? BulkAction.Download ?: return
+        viewModelScope.launch {
+            bulkDownload.value = BulkDownloadPrompt(
+                files = request.files,
+                knownBytes = request.knownBytes,
+                hasUnknownSizes = request.hasUnknownSizes,
+                freeBytes = downloadRepository.freeSpace()
+            )
+        }
+    }
+
+    private fun confirmBulkDownload() {
+        val prompt = bulkDownload.value?.takeUnless { it.notEnoughSpace } ?: return
+        bulkDownload.value = null
+        // Some may have been downloaded or started while the question was on screen.
+        val downloads = uiState.value.downloads
+        viewModelScope.launch { downloadRepository.enqueueAll(prompt.files.filter { downloads.stateOf(it).isPending() }) }
     }
 
     private fun loadCourseName() {

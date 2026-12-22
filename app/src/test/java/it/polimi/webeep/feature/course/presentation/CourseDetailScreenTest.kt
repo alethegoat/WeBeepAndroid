@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import it.polimi.webeep.R
 import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadState
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.feature.download.domain.model.DownloadedCopy
 import it.polimi.webeep.util.setAppContent
 import it.polimi.webeep.util.string
@@ -164,7 +165,7 @@ class CourseDetailScreenTest {
 
     @Test
     fun `a failed download says so and can be retried`() {
-        show(syllabusState { DownloadSnapshot(active = mapOf(it to DownloadState.Failed)) })
+        show(syllabusState { DownloadSnapshot(active = mapOf(it to DownloadState.Failed())) })
 
         composeRule.onNodeWithText("200.0 KB · ${string(R.string.download_status_failed)}").assertIsDisplayed()
         composeRule.onNodeWithContentDescription(string(R.string.cd_error_retry)).performClick()
@@ -236,5 +237,101 @@ class CourseDetailScreenTest {
         composeRule.onNodeWithContentDescription(string(R.string.cd_back)).performClick()
 
         assertEquals(1, backClicks)
+    }
+
+    /** The sample course with its folder open and one more file in it, so that two are pending next to the syllabus. */
+    private fun bulkState(snapshot: (files: List<DownloadableFile>) -> DownloadSnapshot = { DownloadSnapshot() }): CourseDetailUiState {
+        val items = previewList(folders = allFolders)
+        val files = items.items.filterIsInstance<CourseListItem.Module>().first { it.kind == ModuleKind.FOLDER }.downloads
+        return previewCourseState(CourseDetailContent.Content(items), folders = allFolders).copy(downloads = snapshot(files))
+    }
+
+    @Test
+    fun `download all on a section asks for its pending files without toggling it`() {
+        show(bulkState())
+
+        composeRule.onNodeWithContentDescription(string(R.string.cd_download_all, "General")).performClick()
+
+        val action = actions.single() as CourseDetailAction.RequestBulkDownload
+        assertEquals(listOf("syllabus.pdf", "week1.pdf", "week2.pptx"), action.files.map { it.name })
+    }
+
+    @Test
+    fun `download all on a folder does not toggle it`() {
+        show(bulkState())
+
+        composeRule.onNodeWithContentDescription(string(R.string.cd_download_all, "Lecture notes")).performClick()
+
+        val action = actions.single() as CourseDetailAction.RequestBulkDownload
+        assertEquals(listOf("week1.pdf", "week2.pptx"), action.files.map { it.name })
+    }
+
+    @Test
+    fun `running downloads of a folder can all be stopped`() {
+        show(bulkState { files -> DownloadSnapshot(active = files.associate { it.key to DownloadState.Queued }) })
+
+        composeRule.onNodeWithContentDescription(string(R.string.cd_cancel_all_downloads, "Lecture notes")).performClick()
+
+        assertEquals(2, (actions.single() as CourseDetailAction.CancelBulkDownload).files.size)
+    }
+
+    @Test
+    fun `without two files to act on there is no button`() {
+        showContent()
+
+        composeRule.onNodeWithContentDescription(string(R.string.cd_download_all, "General")).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(string(R.string.cd_download_all, "Lecture notes")).assertDoesNotExist()
+    }
+
+    private fun prompt(free: Long, unknown: Boolean = false, known: Long = 2_048L) = BulkDownloadPrompt(
+        files = listOf("a", "b").map { DownloadableFile.of("https://webeep.polimi.it/webservice/pluginfile.php/1/$it", it) },
+        knownBytes = known,
+        hasUnknownSizes = unknown,
+        freeBytes = free
+    )
+
+    private fun showPrompt(prompt: BulkDownloadPrompt) = show(previewCourseState(CourseDetailContent.Empty).copy(bulkDownload = prompt))
+
+    @Test
+    fun `the download of many files is confirmed first`() {
+        showPrompt(prompt(free = 10_000L))
+
+        composeRule.onNodeWithText(string(R.string.bulk_download_message_about, "2.0 KB")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.file_viewer_download)).performClick()
+        composeRule.onNodeWithText(string(R.string.cancel)).performClick()
+
+        assertEquals(listOf(CourseDetailAction.ConfirmBulkDownload, CourseDetailAction.DismissBulkDownload), actions)
+    }
+
+    @Test
+    fun `unknown sizes are said so`() {
+        showPrompt(prompt(free = 10_000L, unknown = true))
+
+        composeRule.onNodeWithText(string(R.string.bulk_download_message_at_least, "2.0 KB")).assertIsDisplayed()
+    }
+
+    @Test
+    fun `with every size unknown no number is given`() {
+        showPrompt(prompt(free = 10_000L, unknown = true, known = 0L))
+
+        composeRule.onNodeWithText(string(R.string.bulk_download_message_unknown)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `without room the dialog only closes`() {
+        showPrompt(prompt(free = 1_024L))
+
+        composeRule.onNodeWithText(string(R.string.bulk_download_no_space_about, "2.0 KB", "1.0 KB")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.file_viewer_download)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.close)).performClick()
+
+        assertEquals(listOf<CourseDetailAction>(CourseDetailAction.DismissBulkDownload), actions)
+    }
+
+    @Test
+    fun `a download that did not fit says so`() {
+        show(syllabusState { DownloadSnapshot(active = mapOf(it to DownloadState.Failed(outOfSpace = true))) })
+
+        composeRule.onNodeWithText("200.0 KB · ${string(R.string.download_status_no_space)}").assertIsDisplayed()
     }
 }

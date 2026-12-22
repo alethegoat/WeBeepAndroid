@@ -69,7 +69,8 @@ internal fun fileMeta(formattedSize: String, state: DownloadState): String {
         DownloadState.Queued -> stringResource(R.string.download_status_queued)
         is DownloadState.Downloading -> state.percent?.let { stringResource(R.string.download_status_percent, it) }
         DownloadState.UpdateAvailable -> stringResource(R.string.download_status_update)
-        DownloadState.Failed -> stringResource(R.string.download_status_failed)
+        is DownloadState.Failed ->
+            stringResource(if (state.outOfSpace) R.string.download_status_no_space else R.string.download_status_failed)
         DownloadState.NotStarted, DownloadState.Completed -> null
     }
     return listOfNotNull(formattedSize.ifBlank { null }, status).joinToString(" · ")

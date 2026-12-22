@@ -56,7 +56,7 @@ internal fun FileActionButton(
             onClick = onDownloadClick,
             modifier = modifier
         )
-        DownloadState.Failed -> FileActionIcon(
+        is DownloadState.Failed -> FileActionIcon(
             icon = Icons.Rounded.ErrorOutline,
             tint = MaterialTheme.colorScheme.error,
             contentDescription = stringResource(R.string.cd_error_retry),

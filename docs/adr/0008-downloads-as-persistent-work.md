@@ -21,3 +21,4 @@ A download lived in a coroutine of the repository. Closing the app lost it, a dr
 - `DownloadWorker` cannot be renamed or moved, like `CourseSyncWorker`.
 - The database is no longer only a cache: a destructive reset loses the record, which is rebuilt from the files where the cached courses allow it.
 - At most 3 files transfer at once; the others show as queued.
+- The app never deletes a finished download on its own; the user deletes them from the storage screen.

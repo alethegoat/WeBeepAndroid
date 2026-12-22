@@ -6,9 +6,13 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -41,5 +45,23 @@ fun BackTopBar(
         navigationIcon = { BackNavigationIcon(onBack) },
         actions = actions,
         colors = colors
+    )
+}
+
+/** Large title that collapses into the app bar while the content scrolls, as on the settings screens. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LargeBackTopBar(title: String, scrollBehavior: TopAppBarScrollBehavior, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    LargeTopAppBar(
+        title = { Text(text = title) },
+        modifier = modifier,
+        navigationIcon = { BackNavigationIcon(onBack) },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.background,
+            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
+            titleContentColor = MaterialTheme.colorScheme.onBackground
+        ),
+        scrollBehavior = scrollBehavior
     )
 }

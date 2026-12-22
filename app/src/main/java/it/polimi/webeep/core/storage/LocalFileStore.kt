@@ -3,14 +3,14 @@ package it.polimi.webeep.core.storage
 import java.io.File
 
 /**
- * A directory of app-private files with a size budget. Shared by downloads and the viewer
- * cache so both write through `.part` files, replace atomically and evict the same way.
+ * A directory of app-private files. Shared by downloads and the viewer cache so both write through `.part` files and
+ * replace atomically. Only the viewer cache has a size budget: what the user downloaded is never removed to make room.
  *
  * Does no locking of its own: callers serialize operations on the same file.
  *
  * @property directory Root of the store; every file handed out stays inside it (see [containedFile]).
  */
-class LocalFileStore(val directory: File, private val maxBytes: Long) {
+class LocalFileStore(val directory: File, private val maxBytes: Long = Long.MAX_VALUE) {
 
     /** Creates [directory] if needed. */
     fun ensureDirectory() {

@@ -1,15 +1,23 @@
 package it.polimi.webeep.feature.download.data
 
 import android.app.Application
+import android.content.Context
 import android.util.Log
 import androidx.work.Configuration
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.WorkerFactory
+import androidx.work.WorkerParameters
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
+import app.cash.turbine.test
+import io.mockk.coEvery
+import io.mockk.mockk
 import it.polimi.webeep.feature.download.DownloadWorker
 import it.polimi.webeep.feature.download.domain.model.DownloadState
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
+import it.polimi.webeep.feature.download.domain.model.StoredFile
+import it.polimi.webeep.util.fakes.FakeTokenProvider
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -36,8 +44,12 @@ class DownloadRepositoryImplTest {
     private val file = resourceFile()
 
     @Before
-    fun setup() {
-        val configuration = Configuration.Builder().setMinimumLoggingLevel(Log.ERROR).setExecutor(SynchronousExecutor()).build()
+    fun setup() = initWorkManager(null)
+
+    private fun initWorkManager(factory: WorkerFactory?) {
+        val configuration = Configuration.Builder().setMinimumLoggingLevel(Log.ERROR).setExecutor(SynchronousExecutor())
+            .apply { if (factory != null) setWorkerFactory(factory) }
+            .build()
         WorkManagerTestInitHelper.initializeTestWorkManager(env.context, configuration)
         workManager = WorkManager.getInstance(env.context)
         repository = newRepository()
@@ -129,6 +141,66 @@ class DownloadRepositoryImplTest {
         assertTrue(env.dao.getAll().isEmpty())
         assertTrue(env.names().isEmpty())
         assertFalse(File(env.directory, resourceFile(id = 2).localName).exists())
+    }
+
+    @Test
+    fun `enqueueing many starts each file once`() = runBlocking {
+        repository.enqueueAll(listOf(file, resourceFile(revision = 2), resourceFile(id = 2)))
+
+        assertEquals(2, works().size)
+    }
+
+    @Test
+    fun `cancelling many stops the downloads and keeps finished copies`() = runBlocking {
+        val saved = resourceFile(id = 3)
+        storage.save(saved)
+        val other = resourceFile(id = 2)
+        repository.enqueueAll(listOf(file, other))
+
+        repository.cancelAll(listOf(file, other, saved))
+
+        assertTrue(works().all { it.state == WorkInfo.State.CANCELLED })
+        assertEquals(listOf(saved.localName), env.names())
+    }
+
+    @Test
+    fun `stored files follow saves and deletions`() = runBlocking {
+        repository.storedFiles.test {
+            assertEquals(emptyList<StoredFile>(), awaitItem())
+            storage.save(file, "hello")
+            val stored = awaitItem()
+            assertEquals(listOf(StoredFile(file.localName, 5L, 7, null)), stored)
+
+            repository.deleteCopies(listOf(file.localName))
+
+            assertEquals(emptyList<StoredFile>(), awaitItem())
+        }
+    }
+
+    @Test
+    fun `free space leaves the margin out`() = runBlocking {
+        env.freeSpace = FREE_SPACE_MARGIN_BYTES + 100L
+
+        assertEquals(100L, repository.freeSpace())
+    }
+
+    @Test
+    fun `a file that does not fit is shown as such`() = runBlocking {
+        val downloader = mockk<FileDownloader>()
+        coEvery { downloader.download(any(), any()) } returns TransferResult.Rejected(outOfSpace = true)
+        val tokens = FakeTokenProvider().apply { token = "token" }
+        initWorkManager(
+            object : WorkerFactory() {
+                override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) =
+                    DownloadWorker(appContext, workerParameters, tokens, storage, downloader)
+            }
+        )
+        repository.enqueue(file)
+
+        WorkManagerTestInitHelper.getTestDriver(env.context)!!.setAllConstraintsMet(works().single().id)
+
+        repository.stateOf(file, DownloadState.Failed(outOfSpace = true))
+        Unit
     }
 
     private companion object {

@@ -24,12 +24,11 @@ class DownloadTestEnvironment {
     }
 
     /** A new instance behaves like a new process: it reconciles again. */
-    fun storage(maxBytes: Long = 1_000_000L) = DownloadStorage(
+    fun storage() = DownloadStorage(
         context = context,
         downloadDao = dao,
         contentDao = database.courseContentDao(),
         ioDispatcher = Dispatchers.IO,
-        maxBytes = maxBytes,
         usableSpace = { freeSpace },
         clock = { now }
     )

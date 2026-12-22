@@ -148,9 +148,9 @@ private fun DownloadAction(state: DownloadState, onDownload: () -> Unit, onCance
                 tint = MaterialTheme.colorScheme.primary
             )
         }
-        DownloadState.NotStarted, DownloadState.Failed -> IconButton(onClick = onDownload) {
+        DownloadState.NotStarted, is DownloadState.Failed -> IconButton(onClick = onDownload) {
             Icon(
-                imageVector = if (state == DownloadState.Failed) Icons.Rounded.ErrorOutline else Icons.Rounded.Download,
+                imageVector = if (state is DownloadState.Failed) Icons.Rounded.ErrorOutline else Icons.Rounded.Download,
                 contentDescription = stringResource(R.string.file_viewer_download)
             )
         }
