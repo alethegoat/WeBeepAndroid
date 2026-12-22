@@ -46,12 +46,13 @@ class CourseRepositoryImplTest : DaoTestBase() {
 
     private val api = FakeApi()
     private val tokens = FakeTokenProvider().apply { token = "secret-token" }
+    private var language = "it"
     private lateinit var repository: CourseRepositoryImpl
 
     @Before
     fun setUp() = runTest {
         db.courseDao().insertCourse(course(1, fullname = "Algebra"))
-        repository = CourseRepositoryImpl(api, db.courseContentDao(), db.courseDao(), tokens, Dispatchers.Unconfined)
+        repository = CourseRepositoryImpl(api, db.courseContentDao(), db.courseDao(), tokens, { language }, Dispatchers.Unconfined)
     }
 
     private fun fileSection(fileUrl: String, iconUrl: String? = null, moduleUrl: String? = null) = CourseSectionDto(
@@ -83,6 +84,19 @@ class CourseRepositoryImplTest : DaoTestBase() {
         assertEquals(listOf(10), stored.map { it.section.id })
         assertEquals(listOf("slides.pdf"), stored.single().modules.single().contents.map { it.filename })
         assertEquals(listOf(10), (result as Resource.Success).data.map { it.id })
+    }
+
+    @Test
+    fun `stored names use the language of the UI`() = runTest {
+        api.sections = listOf(
+            fileSection("https://webeep.polimi.it/pluginfile.php/1/slides.pdf")
+                .copy(name = "{mlang it}Settimana{mlang}{mlang en}Week{mlang}")
+        )
+        language = "en"
+
+        repository.getCourseContents(1)
+
+        assertEquals("Week", db.courseContentDao().getSectionsByCourseSync(1).single().section.name)
     }
 
     @Test

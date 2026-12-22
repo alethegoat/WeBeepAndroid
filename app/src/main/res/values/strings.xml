@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">WeBeep</string>
+    <!-- Not shown to the user: the language code of this file, used to choose the language of WeBeep's own texts. -->
+    <string name="content_language">it</string>
     <string name="welcome_back">Bentornato,</string>
     <string name="settings">Impostazioni</string>
     <string name="logout">Disconnetti</string>
@@ -82,6 +84,7 @@
     
     <string name="settings_cd_expand">Espandi</string>
     <string name="settings_app_language">Lingua dell\'app</string>
+    <string name="settings_language_system">Lingua di sistema</string>
     
     <string name="cd_download_resource">Scarica risorsa</string>
     <string name="cd_open_file">Apri file</string>

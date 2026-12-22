@@ -165,7 +165,8 @@ class DashboardViewModel @Inject constructor(
         shortname = shortname,
         fullname = fullname,
         courseImage = courseImage,
-        progress = progress,
+        // Moodle and the domain count 0..100, the progress bar wants a fraction.
+        progress = progress?.takeUnless { it.isNaN() }?.let { (it / 100f).coerceIn(0f, 1f) },
         isFavourite = isFavourite,
         category = category,
         endDate = endDate

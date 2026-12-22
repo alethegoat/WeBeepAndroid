@@ -95,7 +95,7 @@ private fun LanguageSelectionRow() {
     val currentLocales = AppCompatDelegate.getApplicationLocales()
     val currentTag = if (currentLocales.isEmpty) "system" else currentLocales.get(0)?.language ?: "system"
     val options = listOf(
-        "system" to "Sistema / System",
+        "system" to stringResource(R.string.settings_language_system),
         "it" to "Italiano",
         "en" to "English"
     )

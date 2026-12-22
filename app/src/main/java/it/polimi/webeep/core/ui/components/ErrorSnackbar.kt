@@ -122,7 +122,7 @@ private fun WeBeepSnackbar(snackbarData: SnackbarData, modifier: Modifier = Modi
 suspend fun showErrorSnackbar(
     snackbarHostState: SnackbarHostState,
     message: String,
-    actionLabel: String = "Riprova",
+    actionLabel: String,
     onAction: () -> Unit = {},
     onDismiss: () -> Unit = {}
 ) {

@@ -1,5 +1,6 @@
 package it.polimi.webeep.feature.course.data
 
+import it.polimi.webeep.core.common.ContentLanguage
 import it.polimi.webeep.core.common.MissingTokenException
 import it.polimi.webeep.core.common.Resource
 import it.polimi.webeep.core.common.resourceOf
@@ -28,6 +29,7 @@ class CourseRepositoryImpl @Inject constructor(
     private val contentDao: CourseContentDao,
     private val courseDao: CourseDao,
     private val tokenProvider: TokenProvider,
+    private val contentLanguage: ContentLanguage,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher
 ) : CourseRepository {
 
@@ -36,7 +38,7 @@ class CourseRepositoryImpl @Inject constructor(
 
         val sectionDtos = apiService.getCourseContents(courseId = courseId)
         val mapped = withContext(defaultDispatcher) {
-            CourseContentMapper.map(courseId = courseId, sectionDtos = sectionDtos)
+            CourseContentMapper.map(courseId = courseId, sectionDtos = sectionDtos, language = contentLanguage.current())
         }
         contentDao.replaceCourseContent(
             courseId,

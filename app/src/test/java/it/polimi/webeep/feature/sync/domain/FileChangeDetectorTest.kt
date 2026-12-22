@@ -1,5 +1,9 @@
 package it.polimi.webeep.feature.sync.domain
 
+import it.polimi.webeep.core.network.dto.CourseModuleDto
+import it.polimi.webeep.core.network.dto.CourseSectionDto
+import it.polimi.webeep.core.network.dto.ModuleContentDto
+import it.polimi.webeep.feature.course.data.CourseContentMapper
 import it.polimi.webeep.feature.course.domain.model.FileResource
 import it.polimi.webeep.feature.course.domain.model.Module
 import it.polimi.webeep.feature.course.domain.model.Section
@@ -10,6 +14,31 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FileChangeDetectorTest {
+
+    @Test
+    fun `changing the language of the app reports no file changes`() {
+        val name = "{mlang it}Lezione{mlang}{mlang en}Lecture{mlang}"
+        val dtos = listOf(
+            CourseSectionDto(
+                id = 1,
+                name = name,
+                modules = listOf(
+                    CourseModuleDto(
+                        id = 10,
+                        name = name,
+                        modname = "resource",
+                        contents = listOf(ModuleContentDto(type = "file", filename = "$name.pdf", timemodified = 100L))
+                    ),
+                    CourseModuleDto(id = 11, name = name, modname = "folder", url = "https://webeep.polimi.it/mod/folder/view.php?id=11")
+                )
+            )
+        )
+        fun snapshotIn(language: String) =
+            FileChangeDetector.snapshot(CourseContentMapper.map(courseId = 7, sectionDtos = dtos, language = language).sections)
+
+        assertEquals(2, snapshotIn("it").size)
+        assertTrue(FileChangeDetector.detect(snapshotIn("it"), snapshotIn("en")).isEmpty())
+    }
 
     @Test
     fun `first sync of a course reports nothing`() {

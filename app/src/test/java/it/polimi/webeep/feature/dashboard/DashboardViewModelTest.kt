@@ -45,7 +45,7 @@ class DashboardViewModelTest {
             fullname = "Intro to CS",
             summary = "Introductory Course",
             courseImage = "image.png",
-            progress = 0.5f,
+            progress = 65f,
             isFavourite = false,
             category = "Ingegneria",
             startDate = 1000L,
@@ -171,10 +171,23 @@ class DashboardViewModelTest {
             assertEquals("CS101", uiModel.shortname)
             assertEquals("Intro to CS", uiModel.fullname)
             assertEquals("image.png", uiModel.courseImage)
-            assertEquals(0.5f, uiModel.progress)
+            assertEquals(0.65f, uiModel.progress)
             assertEquals(false, uiModel.isFavourite)
             assertEquals("Ingegneria", uiModel.category)
         }
+    }
+
+    @Test
+    fun `course progress is converted from a percentage to a clamped fraction`() = runTest {
+        val percentages = listOf(0f, 1f, 65f, 100f, 130f, Float.NaN, null)
+        fakeDashboardRepository.cachedCoursesFlow.value =
+            percentages.mapIndexed { index, percentage -> sampleCourses.single().copy(id = index, progress = percentage) }
+        fakeDashboardRepository.syncResult = Resource.Success(fakeDashboardRepository.cachedCoursesFlow.value)
+
+        initViewModel()
+
+        val content = viewModel.uiState.value.content as DashboardContent.Success
+        assertEquals(listOf(0f, 0.01f, 0.65f, 1f, 1f, null, null), content.courses.map { it.progress })
     }
 
     @Test

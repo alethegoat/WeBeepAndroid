@@ -10,6 +10,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A permission denied by WeBeep on a single request no longer signs the user out and deletes the local data; only a rejected token does.
 - A late answer to a request made with an older token no longer ends the current session.
 - Network retries respect the server's `Retry-After` and are spread randomly, and WeBeep requests give up after 60 seconds in total.
+- The course progress bar shows the real percentage instead of being full as soon as a course is started.
+- Accented and special characters in names are shown correctly.
+- Course, section and material names follow the app's language when WeBeep provides more than one (applied at the next refresh).
 
 ## [1.2.0] - 2026-11-13
 
