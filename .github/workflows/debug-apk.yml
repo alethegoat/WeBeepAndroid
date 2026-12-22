@@ -29,6 +29,9 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
+          # This job ends before CI and never resolves the test dependencies: saving here would leave CI, which
+          # shares the key, with an incomplete cache that it cannot replace.
+          cache-read-only: true
 
       - name: Build debug APK
         run: ./gradlew assembleDebug --no-daemon
