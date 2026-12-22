@@ -12,6 +12,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 - Downloads continue when the app is closed, wait for the network and resume where they stopped.
 - Downloading a new version of a file removes the old copy.
+- Colours are easier to read, especially in the light theme, the dark theme stays in the same blue family, and the system's high-contrast setting is honoured (Android 14+).
+- Larger, bolder headings and a background glow that looks the same on every screen size.
 - When WeBeep rejects the token you stay in the app with cached courses and downloads and can sign in again from a banner; data is erased only on logout or when a different user signs in.
 
 ### Fixed

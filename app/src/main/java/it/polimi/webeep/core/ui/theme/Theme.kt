@@ -3,6 +3,7 @@ package it.polimi.webeep.core.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -15,49 +16,50 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
+import it.polimi.webeep.core.ui.util.rememberHighContrast
 import it.polimi.webeep.core.ui.util.rememberReduceMotion
 
-private val LightColorScheme = lightColorScheme(
-    primary = PoliMiNavy,
+internal val LightColorScheme = lightColorScheme(
+    primary = PrimaryLight,
     onPrimary = OnPrimaryLight,
     primaryContainer = PrimaryContainerLight,
     onPrimaryContainer = OnPrimaryContainerLight,
-    secondary = PoliMiBrightBlue,
+    secondary = SecondaryLight,
     onSecondary = OnSecondaryLight,
     secondaryContainer = SecondaryContainerLight,
     onSecondaryContainer = OnSecondaryContainerLight,
-    tertiary = PoliMiRed,
+    tertiary = TertiaryLight,
     onTertiary = OnTertiaryLight,
     tertiaryContainer = TertiaryContainerLight,
     onTertiaryContainer = OnTertiaryContainerLight,
-    error = ErrorRed,
+    error = ErrorLight,
     onError = OnErrorLight,
     errorContainer = ErrorContainerLight,
     onErrorContainer = OnErrorContainerLight,
-    background = LightBackground,
-    onBackground = LightOnBackground,
-    surface = LightSurface,
-    onSurface = LightOnSurface,
-    surfaceVariant = LightSurfaceVariant,
-    onSurfaceVariant = LightOnSurfaceVariant,
-    outline = LightOutline,
-    outlineVariant = LightOutlineVariant,
-    inverseSurface = LightInverseSurface,
-    inverseOnSurface = LightInverseOnSurface,
-    inversePrimary = LightInversePrimary,
-    surfaceTint = LightSurfaceTint,
-    surfaceBright = LightSurfaceBright,
-    surfaceDim = LightSurfaceDim,
-    surfaceContainerLowest = LightSurfaceContainerLowest,
-    surfaceContainerLow = LightSurfaceContainerLow,
-    surfaceContainer = LightSurfaceContainer,
-    surfaceContainerHigh = LightSurfaceContainerHigh,
-    surfaceContainerHighest = LightSurfaceContainerHighest,
-    scrim = LightScrim
+    background = BackgroundLight,
+    onBackground = OnBackgroundLight,
+    surface = SurfaceLight,
+    onSurface = OnSurfaceLight,
+    surfaceVariant = SurfaceVariantLight,
+    onSurfaceVariant = OnSurfaceVariantLight,
+    outline = OutlineLight,
+    outlineVariant = OutlineVariantLight,
+    inverseSurface = InverseSurfaceLight,
+    inverseOnSurface = InverseOnSurfaceLight,
+    inversePrimary = InversePrimaryLight,
+    surfaceTint = PrimaryLight,
+    surfaceBright = SurfaceBrightLight,
+    surfaceDim = SurfaceDimLight,
+    surfaceContainerLowest = SurfaceContainerLowestLight,
+    surfaceContainerLow = SurfaceContainerLowLight,
+    surfaceContainer = SurfaceContainerLight,
+    surfaceContainerHigh = SurfaceContainerHighLight,
+    surfaceContainerHighest = SurfaceContainerHighestLight,
+    scrim = ScrimLight
 )
 
-private val DarkColorScheme = darkColorScheme(
-    primary = PoliMiBrightBlueLight,
+internal val DarkColorScheme = darkColorScheme(
+    primary = PrimaryDark,
     onPrimary = OnPrimaryDark,
     primaryContainer = PrimaryContainerDark,
     onPrimaryContainer = OnPrimaryContainerDark,
@@ -65,35 +67,65 @@ private val DarkColorScheme = darkColorScheme(
     onSecondary = OnSecondaryDark,
     secondaryContainer = SecondaryContainerDark,
     onSecondaryContainer = OnSecondaryContainerDark,
-    tertiary = PoliMiRedLight,
+    tertiary = TertiaryDark,
     onTertiary = OnTertiaryDark,
     tertiaryContainer = TertiaryContainerDark,
     onTertiaryContainer = OnTertiaryContainerDark,
-    error = ErrorRedDark,
+    error = ErrorDark,
     onError = OnErrorDark,
     errorContainer = ErrorContainerDark,
     onErrorContainer = OnErrorContainerDark,
-    background = DarkBackground,
-    onBackground = DarkOnBackground,
-    surface = DarkSurface,
-    onSurface = DarkOnSurface,
-    surfaceVariant = DarkSurfaceVariant,
-    onSurfaceVariant = DarkOnSurfaceVariant,
-    outline = DarkOutline,
-    outlineVariant = DarkOutlineVariant,
-    inverseSurface = DarkInverseSurface,
-    inverseOnSurface = DarkInverseOnSurface,
-    inversePrimary = DarkInversePrimary,
-    surfaceTint = DarkSurfaceTint,
-    surfaceBright = DarkSurfaceBright,
-    surfaceDim = DarkSurfaceDim,
-    surfaceContainerLowest = DarkSurfaceContainerLowest,
-    surfaceContainerLow = DarkSurfaceContainerLow,
-    surfaceContainer = DarkSurfaceContainer,
-    surfaceContainerHigh = DarkSurfaceContainerHigh,
-    surfaceContainerHighest = DarkSurfaceContainerHighest,
-    scrim = DarkScrim
+    background = BackgroundDark,
+    onBackground = OnBackgroundDark,
+    surface = SurfaceDark,
+    onSurface = OnSurfaceDark,
+    surfaceVariant = SurfaceVariantDark,
+    onSurfaceVariant = OnSurfaceVariantDark,
+    outline = OutlineDark,
+    outlineVariant = OutlineVariantDark,
+    inverseSurface = InverseSurfaceDark,
+    inverseOnSurface = InverseOnSurfaceDark,
+    inversePrimary = PrimaryLight,
+    surfaceTint = PrimaryDark,
+    surfaceBright = SurfaceBrightDark,
+    surfaceDim = SurfaceDimDark,
+    surfaceContainerLowest = SurfaceContainerLowestDark,
+    surfaceContainerLow = SurfaceContainerLowDark,
+    surfaceContainer = SurfaceContainerDark,
+    surfaceContainerHigh = SurfaceContainerHighDark,
+    surfaceContainerHighest = SurfaceContainerHighestDark,
+    scrim = ScrimDark
 )
+
+internal val LightHighContrastColorScheme = LightColorScheme.copy(
+    primary = PrimaryLightHighContrast,
+    secondary = SecondaryLightHighContrast,
+    tertiary = TertiaryLightHighContrast,
+    error = ErrorLightHighContrast,
+    onSurfaceVariant = OnSurfaceVariantLightHighContrast,
+    outline = OutlineLightHighContrast,
+    outlineVariant = OutlineVariantLightHighContrast,
+    surfaceTint = PrimaryLightHighContrast
+)
+
+internal val DarkHighContrastColorScheme = DarkColorScheme.copy(
+    primary = PrimaryDarkHighContrast,
+    secondary = SecondaryDarkHighContrast,
+    tertiary = TertiaryDarkHighContrast,
+    error = ErrorDarkHighContrast,
+    onSurfaceVariant = OnSurfaceVariantDarkHighContrast,
+    outline = OutlineDarkHighContrast,
+    outlineVariant = OutlineVariantDarkHighContrast,
+    surfaceTint = PrimaryDarkHighContrast,
+    inversePrimary = PrimaryLightHighContrast
+)
+
+/** The brand scheme used when dynamic color is off or unavailable. */
+internal fun brandColorScheme(darkTheme: Boolean, highContrast: Boolean): ColorScheme = when {
+    darkTheme -> if (highContrast) DarkHighContrastColorScheme else DarkColorScheme
+    highContrast -> LightHighContrastColorScheme
+    else -> LightColorScheme
+}
 
 // Single corner scale; screens use MaterialTheme.shapes.* instead of ad-hoc radii.
 private val WeBeepShapes = Shapes(
@@ -105,26 +137,30 @@ private val WeBeepShapes = Shapes(
 )
 
 /**
- * Dynamic color applies on Android 12+ only; older versions use the PoliMi palette.
- * [WeBeepColors] follow light/dark regardless of dynamic color.
+ * Dynamic color applies on Android 12+ only; older versions use the brand palette.
+ * [WeBeepColors] follow light/dark and contrast regardless of dynamic color, while a dynamic
+ * scheme is left alone: the system already adapts it to the contrast setting.
  */
 @Composable
-fun WeBeepTheme(darkTheme: Boolean = isSystemInDarkTheme(), dynamicColor: Boolean = false, content: @Composable () -> Unit) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+fun WeBeepTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    dynamicColor: Boolean = false,
+    highContrast: Boolean = rememberHighContrast(),
+    content: @Composable () -> Unit
+) {
+    val colorScheme = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val context = LocalContext.current
+        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else {
+        brandColorScheme(darkTheme, highContrast)
     }
 
-    val weBeepColors = if (darkTheme) DarkWeBeepColors else LightWeBeepColors
+    val colors = weBeepColors(darkTheme, highContrast)
 
     val reduceMotion = rememberReduceMotion()
     CompositionLocalProvider(
         LocalReduceMotion provides reduceMotion,
-        LocalWeBeepColors provides weBeepColors
+        LocalWeBeepColors provides colors
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
