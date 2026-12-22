@@ -25,5 +25,5 @@ class FakeAuthRepository : AuthRepository {
         isLoggedInValue = false
     }
 
-    override suspend fun clearLocalData() = Unit
+    override suspend fun clearOrphanedData() = Unit
 }

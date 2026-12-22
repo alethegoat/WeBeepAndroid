@@ -18,24 +18,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import it.polimi.webeep.core.datastore.SessionState
 import it.polimi.webeep.core.datastore.TokenProvider
 import it.polimi.webeep.core.session.SessionExpiryHandler
 import it.polimi.webeep.core.ui.components.LoadingIndicator
+import it.polimi.webeep.core.ui.components.SessionExpiredHost
 import it.polimi.webeep.core.ui.theme.InterFamily
 import it.polimi.webeep.core.ui.theme.OutfitFamily
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
 import it.polimi.webeep.feature.settings.domain.SettingsRepository
 import it.polimi.webeep.feature.settings.domain.model.ThemePreference
+import it.polimi.webeep.navigation.CourseDetail
+import it.polimi.webeep.navigation.Dashboard
 import it.polimi.webeep.navigation.NavGraph
+import it.polimi.webeep.navigation.Settings
 import it.polimi.webeep.navigation.navigateToLogin
-import kotlinx.coroutines.flow.first
+import it.polimi.webeep.navigation.navigateToLoginOnTop
 
 /**
  * App root: applies the theme, waits for the secure session store to open (showing a spinner on a cold start) to pick
- * login or dashboard as the start, and navigates back to login when the session is lost.
- * [startAtLogin] forces the login screen; [onNavControllerReady] hands the controller to the activity for deep links.
+ * login or dashboard as the start, offers to sign in again when the session expired and navigates back to login when it is lost.
+ * [startAtLogin] asks for the login screen (see [startsAtDashboard]); [onNavControllerReady] hands the controller to the
+ * activity for deep links.
  */
 @Composable
 fun WeBeepApp(
@@ -64,10 +73,10 @@ fun WeBeepApp(
     LaunchedEffect(Unit) {
         // Keystore-backed prefs are opened on IO here, not on the main thread.
         tokenProvider.ensureLoaded()
-        val isLoggedIn = tokenProvider.isLoggedIn.first()
-        sessionEndedWhileAway = sessionEndedWhileAway(restoredStartLoggedIn = startLoggedIn, isLoggedIn = isLoggedIn)
+        val state = tokenProvider.sessionState.value
+        sessionEndedWhileAway = sessionEndedWhileAway(restoredStartLoggedIn = startLoggedIn, state = state)
         if (startLoggedIn == null) {
-            startLoggedIn = !startAtLogin && isLoggedIn
+            startLoggedIn = startsAtDashboard(state, startAtLogin)
         }
         storeReady = true
         sessionExpiryHandler.wipeStaleDataIfLoggedOut()
@@ -116,11 +125,19 @@ fun WeBeepApp(
                     // sessionLost only reports a logout seen by this process: this covers the one it missed.
                     if (sessionEndedWhileAway) navController.navigateToLogin()
                 }
-                NavGraph(
-                    startLoggedIn = loggedIn,
-                    navController = navController,
+                val sessionState by tokenProvider.sessionState.collectAsStateWithLifecycle()
+                val backStackEntry by navController.currentBackStackEntryAsState()
+                SessionExpiredHost(
+                    visible = showsSessionExpiredBanner(sessionState, backStackEntry?.destination),
+                    onLoginClick = navController::navigateToLoginOnTop,
                     modifier = modifier.fillMaxSize()
-                )
+                ) {
+                    NavGraph(
+                        startLoggedIn = loggedIn,
+                        navController = navController,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
     }
@@ -129,9 +146,21 @@ fun WeBeepApp(
 /**
  * Whether the screens restored from saved state belong to a session that no longer exists.
  *
- * [restoredStartLoggedIn] survives process death, the token does not have to: the background sync can clear it
- * (expired or revoked token) while no UI is alive. The restored back stack would then show the dashboard with
- * no session and no way back to the login screen.
+ * [restoredStartLoggedIn] survives process death, the session does not have to: a logout may be interrupted after the
+ * credentials are gone, or the store may become unreadable. The restored back stack would then show the dashboard with
+ * no session and no way back to the login screen. An expired session is not ended: its screens stay.
  */
-internal fun sessionEndedWhileAway(restoredStartLoggedIn: Boolean?, isLoggedIn: Boolean): Boolean =
-    restoredStartLoggedIn == true && !isLoggedIn
+internal fun sessionEndedWhileAway(restoredStartLoggedIn: Boolean?, state: SessionState): Boolean =
+    restoredStartLoggedIn == true && state == SessionState.LOGGED_OUT
+
+/**
+ * Whether the dashboard is the first screen. An expired session always starts there, even with a login to complete:
+ * its cached content must stay reachable below the login screen in case that login fails.
+ */
+internal fun startsAtDashboard(state: SessionState, startAtLogin: Boolean): Boolean =
+    state == SessionState.EXPIRED || (state == SessionState.ACTIVE && !startAtLogin)
+
+/** The banner belongs to the screens that show cached content or the account: never over login or the file viewer. */
+internal fun showsSessionExpiredBanner(state: SessionState, destination: NavDestination?): Boolean = state == SessionState.EXPIRED &&
+    destination != null &&
+    (destination.hasRoute<Dashboard>() || destination.hasRoute<CourseDetail>() || destination.hasRoute<Settings>())

@@ -42,12 +42,12 @@ class DashboardRepositoryImpl @Inject constructor(
     }.flowOn(defaultDispatcher)
 
     override suspend fun syncCourses(): Resource<List<Course>> = resourceOf {
-        tokenProvider.getToken() ?: throw MissingTokenException()
+        val token = tokenProvider.getToken() ?: throw MissingTokenException()
 
         var userId = tokenProvider.getUserId()?.takeIf { it > 0 }
         if (userId == null) {
-            val siteInfo = apiService.getSiteInfo()
-            tokenProvider.updateUserId(siteInfo.userid)
+            val siteInfo = apiService.getSiteInfo(wsToken = token)
+            tokenProvider.updateUserId(token, siteInfo.userid)
             userId = siteInfo.userid
         }
 
@@ -59,16 +59,18 @@ class DashboardRepositoryImpl @Inject constructor(
             courseDtos.map { dto -> dto.toEntity(syncTimestamp, language) }
         }
 
+        // A logout or user switch while waiting for the answer must not repopulate the cache.
+        if (tokenProvider.getToken() != token) throw MissingTokenException()
         courseDao.replaceAllCourses(entities)
 
         entities.map { it.toDomain() }
     }
 
     override suspend fun getUserInfo(): Resource<UserProfile> = resourceOf {
-        tokenProvider.getToken() ?: throw MissingTokenException()
-        val siteInfo = apiService.getSiteInfo()
+        val token = tokenProvider.getToken() ?: throw MissingTokenException()
+        val siteInfo = apiService.getSiteInfo(wsToken = token)
 
-        tokenProvider.updateUserId(siteInfo.userid)
+        tokenProvider.updateUserId(token, siteInfo.userid)
 
         val avatarUrl = MoodleFileUrlBuilder.stripAuthFromUrl(siteInfo.userpictureurl)
         UserProfile(fullName = siteInfo.fullname, avatarUrl = avatarUrl)

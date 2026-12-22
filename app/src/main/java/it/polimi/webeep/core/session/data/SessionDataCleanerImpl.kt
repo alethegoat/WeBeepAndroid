@@ -1,6 +1,8 @@
 package it.polimi.webeep.core.session.data
 
 import android.app.Application
+import coil.Coil
+import coil.annotation.ExperimentalCoilApi
 import it.polimi.webeep.core.common.AppDirectories
 import it.polimi.webeep.core.common.runCatchingCancellable
 import it.polimi.webeep.core.database.WeBeepDatabase
@@ -14,10 +16,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 
 /**
- * [SessionDataCleaner] that wipes the database, downloads, sync state, notifications and the HTTP,
- * viewer and image caches. The app has no WebView, so there is no web session of its own to clear:
+ * [SessionDataCleaner] that wipes the database, downloads, sync state, notifications and the HTTP, viewer and image
+ * caches. The HTTP and image caches are emptied through their owners: deleting a directory under a live cache breaks its
+ * journal, and Coil also holds images in memory. The app has no WebView, so there is no web session of its own to clear:
  * the SSO runs in the browser, whose cookies the app cannot reach.
  *
  * Each storage step is isolated: one failing must not leave the remaining user data behind.
@@ -30,9 +34,11 @@ class SessionDataCleanerImpl @Inject constructor(
     private val downloadRepository: DownloadRepository,
     private val syncStateRepository: SyncStateRepository,
     private val syncNotifications: SyncNotifications,
+    private val okHttpClient: dagger.Lazy<OkHttpClient>,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : SessionDataCleaner {
 
+    @OptIn(ExperimentalCoilApi::class)
     override suspend fun wipe() {
         withContext(ioDispatcher) {
             runCatchingCancellable { weBeepDatabase.clearAllTables() }
@@ -41,9 +47,10 @@ class SessionDataCleanerImpl @Inject constructor(
         }
         syncNotifications.cancelAll()
         withContext(ioDispatcher) {
-            deleteQuietly(File(application.cacheDir, AppDirectories.HTTP_CACHE))
+            runCatchingCancellable { okHttpClient.get().cache?.evictAll() }
             deleteQuietly(File(application.cacheDir, AppDirectories.VIEWER_CACHE))
-            deleteQuietly(File(application.cacheDir, AppDirectories.IMAGE_CACHE))
+            runCatchingCancellable { Coil.imageLoader(application).memoryCache?.clear() }
+            runCatchingCancellable { Coil.imageLoader(application).diskCache?.clear() }
         }
     }
 

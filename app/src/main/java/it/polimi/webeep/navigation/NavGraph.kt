@@ -15,6 +15,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
+import it.polimi.webeep.core.datastore.SessionState
 import it.polimi.webeep.core.ui.util.LocalNavSharedTransitionScope
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
 import it.polimi.webeep.feature.auth.presentation.loginDestination
@@ -80,6 +81,17 @@ fun NavController.navigateToLogin() {
         popUpTo(graph.id) { inclusive = true }
         launchSingleTop = true
     }
+}
+
+/** Shows the login screen over the current one, so back returns to the content that is still readable offline. */
+internal fun NavController.navigateToLoginOnTop() {
+    if (currentDestination?.hasRoute<Login>() == true) return
+    navigate(Login) { launchSingleTop = true }
+}
+
+/** Shows the login screen to complete an SSO callback. With an expired session a failed login must lead back to the cached content. */
+internal fun NavController.navigateToLoginFor(state: SessionState) {
+    if (state == SessionState.EXPIRED) navigateToLoginOnTop() else navigateToLogin()
 }
 
 /** Replaces the login screen with the dashboard, so back never returns to it. */

@@ -34,12 +34,14 @@ class CourseRepositoryImpl @Inject constructor(
 ) : CourseRepository {
 
     override suspend fun getCourseContents(courseId: Int): Resource<List<Section>> = resourceOf {
-        tokenProvider.getToken() ?: throw MissingTokenException()
+        val token = tokenProvider.getToken() ?: throw MissingTokenException()
 
         val sectionDtos = apiService.getCourseContents(courseId = courseId)
         val mapped = withContext(defaultDispatcher) {
             CourseContentMapper.map(courseId = courseId, sectionDtos = sectionDtos, language = contentLanguage.current())
         }
+        // A logout or user switch while waiting for the answer must not repopulate the cache.
+        if (tokenProvider.getToken() != token) throw MissingTokenException()
         contentDao.replaceCourseContent(
             courseId,
             mapped.sectionEntities,

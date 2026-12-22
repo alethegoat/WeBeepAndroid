@@ -10,6 +10,7 @@ import dagger.assisted.AssistedInject
 import it.polimi.webeep.core.common.Resource
 import it.polimi.webeep.core.common.getOrThrow
 import it.polimi.webeep.core.common.resourceOf
+import it.polimi.webeep.core.datastore.SessionState
 import it.polimi.webeep.core.datastore.TokenProvider
 import it.polimi.webeep.feature.course.domain.CourseRepository
 import it.polimi.webeep.feature.course.domain.model.Section
@@ -62,7 +63,14 @@ class CourseSyncWorker @AssistedInject constructor(
             return Result.failure()
         }
 
-        return when (val outcome = resourceOf { syncAllCourses() }) {
+        val outcome = resourceOf { syncAllCourses() }
+        // Retrying cannot help without a new login. Later runs find no token above, so this is said once.
+        if (tokenProvider.sessionState.value == SessionState.EXPIRED) {
+            notifications.notifySessionExpired()
+            return Result.failure()
+        }
+
+        return when (outcome) {
             is Resource.Success -> outcome.data
             is Resource.Error -> {
                 Log.e(TAG, "Fatal worker error type=${outcome.throwable?.let { it::class.simpleName }}")

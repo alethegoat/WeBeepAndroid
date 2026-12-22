@@ -1,6 +1,7 @@
 package it.polimi.webeep.core.datastore
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Authentication token management contract.
@@ -14,10 +15,10 @@ import kotlinx.coroutines.flow.Flow
  * session.
  */
 interface TokenProvider {
-    /** Whether a session token is currently stored; emits its current value on subscription. */
-    val isLoggedIn: Flow<Boolean>
+    /** The state of the stored session; [SessionState.LOGGED_OUT] until [ensureLoaded] completes. */
+    val sessionState: StateFlow<SessionState>
 
-    /** The current session token, or `null` when logged out. Treat it as a secret: never log it. */
+    /** The current session token, or `null` without an active session. Treat it as a secret: never log it. */
     val wsToken: Flow<String?>
 
     /** In-memory token for interceptors on OkHttp threads, `null` before [ensureLoaded] or when logged out. */
@@ -26,13 +27,17 @@ interface TokenProvider {
     /** Persists the token and user id together or throws `SecurityException`; credentials are never stored in clear. */
     suspend fun saveAuthData(token: String, userId: Int)
 
-    /** Updates only the user id of the current session, e.g. once the profile has been fetched; throws if it cannot be persisted. */
-    suspend fun updateUserId(userId: Int)
+    /**
+     * Updates only the user id of the current session, e.g. once the profile has been fetched; throws if it cannot be persisted.
+     * Does nothing unless [token] is still the current one: a late profile answer must not leave a user id behind after
+     * a logout, which would read as an expired session, or relabel the data of the next user.
+     */
+    suspend fun updateUserId(token: String, userId: Int)
 
     /** Suspending counterpart of [getTokenSync] that loads the store first, so it is correct even before [ensureLoaded]. */
     suspend fun getToken(): String?
 
-    /** The stored user id, or `null` when logged out or not yet known. */
+    /** The stored user id, also available while the session is expired; `null` when logged out or not yet known. */
     suspend fun getUserId(): Int?
 
     /** Erases the whole stored session (token, user id and pending passports). Idempotent. */
@@ -40,8 +45,9 @@ interface TokenProvider {
 
     /**
      * For threads that cannot suspend, such as an interceptor that just saw the server reject a token.
-     * Erases the whole stored session only if [rejectedToken] is still the current token, so a late answer
-     * to a request made with an older or explicit token cannot end a newer session. Idempotent.
+     * Erases only the token, and only if [rejectedToken] is still the current one, so a late answer to a request
+     * made with an older or explicit token cannot end a newer session. The user id and pending passports stay:
+     * the local data keeps its owner and a login already in progress can finish. Idempotent.
      */
     fun expireSessionSync(rejectedToken: String)
 

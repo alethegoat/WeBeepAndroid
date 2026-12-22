@@ -170,15 +170,15 @@ class DashboardRepositoryTest {
     fun `syncCourses updates userId if missing locally`() = runTest {
         coEvery { tokenProvider.getToken() } returns "mock_token"
         coEvery { tokenProvider.getUserId() } returns null
-        coEvery { apiService.getSiteInfo(wsToken = null) } returns sampleSiteInfo
-        coEvery { tokenProvider.updateUserId(12345) } returns Unit
+        coEvery { apiService.getSiteInfo(wsToken = "mock_token") } returns sampleSiteInfo
+        coEvery { tokenProvider.updateUserId("mock_token", 12345) } returns Unit
         coEvery { apiService.getEnrolledCourses(userId = 12345) } returns sampleCourseDtos
         coEvery { courseDao.replaceAllCourses(any()) } returns Unit
 
         val result = repository.syncCourses()
 
         assertTrue(result is Resource.Success)
-        coVerify(exactly = 1) { tokenProvider.updateUserId(12345) }
+        coVerify(exactly = 1) { tokenProvider.updateUserId("mock_token", 12345) }
         coVerify(exactly = 0) { tokenProvider.saveAuthData(any(), any()) }
     }
 
@@ -186,8 +186,8 @@ class DashboardRepositoryTest {
     fun `syncCourses refetches site info when stored userId is zero`() = runTest {
         coEvery { tokenProvider.getToken() } returns "mock_token"
         coEvery { tokenProvider.getUserId() } returns 0
-        coEvery { apiService.getSiteInfo(wsToken = null) } returns sampleSiteInfo
-        coEvery { tokenProvider.updateUserId(12345) } returns Unit
+        coEvery { apiService.getSiteInfo(wsToken = "mock_token") } returns sampleSiteInfo
+        coEvery { tokenProvider.updateUserId("mock_token", 12345) } returns Unit
         coEvery { apiService.getEnrolledCourses(userId = 12345) } returns sampleCourseDtos
         coEvery { courseDao.replaceAllCourses(any()) } returns Unit
 
@@ -200,8 +200,8 @@ class DashboardRepositoryTest {
     @Test
     fun `getUserInfo fetches site info without putting token in avatar url`() = runTest {
         coEvery { tokenProvider.getToken() } returns "mock_token"
-        coEvery { apiService.getSiteInfo(wsToken = null) } returns sampleSiteInfo
-        coEvery { tokenProvider.updateUserId(12345) } returns Unit
+        coEvery { apiService.getSiteInfo(wsToken = "mock_token") } returns sampleSiteInfo
+        coEvery { tokenProvider.updateUserId("mock_token", 12345) } returns Unit
 
         val result = repository.getUserInfo()
 
@@ -214,9 +214,23 @@ class DashboardRepositoryTest {
     }
 
     @Test
+    fun `an answer that arrives after the token changed never reaches the database`() = runTest {
+        listOf("other_token", null).forEach { later ->
+            coEvery { tokenProvider.getToken() } returnsMany listOf("mock_token", later)
+            coEvery { tokenProvider.getUserId() } returns 12345
+            coEvery { apiService.getEnrolledCourses(userId = 12345) } returns sampleCourseDtos
+
+            val result = repository.syncCourses()
+
+            assertTrue((result as Resource.Error).throwable is MissingTokenException)
+        }
+        coVerify(exactly = 0) { courseDao.replaceAllCourses(any()) }
+    }
+
+    @Test
     fun `cancelling a running call propagates instead of becoming an error result`() = runTest {
         coEvery { tokenProvider.getToken() } returns "mock_token"
-        coEvery { apiService.getSiteInfo(wsToken = null) } coAnswers { awaitCancellation() }
+        coEvery { apiService.getSiteInfo(wsToken = "mock_token") } coAnswers { awaitCancellation() }
         var result: Resource<UserProfile>? = null
 
         val job = launch { result = repository.getUserInfo() }

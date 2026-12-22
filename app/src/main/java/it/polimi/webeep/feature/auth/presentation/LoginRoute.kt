@@ -1,5 +1,6 @@
 package it.polimi.webeep.feature.auth.presentation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +41,9 @@ fun LoginRoute(onLoggedIn: () -> Unit, modifier: Modifier = Modifier, viewModel:
             )
         }
     }
+
+    // Leaving would cancel what follows the saved session (sync, opening the dashboard) and show the previous user's screens.
+    BackHandler(enabled = state is LoginUiState.Loading) {}
 
     LoginScreen(
         state = state,

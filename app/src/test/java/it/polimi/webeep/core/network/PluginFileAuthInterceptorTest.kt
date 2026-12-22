@@ -99,4 +99,34 @@ class PluginFileAuthInterceptorTest {
 
         assertEquals("file-token", url.queryParameter("token"))
     }
+
+    @Test
+    fun `a Moodle error answered with 200 becomes a failed response`() {
+        val error = """{"error":"Invalid token","errorcode":"invalidtoken","stacktrace":null}"""
+        server.enqueue(MockResponse().setHeader("Content-Type", "application/json; charset=utf-8").setBody(error))
+
+        fetch("/webservice/pluginfile.php/1/cover.png").use { response ->
+            assertEquals(403, response.code)
+            assertEquals("The body can still be read", error, response.body.string())
+        }
+    }
+
+    @Test
+    fun `a JSON file and other answers are left alone`() {
+        val answers = listOf(
+            "application/json" to """{"name":"exercise","errorcode":"E1"}""",
+            "application/json" to "[1,2,3]",
+            "image/png" to """{"error":"x","errorcode":"y"}"""
+        )
+        answers.forEach { (type, body) ->
+            server.enqueue(MockResponse().setHeader("Content-Type", type).setBody(body))
+
+            fetch("/webservice/pluginfile.php/1/data.json").use { response ->
+                assertEquals(200, response.code)
+                assertEquals(body, response.body.string())
+            }
+        }
+    }
+
+    private fun fetch(path: String) = client.newCall(Request.Builder().url(server.url(path)).build()).execute()
 }

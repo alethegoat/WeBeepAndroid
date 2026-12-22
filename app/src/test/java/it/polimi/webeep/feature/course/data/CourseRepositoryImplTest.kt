@@ -2,6 +2,7 @@ package it.polimi.webeep.feature.course.data
 
 import android.database.Cursor
 import it.polimi.webeep.core.common.DataError
+import it.polimi.webeep.core.common.MissingTokenException
 import it.polimi.webeep.core.common.MoodleException
 import it.polimi.webeep.core.common.Resource
 import it.polimi.webeep.core.database.dao.DaoTestBase
@@ -33,12 +34,16 @@ class CourseRepositoryImplTest : DaoTestBase() {
         var failure: Throwable? = null
         var calls = 0
 
+        /** Runs while the answer is in flight. */
+        var whileWaiting: () -> Unit = {}
+
         override suspend fun getSiteInfo(wsToken: String?): SiteInfoDto = error("unused")
 
         override suspend fun getEnrolledCourses(wsToken: String?, userId: Int): List<CourseDto> = error("unused")
 
         override suspend fun getCourseContents(wsToken: String?, courseId: Int): List<CourseSectionDto> {
             calls++
+            whileWaiting()
             failure?.let { throw it }
             return sections
         }
@@ -84,6 +89,21 @@ class CourseRepositoryImplTest : DaoTestBase() {
         assertEquals(listOf(10), stored.map { it.section.id })
         assertEquals(listOf("slides.pdf"), stored.single().modules.single().contents.map { it.filename })
         assertEquals(listOf(10), (result as Resource.Success).data.map { it.id })
+    }
+
+    @Test
+    fun `an answer that arrives after the token changed never reaches the database`() = runTest {
+        api.sections = listOf(fileSection("https://webeep.polimi.it/pluginfile.php/1/slides.pdf"))
+
+        listOf("other-token", null).forEach { later ->
+            tokens.token = "secret-token"
+            api.whileWaiting = { tokens.token = later }
+
+            val result = repository.getCourseContents(1)
+
+            assertTrue((result as Resource.Error).throwable is MissingTokenException)
+        }
+        assertTrue(db.courseContentDao().getSectionsByCourseSync(1).isEmpty())
     }
 
     @Test

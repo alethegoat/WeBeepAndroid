@@ -10,5 +10,6 @@ Short records of decisions that shape the code, in [Nygard format](https://cogni
 | [0004](0004-type-safe-navigation.md) | Type-safe `@Serializable` navigation routes, no tokens in routes | Accepted |
 | [0005](0005-encrypted-secure-store.md) | Tokens in an encrypted Tink `SecureStore` | Accepted |
 | [0006](0006-jvm-first-testing.md) | JVM-first testing with Robolectric and a Kover ratchet | Accepted |
+| [0007](0007-keep-data-when-the-session-expires.md) | Keep the data when the session expires | Accepted |
 
 To add one: copy the shape of an existing file, use the next number, and add a row here. Do not rewrite an accepted record; add a new one that supersedes it.

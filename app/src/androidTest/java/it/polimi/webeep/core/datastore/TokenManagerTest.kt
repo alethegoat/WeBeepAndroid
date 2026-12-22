@@ -34,11 +34,11 @@ class TokenManagerTest {
         tokenManager.saveAuthData("persisted", 7)
 
         val restored = TokenManager(application, Dispatchers.IO)
-        assertFalse("Not loaded before ensureLoaded", restored.isLoggedIn.first())
+        assertEquals("Not loaded before ensureLoaded", SessionState.LOGGED_OUT, restored.sessionState.value)
 
         restored.ensureLoaded()
 
-        assertTrue(restored.isLoggedIn.first())
+        assertEquals(SessionState.ACTIVE, restored.sessionState.value)
         assertEquals("persisted", restored.getTokenSync())
     }
 
@@ -49,7 +49,7 @@ class TokenManagerTest {
         val fresh = TokenManager(application, Dispatchers.IO)
 
         assertEquals("token", fresh.getToken())
-        assertTrue(fresh.isLoggedIn.first())
+        assertEquals(SessionState.ACTIVE, fresh.sessionState.value)
     }
 
     @Test
@@ -81,12 +81,12 @@ class TokenManagerTest {
         assertEquals("Token sincrono aggiornato", dummyToken, tokenManager.getTokenSync())
         assertEquals("Token asincrono letto da preferenze", dummyToken, tokenManager.getToken())
         assertEquals("UserId letto da preferenze", userId, tokenManager.getUserId())
-        assertTrue("isLoggedIn emit true", tokenManager.isLoggedIn.first())
+        assertEquals("Session active", SessionState.ACTIVE, tokenManager.sessionState.value)
         assertEquals("wsToken emit value", dummyToken, tokenManager.wsToken.first())
     }
 
     @Test
-    fun `expireSessionSync clears all token data synchronously`() = runBlocking {
+    fun `expireSessionSync drops the token synchronously and keeps the user id`() = runBlocking {
         // Given
         tokenManager.saveAuthData("token", 1)
 
@@ -96,7 +96,8 @@ class TokenManagerTest {
         // Then
         assertNull("Token sincrono deve essere null", tokenManager.getTokenSync())
         assertNull("Token asincrono deve essere null", tokenManager.getToken())
-        assertFalse("isLoggedIn emit false", tokenManager.isLoggedIn.first())
+        assertEquals("Session expired", SessionState.EXPIRED, tokenManager.sessionState.value)
+        assertEquals(1, tokenManager.getUserId())
         assertNull("wsToken emit null", tokenManager.wsToken.first())
     }
 
@@ -111,7 +112,21 @@ class TokenManagerTest {
         // Then
         assertNull("Token must be null", tokenManager.getToken())
         assertNull("UserId must be null", tokenManager.getUserId())
-        assertFalse("State should be logged out", tokenManager.isLoggedIn.first())
+        assertEquals("State should be logged out", SessionState.LOGGED_OUT, tokenManager.sessionState.value)
+    }
+
+    @Test
+    fun `destroy removes the persisted entries and the store stays usable`() = runBlocking {
+        tokenManager.saveAuthData("token", 1)
+        val file = File(application.noBackupFilesDir, "webeep_secure.preferences_pb")
+
+        SecureStore(application).destroy()
+
+        assertFalse(file.exists())
+
+        tokenManager.saveAuthData("again", 2)
+        val restored = TokenManager(application, Dispatchers.IO)
+        assertEquals("again", restored.getToken())
     }
 
     @Test
@@ -134,7 +149,7 @@ class TokenManagerTest {
         manager.ensureLoaded()
 
         assertNull(manager.getTokenSync())
-        assertFalse(manager.isLoggedIn.first())
+        assertEquals(SessionState.LOGGED_OUT, manager.sessionState.value)
         assertFalse("Legacy file deleted", legacyPrefsFile().exists())
     }
 

@@ -10,6 +10,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 
@@ -17,7 +18,7 @@ import kotlinx.coroutines.withContext
  * Authentication token manager for Moodle APIs.
  * Credentials are persisted through [SecureStore] (Tink AEAD + Android Keystore, DataStore file
  * excluded from backups) and mirrored in memory. The store is opened lazily: call [ensureLoaded]
- * off the main thread before reading [isLoggedIn] or [getTokenSync].
+ * off the main thread before reading [sessionState] or [getTokenSync].
  */
 @Singleton
 class TokenManager internal constructor(
@@ -39,10 +40,10 @@ class TokenManager internal constructor(
 
     private val loaded = AtomicBoolean(false)
 
-    private val _isLoggedIn = MutableStateFlow(false)
+    private val _sessionState = MutableStateFlow(SessionState.LOGGED_OUT)
     private val _wsToken = MutableStateFlow<String?>(null)
 
-    override val isLoggedIn: Flow<Boolean> = _isLoggedIn.asStateFlow()
+    override val sessionState: StateFlow<SessionState> = _sessionState.asStateFlow()
     override val wsToken: Flow<String?> = _wsToken.asStateFlow()
 
     @Volatile
@@ -91,15 +92,17 @@ class TokenManager internal constructor(
         }
     }
 
-    override suspend fun updateUserId(userId: Int) {
+    override suspend fun updateUserId(token: String, userId: Int) {
         withContext(ioDispatcher) {
             synchronized(clearLock) {
                 loadIfNeeded()
+                if (record.token != token) return@synchronized
                 val updated = record.copy(userId = userId)
                 if (!persist(updated)) {
                     throw SecurityException("Impossibile aggiornare l'utente")
                 }
                 record = updated
+                publish()
             }
         }
     }
@@ -127,7 +130,10 @@ class TokenManager internal constructor(
         synchronized(clearLock) {
             loadIfNeeded()
             if (record.token != rejectedToken) return
-            clearInternal()
+            record = record.copy(token = null)
+            // A failed write is tolerated: the next start has the same token rejected again and nothing is lost.
+            persist(record)
+            publish()
         }
     }
 
@@ -166,7 +172,7 @@ class TokenManager internal constructor(
     private fun clearInternal() {
         synchronized(clearLock) {
             record = AuthRecord.EMPTY
-            persist(record)
+            if (!persist(record)) destroyStore()
             LegacySecurePrefsCleanup.run(application)
             publish()
             loaded.set(true)
@@ -178,11 +184,19 @@ class TokenManager internal constructor(
         .onFailure { Log.w(TAG, "Unable to persist secure session data") }
         .isSuccess
 
+    private fun destroyStore() {
+        runCatchingCancellable { store.destroy() }.onFailure { Log.w(TAG, "Unable to destroy the secure store") }
+    }
+
     private fun publish() {
         val token = record.token
         cachedWsToken = token
         _wsToken.value = token
-        _isLoggedIn.value = token != null
+        _sessionState.value = when {
+            token != null -> SessionState.ACTIVE
+            record.userId != null -> SessionState.EXPIRED
+            else -> SessionState.LOGGED_OUT
+        }
     }
 }
 

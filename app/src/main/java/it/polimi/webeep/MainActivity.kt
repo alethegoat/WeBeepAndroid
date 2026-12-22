@@ -14,6 +14,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavHostController
 import dagger.hilt.android.AndroidEntryPoint
+import it.polimi.webeep.core.datastore.SessionState
 import it.polimi.webeep.core.datastore.TokenProvider
 import it.polimi.webeep.core.session.SessionExpiryHandler
 import it.polimi.webeep.feature.auth.domain.LoginUseCase
@@ -23,7 +24,7 @@ import it.polimi.webeep.feature.settings.domain.SettingsRepository
 import it.polimi.webeep.feature.sync.domain.SyncExtras
 import it.polimi.webeep.feature.sync.domain.SyncScheduling
 import it.polimi.webeep.navigation.CourseDetail
-import it.polimi.webeep.navigation.navigateToLogin
+import it.polimi.webeep.navigation.navigateToLoginFor
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 
@@ -82,7 +83,7 @@ class MainActivity : AppCompatActivity() {
                 onNavControllerReady = { controller ->
                     navController = controller
                     if (ssoCallbackRelay.hasPending) {
-                        controller.navigateToLogin()
+                        controller.navigateToLoginFor(tokenProvider.sessionState.value)
                     }
                     openPendingCourse(controller)
                 }
@@ -126,7 +127,7 @@ class MainActivity : AppCompatActivity() {
         // Without a NavController yet, onNavControllerReady routes to login.
         val controller = navController ?: return
         if (hasSsoCallback) {
-            controller.navigateToLogin()
+            controller.navigateToLoginFor(tokenProvider.sessionState.value)
         }
         openPendingCourse(controller)
     }
@@ -134,7 +135,8 @@ class MainActivity : AppCompatActivity() {
     private fun openPendingCourse(controller: NavHostController) {
         val courseId = pendingCourseId ?: return
         pendingCourseId = null
-        if (tokenProvider.getTokenSync() != null) {
+        // A cached course is readable with an expired session.
+        if (tokenProvider.sessionState.value != SessionState.LOGGED_OUT) {
             controller.navigate(CourseDetail(courseId))
         }
     }

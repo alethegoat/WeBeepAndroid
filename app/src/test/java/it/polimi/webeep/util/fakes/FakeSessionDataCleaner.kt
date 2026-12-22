@@ -8,12 +8,16 @@ class FakeSessionDataCleaner : SessionDataCleaner {
     var maxConcurrent = 0
     var failure: Throwable? = null
 
+    /** Runs at the start of every [wipe], to observe what had happened by then. */
+    var onWipe: () -> Unit = {}
+
     /** When set, [wipe] suspends until it completes, to hold the logout mutex. */
     var gate: CompletableDeferred<Unit>? = null
     private var running = 0
 
     override suspend fun wipe() {
         wipeCount++
+        onWipe()
         running++
         maxConcurrent = maxOf(maxConcurrent, running)
         try {

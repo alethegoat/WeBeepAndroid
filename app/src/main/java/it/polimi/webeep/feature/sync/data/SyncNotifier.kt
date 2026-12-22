@@ -1,6 +1,7 @@
 package it.polimi.webeep.feature.sync.data
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -32,8 +33,14 @@ import javax.inject.Singleton
  * course notification instead of replacing what it listed.
  */
 @Singleton
-class SyncNotifier @Inject constructor(@ApplicationContext private val context: Context, private val stateRepository: SyncStateRepository) :
-    SyncNotifications {
+class SyncNotifier internal constructor(
+    private val context: Context,
+    private val stateRepository: SyncStateRepository,
+    private val isAppInForeground: () -> Boolean
+) : SyncNotifications {
+    @Inject
+    constructor(@ApplicationContext context: Context, stateRepository: SyncStateRepository) :
+        this(context, stateRepository, ::isProcessInForeground)
 
     override fun createChannel() {
         val channel = NotificationChannel(
@@ -74,6 +81,32 @@ class SyncNotifier @Inject constructor(@ApplicationContext private val context: 
             // Permission revoked between the check and the post.
             Log.w("SyncNotifier", "Notification permission revoked type=${e::class.simpleName}")
         }
+    }
+
+    override fun notifySessionExpired() {
+        if (isAppInForeground() || !canPostNotifications()) return
+
+        createChannel()
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_notify)
+            .setContentTitle(context.getString(R.string.session_expired_notification_title))
+            .setContentText(context.getString(R.string.session_expired_notification_text))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.session_expired_notification_text)))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setContentIntent(openAppIntent(courseId = null, requestCode = SESSION_REQUEST_CODE))
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(SESSION_NOTIFICATION_ID, notification)
+        } catch (e: SecurityException) {
+            // Permission revoked between the check and the post.
+            Log.w("SyncNotifier", "Notification permission revoked type=${e::class.simpleName}")
+        }
+    }
+
+    override fun cancelSessionExpired() {
+        NotificationManagerCompat.from(context).cancel(SESSION_NOTIFICATION_ID)
     }
 
     override fun cancelAll() {
@@ -193,6 +226,14 @@ class SyncNotifier @Inject constructor(@ApplicationContext private val context: 
         private const val GROUP_KEY = "WE_BEEP_SYNC_GROUP"
         private const val SUMMARY_NOTIFICATION_ID = Int.MAX_VALUE
         private const val SUMMARY_REQUEST_CODE = -1
+        private const val SESSION_NOTIFICATION_ID = Int.MAX_VALUE - 1
+        private const val SESSION_REQUEST_CODE = -2
         private const val MAX_INBOX_LINES = 5
     }
+}
+
+private fun isProcessInForeground(): Boolean {
+    val info = ActivityManager.RunningAppProcessInfo()
+    ActivityManager.getMyMemoryState(info)
+    return info.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
 }
