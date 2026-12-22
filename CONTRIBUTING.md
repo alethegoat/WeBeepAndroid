@@ -70,7 +70,7 @@ See [ADR 0006](docs/adr/0006-jvm-first-testing.md) for the reasoning.
 
 ## Branches and pull requests
 
-- Branch from `master`. Use a prefix and a short name: `feature/<name>`, `fix/<name>`, `quality/<n>-<name>`, `chore/<name>`, `docs/<name>`.
+- Branch from `master`. Use a prefix and a short name: `feat/<name>`, `fix/<name>`, `quality/<n>-<name>`, `chore/<name>`, `docs/<name>`.
 - Keep PRs small and about one thing. Split refactors from behavior changes.
 - CI must be green. Run the gate locally first.
 - Add a line to `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) for anything a user or contributor would notice.
@@ -83,6 +83,6 @@ Release builds need a keystore and fail without one. Set `KEYSTORE_FILE`, `KEYST
 
 ## Releases
 
-1. Bump `versionName` in `app/build.gradle.kts` and move the `## [Unreleased]` entries of [CHANGELOG.md](CHANGELOG.md) under a `## [x.y.z]` heading.
+1. Bump `versionName` and `versionCode` in `app/build.gradle.kts` (Android refuses an update whose code is not higher), update both in the README and move the `## [Unreleased]` entries of [CHANGELOG.md](CHANGELOG.md) under a `## [x.y.z]` heading.
 2. Push a tag `vX.Y.Z` that matches `versionName`. The Release workflow builds the signed APK and AAB and publishes them with the changelog section as notes. To rebuild an existing tag, run the workflow manually with that tag.
 3. The repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` must be set. The workflow fails if any is empty or if the APK is debug-signed.

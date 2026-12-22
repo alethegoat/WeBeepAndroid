@@ -5,6 +5,8 @@
   
   **A native Android client for Politecnico di Milano's WeBeep (Moodle) platform.**
   
+  [![CI](https://github.com/alethegoat/WeBeepAndroid/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/alethegoat/WeBeepAndroid/actions/workflows/ci.yml)
+  [![Release](https://img.shields.io/github/v/release/alethegoat/WeBeepAndroid)](https://github.com/alethegoat/WeBeepAndroid/releases/latest)
   ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-blue.svg?logo=kotlin)
   ![Android](https://img.shields.io/badge/Android-8.0+-green.svg?logo=android)
   ![Jetpack Compose](https://img.shields.io/badge/Compose-Material_3-4285F4.svg?logo=android)
