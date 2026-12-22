@@ -12,6 +12,9 @@ import it.polimi.webeep.core.database.entity.CourseSectionEntity
 import it.polimi.webeep.core.database.entity.ModuleContentEntity
 import kotlinx.coroutines.flow.Flow
 
+/** A cached Moodle file and the course it belongs to. */
+data class CachedCourseFile(val filename: String, val fileUrl: String, val fileSize: Long?, val timeModified: Long?, val courseId: Int)
+
 /** A module with its files, as loaded by one relation query. */
 data class ModuleWithContents(
     @Embedded val module: CourseModuleEntity,
@@ -46,6 +49,13 @@ abstract class CourseContentDao {
     @Transaction
     @Query("SELECT * FROM course_sections WHERE courseId = :courseId ORDER BY section ASC")
     abstract suspend fun getSectionsByCourseSync(courseId: Int): List<SectionWithModules>
+
+    /** Every cached file of every course, to recognise the files already on the device. */
+    @Query(
+        "SELECT c.filename, c.fileUrl, c.fileSize, c.timeModified, s.courseId FROM module_contents c " +
+            "INNER JOIN course_modules m ON c.moduleId = m.id INNER JOIN course_sections s ON m.sectionId = s.id"
+    )
+    abstract suspend fun getAllFiles(): List<CachedCourseFile>
 
     /** Inserts rows, replacing any with the same id. */
     @Insert(onConflict = OnConflictStrategy.REPLACE)

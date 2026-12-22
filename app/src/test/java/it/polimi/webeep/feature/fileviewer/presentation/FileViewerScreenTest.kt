@@ -50,7 +50,7 @@ class FileViewerScreenTest {
 
     private fun stateWith(
         content: FileContentState,
-        downloadState: DownloadState = DownloadState.NOT_STARTED,
+        downloadState: DownloadState = DownloadState.NotStarted,
         preparingShare: Boolean = false
     ) = FileViewerUiState(
         initialFile = file,
@@ -138,7 +138,7 @@ class FileViewerScreenTest {
 
     @Test
     fun `a failed download can be tried again`() {
-        show(stateWith(external(), downloadState = DownloadState.FAILED))
+        show(stateWith(external(), downloadState = DownloadState.Failed))
 
         composeRule.onNodeWithContentDescription(string(R.string.file_viewer_download)).performClick()
 
@@ -147,10 +147,28 @@ class FileViewerScreenTest {
 
     @Test
     fun `a saved file shows it is downloaded and offers no download`() {
-        show(stateWith(external(), downloadState = DownloadState.COMPLETED))
+        show(stateWith(external(), downloadState = DownloadState.Completed))
 
         composeRule.onNodeWithContentDescription(string(R.string.file_viewer_downloaded)).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(string(R.string.file_viewer_download)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a running download can be cancelled from the top bar`() {
+        show(stateWith(external(), downloadState = DownloadState.Downloading(30)))
+
+        composeRule.onNodeWithContentDescription(string(R.string.cd_downloading)).performClick()
+
+        assertEquals(listOf<FileViewerAction>(FileViewerAction.CancelDownload(file)), userActions())
+    }
+
+    @Test
+    fun `a new version can be downloaded from the top bar`() {
+        show(stateWith(external(), downloadState = DownloadState.UpdateAvailable))
+
+        composeRule.onNodeWithContentDescription(string(R.string.cd_update_file)).performClick()
+
+        assertEquals(listOf<FileViewerAction>(FileViewerAction.Download(file)), userActions())
     }
 
     @Test

@@ -21,6 +21,7 @@ WeBeep Android is an **unofficial**, open-source client for the WeBeep (Moodle) 
 | Your name | Greeting in the app | Fetched from WeBeep when needed and kept in memory only; not stored on the device |
 | Course list, sections, file names and metadata | Offline access and change detection | Local Room database (app-private) |
 | Files you open or download | Offline viewing | App-private internal storage (`files/downloads`) |
+| Record of downloaded and queued files (name, course, size, dates, address without token) | Resuming downloads and telling when a new version exists | Local Room database and WorkManager queue (app-private) |
 | Settings (theme, language, sync frequency) | Your preferences | Local DataStore |
 
 - **Login**: the Politecnico SSO page opens in your browser (Custom Tabs). The app never sees your password. The Moodle "private token" returned by SSO is discarded, not stored.
@@ -54,6 +55,7 @@ WeBeep Android è un client **non ufficiale** e open source per la piattaforma W
 | Il tuo nome | Saluto nell'app | Richiesto a WeBeep quando serve e tenuto solo in memoria; non salvato sul dispositivo |
 | Elenco corsi, sezioni, nomi e metadati dei file | Accesso offline e rilevamento delle novità | Database Room locale (privato dell'app) |
 | File che apri o scarichi | Visualizzazione offline | Storage interno privato dell'app (`files/downloads`) |
+| Registro dei file scaricati e in coda (nome, corso, dimensione, date, indirizzo senza token) | Riprendere i download e segnalare le nuove versioni | Database Room locale e coda di WorkManager (privati dell'app) |
 | Impostazioni (tema, lingua, frequenza di sync) | Le tue preferenze | DataStore locale |
 
 - **Login**: la pagina SSO del Politecnico si apre nel browser (Custom Tabs). L'app non vede mai la tua password. Il "private token" Moodle restituito dall'SSO viene scartato, non salvato.

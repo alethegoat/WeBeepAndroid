@@ -7,7 +7,7 @@ import it.polimi.webeep.feature.fileviewer.domain.ViewerFile
 /**
  * Everything the viewer draws. [files] stays null until the sibling lookup has resolved; the
  * pager then starts at [initialIndex]. [contents] only holds the pages near the current one
- * (see [FileViewerViewModel]), keyed by [ViewerFile.url].
+ * (see [FileViewerViewModel]), keyed by [ViewerFile.url], as are [downloadStates].
  */
 @Immutable
 data class FileViewerUiState(

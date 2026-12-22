@@ -4,12 +4,19 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- Downloads show their progress, can be cancelled, and a file the teacher has replaced is marked as having a new version.
+
 ### Changed
 
+- Downloads continue when the app is closed, wait for the network and resume where they stopped.
+- Downloading a new version of a file removes the old copy.
 - When WeBeep rejects the token you stay in the app with cached courses and downloads and can sign in again from a banner; data is erased only on logout or when a different user signs in.
 
 ### Fixed
 
+- A download interrupted by closing the app or losing the connection is no longer lost.
 - Course materials are listed in the order set by the teacher instead of by internal id; courses already cached are reordered the next time they are refreshed.
 - A permission denied by WeBeep on a single request no longer signs the user out and deletes the local data; only a rejected token does.
 - A late answer to a request made with an older token no longer ends the current session.

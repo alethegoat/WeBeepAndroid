@@ -77,7 +77,7 @@ fun FileViewerScreen(
                 file = state.initialFile,
                 subtitle = null,
                 showActions = false,
-                downloadState = DownloadState.NOT_STARTED,
+                downloadState = DownloadState.NotStarted,
                 preparingShare = false,
                 onAction = onAction,
                 onBackClick = onBackClick
@@ -150,7 +150,7 @@ private fun FileViewerPager(
         showActions = currentContent != null &&
             currentContent !is FileContentState.Downloading &&
             currentContent !is FileContentState.Error,
-        downloadState = state.downloadStates[currentFile.url] ?: DownloadState.NOT_STARTED,
+        downloadState = state.downloadStates[currentFile.url] ?: DownloadState.NotStarted,
         preparingShare = state.preparingShare,
         onAction = onAction,
         onBackClick = onBackClick
@@ -225,7 +225,7 @@ private fun FileViewerScreenPreviewExternal() {
             initialFile = previewFile,
             files = listOf(previewFile),
             contents = mapOf(previewFile.url to FileContentState.External(File("notes.zip"), "application/zip")),
-            downloadStates = mapOf(previewFile.url to DownloadState.COMPLETED)
+            downloadStates = mapOf(previewFile.url to DownloadState.Completed)
         )
     )
 }

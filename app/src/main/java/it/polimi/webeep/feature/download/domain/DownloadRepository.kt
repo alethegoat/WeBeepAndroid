@@ -1,49 +1,27 @@
 package it.polimi.webeep.feature.download.domain
 
-import it.polimi.webeep.core.common.Resource
+import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import java.io.File
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Downloads Moodle files into app-private storage and tracks them by a process-local id.
- *
- * The file name arguments are sanitized by the implementation, which also decides what stays on disk.
+ * Downloads Moodle files into app-private storage. A download keeps going when the app is closed and waits for the
+ * network; its state is read from [snapshot].
  */
 interface DownloadRepository {
-    /**
-     * In-app download (not the system DownloadManager). Returns a local id to follow with
-     * [getDownloadProgress], or an error when the download could not even start. Idempotent per destination: while a
-     * download of the same (sanitized) [localFileName] is still running, its id is returned instead of starting another
-     * one that would write the same partial file.
-     */
-    fun downloadFile(url: String, token: String?, localFileName: String, displayName: String, mimeType: String?): Resource<Long>
+    /** Running and failed downloads together with the copies on the device; emits on change and never throws. */
+    val snapshot: Flow<DownloadSnapshot>
 
-    /** The id of the running download that writes [localFileName], or null when none is in flight. */
-    fun inFlightDownloadId(localFileName: String): Long?
+    /** Starts the download of [file], unless one for the same file is already queued or running. */
+    suspend fun enqueue(file: DownloadableFile)
 
-    /** Stops [downloadId] and discards its partial file. Unknown ids are ignored. */
-    fun cancelDownload(downloadId: Long)
+    /** Stops the download of [file] and discards what was transferred. A finished copy stays. */
+    suspend fun cancel(file: DownloadableFile)
 
-    /**
-     * Emits 0–99 while running, then ends with [PROGRESS_COMPLETE] or [PROGRESS_FAILED].
-     */
-    fun getDownloadProgress(downloadId: Long): Flow<Int>
+    /** The finished copy of [file] on the device, current or not; null when there is none. */
+    suspend fun downloadedCopy(file: DownloadableFile): File?
 
-    /** Whether a non-empty finished copy of [fileName] exists. */
-    fun isFileDownloaded(fileName: String): Boolean
-
-    /** The finished local copy, or null when it is not on disk. */
-    fun downloadedFile(fileName: String): File?
-
-    /** Cancels every running download and deletes all downloaded files. Used when a session ends. */
-    fun clearAllDownloads()
-
-    /** Terminal values of the progress flow. */
-    companion object {
-        /** Terminal progress value: the download failed or the id is unknown. */
-        const val PROGRESS_FAILED = -1
-
-        /** Terminal progress value: the file is fully saved. */
-        const val PROGRESS_COMPLETE = 100
-    }
+    /** Stops every download and deletes all downloaded files. Used when a session ends. */
+    suspend fun clearAll()
 }

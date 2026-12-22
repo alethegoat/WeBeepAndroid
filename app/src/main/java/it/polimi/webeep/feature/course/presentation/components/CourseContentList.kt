@@ -32,6 +32,9 @@ import it.polimi.webeep.feature.course.presentation.CourseDetailAction
 import it.polimi.webeep.feature.course.presentation.CourseListContent
 import it.polimi.webeep.feature.course.presentation.CourseListItem
 import it.polimi.webeep.feature.course.presentation.FileUiModel
+import it.polimi.webeep.feature.course.presentation.ModuleKind
+import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
+import it.polimi.webeep.feature.download.domain.model.DownloadState
 
 internal val MaxContentWidth = 840.dp
 private val EmptySearchHeight = 320.dp
@@ -42,6 +45,7 @@ internal fun CourseContentList(
     content: CourseListContent,
     courseTitle: CourseTitle,
     searchQuery: String,
+    downloads: DownloadSnapshot,
     lazyListState: LazyListState,
     contentPadding: PaddingValues,
     onAction: (CourseDetailAction) -> Unit,
@@ -74,7 +78,7 @@ internal fun CourseContentList(
             if (content.noMatches) {
                 noMatchesItem(onReset = { onSearchQueryChange("") })
             } else {
-                courseRows(content.items, onAction)
+                courseRows(content.items, downloads, onAction)
             }
         }
     }
@@ -93,7 +97,7 @@ private fun LazyListScope.noMatchesItem(onReset: () -> Unit) {
     }
 }
 
-private fun LazyListScope.courseRows(rows: List<CourseListItem>, onAction: (CourseDetailAction) -> Unit) {
+private fun LazyListScope.courseRows(rows: List<CourseListItem>, downloads: DownloadSnapshot, onAction: (CourseDetailAction) -> Unit) {
     items(
         items = rows,
         key = { it.key },
@@ -116,15 +120,33 @@ private fun LazyListScope.courseRows(rows: List<CourseListItem>, onAction: (Cour
             )
             .padding(horizontal = WeBeepSpacing.md)
             .padding(top = if (startsGroup) GroupedListSectionGap else 0.dp)
-        CourseListRow(item = item, onAction = onAction, modifier = rowModifier)
+        CourseListRow(
+            item = item,
+            downloadState = item.downloadableFile()?.let { downloads.stateOf(it.download) } ?: DownloadState.NotStarted,
+            onAction = onAction,
+            modifier = rowModifier
+        )
     }
 }
 
+/** The file a row can download, if it shows one. */
+private fun CourseListItem.downloadableFile(): FileUiModel? = when (this) {
+    is CourseListItem.File -> file
+    is CourseListItem.Module -> module.files.firstOrNull().takeIf { kind == ModuleKind.SINGLE_FILE }
+    else -> null
+}
+
 @Composable
-private fun CourseListRow(item: CourseListItem, onAction: (CourseDetailAction) -> Unit, modifier: Modifier = Modifier) {
+private fun CourseListRow(
+    item: CourseListItem,
+    downloadState: DownloadState,
+    onAction: (CourseDetailAction) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val onToggleFolder = { key: String -> onAction(CourseDetailAction.ToggleFolder(key)) }
     val onPreview = { file: FileUiModel -> onAction(CourseDetailAction.PreviewFile(file)) }
     val onDownload = { file: FileUiModel -> onAction(CourseDetailAction.DownloadFile(file)) }
+    val onCancel = { file: FileUiModel -> onAction(CourseDetailAction.CancelDownload(file)) }
     val onOpen = { file: FileUiModel -> onAction(CourseDetailAction.OpenFile(file)) }
     when (item) {
         is CourseListItem.SectionHeader -> SectionHeaderRow(
@@ -135,17 +157,21 @@ private fun CourseListRow(item: CourseListItem, onAction: (CourseDetailAction) -
         is CourseListItem.SectionEmpty -> SectionEmptyRow(item = item, modifier = modifier)
         is CourseListItem.Module -> ModuleItemRow(
             item = item,
+            downloadState = downloadState,
             onToggleFolder = onToggleFolder,
             onPreviewClick = onPreview,
             onDownloadClick = onDownload,
+            onCancelClick = onCancel,
             onOpenClick = onOpen,
             modifier = modifier
         )
         is CourseListItem.Subfolder -> SubfolderItemRow(item = item, onToggleFolder = onToggleFolder, modifier = modifier)
         is CourseListItem.File -> FileItemRow(
             item = item,
+            downloadState = downloadState,
             onPreviewClick = onPreview,
             onDownloadClick = onDownload,
+            onCancelClick = onCancel,
             onOpenClick = onOpen,
             modifier = modifier
         )

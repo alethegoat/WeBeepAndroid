@@ -37,5 +37,6 @@ private fun FileResource.toViewerFile() = ViewerFile(
     url = stripAuthFromUrl(fileUrl),
     title = filename,
     mimeType = mimeType.orEmpty(),
-    size = fileSize
+    size = fileSize,
+    timeModified = timeModified
 )

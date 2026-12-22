@@ -34,7 +34,7 @@ internal suspend fun Call.await(): Response = suspendCancellableCoroutine { cont
  * calling coroutine while the body is read, so cancellation aborts blocking reads.
  * [block] performs blocking I/O: call this from an I/O dispatcher.
  */
-internal suspend fun <T> Call.executeCancellable(block: (Response) -> T): T = coroutineScope {
+internal suspend fun <T> Call.executeCancellable(block: suspend (Response) -> T): T = coroutineScope {
     val call = this@executeCancellable
     val canceller = launch(start = CoroutineStart.UNDISPATCHED) {
         try {

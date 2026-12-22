@@ -1,185 +1,135 @@
 package it.polimi.webeep.feature.download.data
 
 import android.app.Application
-import it.polimi.webeep.core.common.Resource
+import android.util.Log
+import androidx.work.Configuration
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.testing.SynchronousExecutor
+import androidx.work.testing.WorkManagerTestInitHelper
+import it.polimi.webeep.feature.download.DownloadWorker
+import it.polimi.webeep.feature.download.domain.model.DownloadState
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import java.io.File
-import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.last
-import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.withTimeout
-import okhttp3.OkHttpClient
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
+/** The network constraint is never met here, so enqueued downloads stay in the queue. */
 @RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class DownloadRepositoryImplTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var context: Application
-    private val client = OkHttpClient()
+    private val env = DownloadTestEnvironment()
+    private val storage = env.storage()
+    private lateinit var workManager: WorkManager
+    private lateinit var repository: DownloadRepositoryImpl
+    private val file = resourceFile()
 
     @Before
     fun setup() {
-        server = MockWebServer()
-        server.start()
-        context = RuntimeEnvironment.getApplication()
-        File(context.filesDir, "downloads").deleteRecursively()
-        File(context.filesDir, "downloads_internal_migrated").delete()
+        val configuration = Configuration.Builder().setMinimumLoggingLevel(Log.ERROR).setExecutor(SynchronousExecutor()).build()
+        WorkManagerTestInitHelper.initializeTestWorkManager(env.context, configuration)
+        workManager = WorkManager.getInstance(env.context)
+        repository = newRepository()
     }
 
     @After
-    fun teardown() {
-        server.shutdown()
+    fun tearDown() {
+        WorkManagerTestInitHelper.closeWorkDatabase()
+        env.close()
     }
 
-    private fun pdfResponse(body: String) = MockResponse()
-        .setHeader("Content-Type", "application/pdf")
-        .setBody(body)
+    private fun newRepository() = DownloadRepositoryImpl(storage) { workManager }
+
+    private fun works(): List<WorkInfo> = workManager.getWorkInfosByTag("download").get()
+
+    private suspend fun DownloadRepositoryImpl.stateOf(file: DownloadableFile, expected: DownloadState) =
+        withTimeout(TIMEOUT_MS) { snapshot.first { it.stateOf(file) == expected } }
 
     @Test
-    fun `download is stored in internal filesDir downloads`() = runBlocking {
-        server.enqueue(pdfResponse("pdf-bytes"))
-        val repository = DownloadRepositoryImpl(context, client, Dispatchers.IO)
+    fun `the same file is enqueued once`() = runBlocking {
+        repository.enqueue(file)
+        repository.enqueue(resourceFile(revision = 2))
 
-        val id = startedId(repository.downloadFile(server.url("/file.pdf").toString(), null, "lesson.pdf", "lesson.pdf", "application/pdf"))
-        val result = withTimeout(TIMEOUT_MS) { repository.getDownloadProgress(id).last() }
-
-        assertEquals(100, result)
-        val stored = File(File(context.filesDir, "downloads"), "lesson.pdf")
-        assertTrue(stored.exists())
-        assertEquals("pdf-bytes", stored.readText())
-        assertTrue(repository.isFileDownloaded("lesson.pdf"))
-    }
-
-    @Test
-    fun `path traversal names stay inside the downloads directory`() = runBlocking {
-        server.enqueue(pdfResponse("evil"))
-        val repository = DownloadRepositoryImpl(context, client, Dispatchers.IO)
-        val downloadsDir = File(context.filesDir, "downloads")
-
-        val id = startedId(repository.downloadFile(server.url("/file.pdf").toString(), null, "../../evil.pdf", "evil.pdf", null))
-        val result = withTimeout(TIMEOUT_MS) { repository.getDownloadProgress(id).last() }
-
-        assertEquals(100, result)
-        assertFalse(File(context.filesDir, "evil.pdf").exists())
-        assertFalse(File(context.filesDir.parentFile, "evil.pdf").exists())
-        val stored = downloadsDir.listFiles().orEmpty().filter { it.isFile }
-        assertEquals(1, stored.size)
-        assertEquals(downloadsDir.canonicalPath, stored.single().parentFile!!.canonicalPath)
+        assertEquals(1, works().size)
+        repository.stateOf(file, DownloadState.Queued)
+        Unit
     }
 
     @Test
-    fun `terminal progress is replayed to a second collector`() = runBlocking {
-        server.enqueue(pdfResponse("data"))
-        val repository = DownloadRepositoryImpl(context, client, Dispatchers.IO)
+    fun `cancel stops the work and discards the partial file`() = runBlocking {
+        repository.enqueue(file)
+        storage.open(file)!!.openOutput(append = false).use { it.write(1) }
 
-        val id = startedId(repository.downloadFile(server.url("/file.pdf").toString(), null, "twice.pdf", "twice.pdf", null))
-        withTimeout(TIMEOUT_MS) { repository.getDownloadProgress(id).last() }
+        repository.cancel(file)
 
-        assertEquals(listOf(100), repository.getDownloadProgress(id).toList())
+        assertEquals(WorkInfo.State.CANCELLED, works().single().state)
+        assertTrue(env.names().isEmpty())
+        repository.stateOf(file, DownloadState.NotStarted)
+        Unit
     }
 
     @Test
-    fun `failed download reports -1`() = runBlocking {
-        server.enqueue(MockResponse().setResponseCode(500))
-        val repository = DownloadRepositoryImpl(context, client, Dispatchers.IO)
+    fun `cancel leaves a finished copy`() = runBlocking {
+        storage.save(file)
 
-        val id = startedId(repository.downloadFile(server.url("/file.pdf").toString(), null, "broken.pdf", "broken.pdf", null))
-        val result = withTimeout(TIMEOUT_MS) { repository.getDownloadProgress(id).last() }
+        repository.cancel(file)
 
-        assertEquals(-1, result)
-        assertFalse(repository.isFileDownloaded("broken.pdf"))
+        assertEquals(file.localName, repository.downloadedCopy(file)!!.name)
     }
 
     @Test
-    fun `cancel before the job starts never reaches the network`() {
-        server.enqueue(pdfResponse("never"))
-        val dispatcher = StandardTestDispatcher()
-        val repository = DownloadRepositoryImpl(context, client, dispatcher)
+    fun `a new instance still sees the queued work`() = runBlocking {
+        repository.enqueue(file)
 
-        val id = startedId(repository.downloadFile(server.url("/file.pdf").toString(), null, "cancelled.pdf", "cancelled.pdf", null))
-        repository.cancelDownload(id)
-        dispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(0, server.requestCount)
-        assertFalse(repository.isFileDownloaded("cancelled.pdf"))
+        newRepository().stateOf(file, DownloadState.Queued)
+        Unit
     }
 
     @Test
-    fun `starting the same file twice returns the running download`() = runBlocking {
-        // The delayed body keeps the first download in flight while the second one is requested.
-        server.enqueue(pdfResponse("once").setBodyDelay(500, TimeUnit.MILLISECONDS))
-        val repository = DownloadRepositoryImpl(context, client, Dispatchers.IO)
+    fun `a copy on the device is reported`() = runBlocking {
+        storage.save(file)
 
-        val first = startedId(repository.downloadFile(server.url("/a.pdf").toString(), null, "same.pdf", "same.pdf", null))
-        val second = startedId(repository.downloadFile(server.url("/b.pdf").toString(), null, "same.pdf", "same.pdf", null))
-
-        assertEquals(first, second)
-        assertEquals(first, repository.inFlightDownloadId("same.pdf"))
-        assertEquals(100, withTimeout(TIMEOUT_MS) { repository.getDownloadProgress(first).last() })
-        assertEquals(1, server.requestCount)
+        repository.stateOf(file, DownloadState.Completed)
+        repository.stateOf(resourceFile(revision = 2, time = 200L), DownloadState.UpdateAvailable)
+        Unit
     }
 
     @Test
-    fun `a finished download is no longer in flight and the file can start again`() = runBlocking {
-        server.enqueue(pdfResponse("one"))
-        server.enqueue(pdfResponse("two"))
-        val repository = DownloadRepositoryImpl(context, client, Dispatchers.IO)
+    fun `no token reaches the work`() = runBlocking {
+        val withToken = DownloadableFile.of("${file.url}?token=secret", file.name)
 
-        val first = startedId(repository.downloadFile(server.url("/f.pdf").toString(), null, "again.pdf", "again.pdf", null))
-        withTimeout(TIMEOUT_MS) { repository.getDownloadProgress(first).last() }
-        assertNull(repository.inFlightDownloadId("again.pdf"))
+        repository.enqueue(withToken)
 
-        val second = startedId(repository.downloadFile(server.url("/f.pdf").toString(), null, "again.pdf", "again.pdf", null))
-        withTimeout(TIMEOUT_MS) { repository.getDownloadProgress(second).last() }
-
-        assertNotEquals(first, second)
+        val info = works().single()
+        assertTrue(info.tags.none { "secret" in it })
+        assertFalse("secret" in withToken.toWorkData().keyValueMap.toString())
+        assertTrue(info.tags.contains(DownloadWorker::class.java.name))
     }
 
     @Test
-    fun `cancelling or clearing forgets the in-flight download`() {
-        server.enqueue(pdfResponse("x"))
-        server.enqueue(pdfResponse("y"))
-        val repository = DownloadRepositoryImpl(context, client, StandardTestDispatcher())
+    fun `clearAll leaves no work, record or file`() = runBlocking {
+        storage.save(resourceFile(id = 2))
+        repository.enqueue(file)
+        env.directory.resolve("other.part").writeText("x")
 
-        val id = startedId(repository.downloadFile(server.url("/f.pdf").toString(), null, "c1.pdf", "c1.pdf", null))
-        repository.cancelDownload(id)
-        assertNull(repository.inFlightDownloadId("c1.pdf"))
+        repository.clearAll()
 
-        startedId(repository.downloadFile(server.url("/f.pdf").toString(), null, "c2.pdf", "c2.pdf", null))
-        repository.clearAllDownloads()
-        assertNull(repository.inFlightDownloadId("c2.pdf"))
+        assertTrue(works().isEmpty())
+        assertTrue(env.dao.getAll().isEmpty())
+        assertTrue(env.names().isEmpty())
+        assertFalse(File(env.directory, resourceFile(id = 2).localName).exists())
     }
-
-    @Test
-    fun `legacy external downloads are migrated to internal storage`() {
-        val legacyDir = File(context.getExternalFilesDir(null), "downloads").apply { mkdirs() }
-        File(legacyDir, "old.pdf").writeText("legacy")
-        val dispatcher = StandardTestDispatcher()
-        val repository = DownloadRepositoryImpl(context, client, dispatcher)
-
-        dispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals("legacy", File(File(context.filesDir, "downloads"), "old.pdf").readText())
-        assertFalse(legacyDir.exists())
-        assertTrue(repository.isFileDownloaded("old.pdf"))
-    }
-
-    private fun startedId(result: Resource<Long>): Long = (result as Resource.Success).data
 
     private companion object {
         const val TIMEOUT_MS = 10_000L

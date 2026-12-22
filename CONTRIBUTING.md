@@ -54,7 +54,7 @@ Summary; the full version is in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - Failures are `Resource<T>` / `DataError`. Use `resourceOf` or `runCatchingCancellable`, never bare `runCatching` around suspending code.
 - One `StateFlow<XUiState>` per ViewModel, one-shot effects through `Channel<XEffect>` and `ObserveEffects`, an `XRoute` that owns the ViewModel and a stateless `XScreen(state, onAction)` with a preview.
 - Navigation uses `@Serializable` routes. Never put a token in a route, a log line or Room. Run URLs through `stripAuthFromUrl` before storing them.
-- Do not rename or move `CourseSyncWorker`, the DataStore file and keys, `SyncState` fields, or the persisted enums `ThemePreference` and `SyncFrequency`. Installed apps depend on them.
+- Do not rename or move `CourseSyncWorker`, `DownloadWorker`, the DataStore file and keys, `SyncState` fields, or the persisted enums `ThemePreference` and `SyncFrequency`. Installed apps depend on them.
 
 ## Tests
 

@@ -157,6 +157,7 @@ private fun CourseDetailContent(
                 content = content.list,
                 courseTitle = courseTitle,
                 searchQuery = state.searchQuery,
+                downloads = state.downloads,
                 lazyListState = lazyListState,
                 contentPadding = PaddingValues(
                     top = innerPadding.calculateTopPadding() + WeBeepSpacing.xs,

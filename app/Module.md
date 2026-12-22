@@ -43,13 +43,14 @@ the data layer and never leave it.
 
 # Package it.polimi.webeep.core.database
 
-The Room database and its migrations: a rebuildable offline cache of courses and their contents. It never stores
+The Room database and its migrations: a rebuildable offline cache of courses and their contents, and the record of
+the downloaded files. It never stores
 credentials, and schema changes need a migration plus an exported schema.
 
 # Package it.polimi.webeep.core.database.dao
 
 Room DAOs for the course list and for course contents, including the transactional replace operations that keep
-the UI from seeing half-written data.
+the UI from seeing half-written data, and the record of the files on the device.
 
 # Package it.polimi.webeep.core.database.entity
 
@@ -167,19 +168,23 @@ on `domain` only.
 
 Composable parts of the course screen: header, sections, folders, module and file rows.
 
+# Package it.polimi.webeep.feature.download
+
+`DownloadWorker`, the WorkManager job that downloads one file. Its class name is stored in WorkManager's queue, so it
+must not be moved or renamed.
+
 # Package it.polimi.webeep.feature.download.domain
 
-`DownloadRepository`, the use case that starts a download and `DownloadTracker`, which turns progress into
-`DownloadState`s so every screen maps them the same way.
+The `DownloadRepository` contract and the rule that identifies a Moodle file across edits.
 
 # Package it.polimi.webeep.feature.download.domain.model
 
-`DownloadState`, shared by the course list and the file viewer.
+`DownloadableFile`, `DownloadState` and `DownloadSnapshot`, which decides what every screen shows for a file.
 
 # Package it.polimi.webeep.feature.download.data
 
-OkHttp-based downloader writing atomically into app-private storage, with cancellation support and the one-shot
-migration of downloads from older versions.
+The resumable transfer, the owner of the downloads directory and its record, the WorkManager-backed repository and the
+one-shot migration of downloads from older versions.
 
 # Package it.polimi.webeep.feature.download.di
 

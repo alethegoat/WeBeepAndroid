@@ -5,13 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
-import it.polimi.webeep.core.common.FileUtils
 import it.polimi.webeep.core.common.runCatchingCancellable
 import it.polimi.webeep.core.network.MoodleFileUrlBuilder
 import it.polimi.webeep.feature.course.domain.CourseRepository
 import it.polimi.webeep.feature.download.domain.DownloadRepository
-import it.polimi.webeep.feature.download.domain.DownloadTracker
+import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadState
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.feature.fileviewer.domain.FileContentRepository
 import it.polimi.webeep.feature.fileviewer.domain.ViewerFile
 import it.polimi.webeep.feature.fileviewer.domain.findSiblings
@@ -41,7 +41,6 @@ import kotlinx.coroutines.launch
 class FileViewerViewModel @Inject constructor(
     private val loader: FileContentRepository,
     private val courseRepository: CourseRepository,
-    private val downloadTracker: DownloadTracker,
     private val downloadRepository: DownloadRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
@@ -64,10 +63,20 @@ class FileViewerViewModel @Inject constructor(
     private val loadJobs = mutableMapOf<String, Job>()
     private var autoLaunchConsumed = false
 
+    /** Null until the first snapshot, so that nothing is claimed about files before it is known. */
+    private var downloads: DownloadSnapshot? = null
+    private val downloadables = mutableMapOf<ViewerFile, DownloadableFile>()
+
     init {
         // Start the requested file right away; siblings resolve in parallel.
         onPageVisible(initialFile)
         viewModelScope.launch { resolveFiles() }
+        viewModelScope.launch {
+            downloadRepository.snapshot.collect {
+                downloads = it
+                updateDownloadStates()
+            }
+        }
     }
 
     fun onAction(action: FileViewerAction) {
@@ -76,6 +85,7 @@ class FileViewerViewModel @Inject constructor(
             is FileViewerAction.PageSettled -> onPageSettled(action.index)
             is FileViewerAction.Retry -> retry(action.file)
             is FileViewerAction.Download -> download(action.file)
+            is FileViewerAction.CancelDownload -> viewModelScope.launch { downloadRepository.cancel(downloadable(action.file)) }
             is FileViewerAction.Share -> withLocalFile(action.file) { local ->
                 FileViewerEffect.Share(local, loader.resolveMimeType(action.file), action.file.title)
             }
@@ -99,22 +109,17 @@ class FileViewerViewModel @Inject constructor(
                 listOf(initialFile) to 0
             } else {
                 // Keep the title/mime the caller passed for the opened file.
-                siblings.toMutableList().also { it[index] = initialFile.copy(size = it[index].size) } to index
+                siblings.toMutableList().also {
+                    it[index] = initialFile.copy(size = it[index].size, timeModified = it[index].timeModified)
+                } to index
             }
         }
         _uiState.update { it.copy(files = resolved.first, initialIndex = resolved.second) }
+        updateDownloadStates()
     }
 
     private fun onPageVisible(file: ViewerFile) {
         startLoading(file)
-        if (file.url !in _uiState.value.downloadStates) {
-            val initial = if (downloadRepository.isFileDownloaded(localName(file))) {
-                DownloadState.COMPLETED
-            } else {
-                DownloadState.NOT_STARTED
-            }
-            setDownloadState(file, initial)
-        }
     }
 
     private fun retry(file: ViewerFile) {
@@ -136,15 +141,21 @@ class FileViewerViewModel @Inject constructor(
     }
 
     private fun download(file: ViewerFile) {
-        if (_uiState.value.downloadStates[file.url] == DownloadState.DOWNLOADING) return
-        viewModelScope.launch {
-            downloadTracker.track(
-                url = file.url,
-                localFileName = localName(file),
-                displayName = file.title,
-                mimeType = file.mimeType.ifBlank { null }
-            ).collect { setDownloadState(file, it) }
+        val state = _uiState.value.downloadStates[file.url]
+        if (state is DownloadState.Queued || state is DownloadState.Downloading) return
+        viewModelScope.launch { downloadRepository.enqueue(downloadable(file)) }
+    }
+
+    private fun updateDownloadStates() {
+        val snapshot = downloads ?: return
+        _uiState.update { state ->
+            val files = state.files ?: listOf(state.initialFile)
+            state.copy(downloadStates = files.associate { it.url to snapshot.stateOf(downloadable(it)) })
         }
+    }
+
+    private fun downloadable(file: ViewerFile): DownloadableFile = downloadables.getOrPut(file) {
+        DownloadableFile.of(file.url, file.title, file.size, file.timeModified, courseId)
     }
 
     /** Prepares a local copy of [file] for share / open-with and emits the resulting [effect]. */
@@ -190,12 +201,6 @@ class FileViewerViewModel @Inject constructor(
     private fun setContent(file: ViewerFile, content: FileContentState) {
         _uiState.update { it.copy(contents = it.contents + (file.url to content)) }
     }
-
-    private fun setDownloadState(file: ViewerFile, state: DownloadState) {
-        _uiState.update { it.copy(downloadStates = it.downloadStates + (file.url to state)) }
-    }
-
-    private fun localName(file: ViewerFile) = FileUtils.buildLocalFileName(file.title, file.url)
 
     private companion object {
         const val PRELOAD_MAX_BYTES = 5L * 1024L * 1024L

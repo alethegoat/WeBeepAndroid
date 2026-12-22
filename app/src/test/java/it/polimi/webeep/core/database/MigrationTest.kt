@@ -67,6 +67,30 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate5To6() {
+        helper.createDatabase(testDb, 5).apply {
+            execSQL(
+                "INSERT INTO courses (id, shortname, fullname, startdate, enddate, isFavourite, lastSyncTimestamp) " +
+                    "VALUES (10, 'ACA', 'Advanced Computer Architectures', 0, 0, 0, 0)"
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDb, 6, true, DatabaseMigrations.MIGRATION_5_6)
+
+        db.execSQL("INSERT INTO downloads (localName, displayName, sizeBytes, downloadedAt) VALUES ('a.pdf', 'a.pdf', 1, 2)")
+        db.query("SELECT fileKey, courseId, timeModified FROM downloads").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertTrue(cursor.isNull(0) && cursor.isNull(1) && cursor.isNull(2))
+        }
+        db.query("SELECT COUNT(*) FROM courses").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(1, cursor.getInt(0))
+        }
+        db.close()
+    }
+
+    @Test
     fun migrateAll_preservesCachedRows() {
         helper.createDatabase(testDb, 1).apply {
             execSQL(
@@ -82,7 +106,7 @@ class MigrationTest {
             close()
         }
 
-        val db = helper.runMigrationsAndValidate(testDb, 5, true, *DatabaseMigrations.ALL)
+        val db = helper.runMigrationsAndValidate(testDb, 6, true, *DatabaseMigrations.ALL)
 
         db.query("SELECT fullname, isFavourite FROM courses WHERE id = 10").use { cursor ->
             assertTrue(cursor.moveToFirst())
@@ -114,7 +138,7 @@ class MigrationTest {
             .addMigrations(*DatabaseMigrations.ALL)
             .build()
         // Opening validates the migrated schema against the Room entities.
-        assertEquals(5, database.openHelper.writableDatabase.version)
+        assertEquals(6, database.openHelper.writableDatabase.version)
         database.close()
     }
 }

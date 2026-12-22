@@ -34,6 +34,8 @@ import it.polimi.webeep.feature.course.presentation.FileUiModel
 import it.polimi.webeep.feature.course.presentation.ModuleKind
 import it.polimi.webeep.feature.course.presentation.ModuleUiModel
 import it.polimi.webeep.feature.course.presentation.folderRootKey
+import it.polimi.webeep.feature.download.domain.model.DownloadState
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 
 /** Start inset that lines text up with row labels (after the file-type icon). */
 private val RowTextInset = WeBeepSpacing.md + FileIconContainerSize + WeBeepSpacing.sm
@@ -45,9 +47,11 @@ private val RowTextInset = WeBeepSpacing.md + FileIconContainerSize + WeBeepSpac
 @Composable
 internal fun ModuleItemRow(
     item: CourseListItem.Module,
+    downloadState: DownloadState,
     onToggleFolder: (String) -> Unit,
     onPreviewClick: (FileUiModel) -> Unit,
     onDownloadClick: (FileUiModel) -> Unit,
+    onCancelClick: (FileUiModel) -> Unit,
     onOpenClick: (FileUiModel) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -75,10 +79,12 @@ internal fun ModuleItemRow(
         ) {
             ModuleMainRow(
                 item = item,
+                downloadState = downloadState,
                 icon = moduleIcon,
                 tint = moduleColor,
                 hasLinkPreview = hasLinkPreview,
                 onDownloadClick = onDownloadClick,
+                onCancelClick = onCancelClick,
                 onOpenClick = onOpenClick
             )
             if (module.description != null) {
@@ -103,10 +109,12 @@ private fun moduleIconAndColor(kind: ModuleKind, module: ModuleUiModel, colors: 
 @Composable
 private fun ModuleMainRow(
     item: CourseListItem.Module,
+    downloadState: DownloadState,
     icon: ImageVector,
     tint: Color,
     hasLinkPreview: Boolean,
     onDownloadClick: (FileUiModel) -> Unit,
+    onCancelClick: (FileUiModel) -> Unit,
     onOpenClick: (FileUiModel) -> Unit
 ) {
     val module = item.module
@@ -125,13 +133,15 @@ private fun ModuleMainRow(
         Spacer(modifier = Modifier.width(WeBeepSpacing.sm))
         RowLabels(
             title = module.name,
-            meta = if (item.kind == ModuleKind.SINGLE_FILE) module.files.first().formattedSize else null,
+            meta = if (item.kind == ModuleKind.SINGLE_FILE) fileMeta(module.files.first().formattedSize, downloadState) else null,
             modifier = Modifier.weight(1f)
         )
         ModuleTrailing(
             item = item,
+            downloadState = downloadState,
             hasLinkPreview = hasLinkPreview,
             onDownloadClick = onDownloadClick,
+            onCancelClick = onCancelClick,
             onOpenClick = onOpenClick
         )
     }
@@ -140,8 +150,10 @@ private fun ModuleMainRow(
 @Composable
 private fun ModuleTrailing(
     item: CourseListItem.Module,
+    downloadState: DownloadState,
     hasLinkPreview: Boolean,
     onDownloadClick: (FileUiModel) -> Unit,
+    onCancelClick: (FileUiModel) -> Unit,
     onOpenClick: (FileUiModel) -> Unit
 ) {
     when {
@@ -154,8 +166,9 @@ private fun ModuleTrailing(
         item.kind == ModuleKind.SINGLE_FILE -> {
             val file = item.module.files.first()
             FileActionButton(
-                state = file.downloadState,
+                state = downloadState,
                 onDownloadClick = { onDownloadClick(file) },
+                onCancelClick = { onCancelClick(file) },
                 onOpenClick = { onOpenClick(file) }
             )
         }
@@ -176,7 +189,7 @@ private fun ModuleTrailing(
 private fun ModuleUiModel.toLinkPreview(): FileUiModel = FileUiModel(
     filename = name,
     filepath = "/",
-    localFileName = "",
+    download = DownloadableFile.of(url.orEmpty(), name),
     fileUrl = url.orEmpty(),
     fileSize = 0L,
     mimeType = "text/html",
