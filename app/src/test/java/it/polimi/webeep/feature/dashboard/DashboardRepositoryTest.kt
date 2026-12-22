@@ -5,6 +5,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
+import io.mockk.slot
 import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.core.common.MissingTokenException
 import it.polimi.webeep.core.common.Resource
@@ -41,6 +42,7 @@ class DashboardRepositoryTest {
     @MockK
     lateinit var tokenProvider: TokenProvider
 
+    private var language = "it"
     private lateinit var repository: DashboardRepositoryImpl
 
     private val sampleSiteInfo = SiteInfoDto(
@@ -70,7 +72,7 @@ class DashboardRepositoryTest {
             startdate = 1000L,
             enddate = 2000L,
             visible = 1,
-            progress = 0.5,
+            progress = 65.0,
             completed = false,
             isfavourite = true,
             hidden = false,
@@ -90,7 +92,7 @@ class DashboardRepositoryTest {
             summary = "Summary",
             startdate = 1000L,
             enddate = 2000L,
-            progress = 0.5,
+            progress = 65.0,
             courseImage = null,
             category = "12",
             isFavourite = true,
@@ -101,7 +103,7 @@ class DashboardRepositoryTest {
     @Before
     fun setup() {
         MockKAnnotations.init(this, relaxUnitFun = true)
-        repository = DashboardRepositoryImpl(apiService, courseDao, tokenProvider, Dispatchers.Unconfined)
+        repository = DashboardRepositoryImpl(apiService, courseDao, tokenProvider, { language }, Dispatchers.Unconfined)
     }
 
     @Test
@@ -115,7 +117,7 @@ class DashboardRepositoryTest {
         assertEquals(1, domain.id)
         assertEquals("CS101", domain.shortname)
         assertEquals("Intro to CS", domain.fullname)
-        assertEquals(0.5f, domain.progress)
+        assertEquals(65f, domain.progress)
         assertTrue(domain.isFavourite)
     }
 
@@ -145,6 +147,23 @@ class DashboardRepositoryTest {
         assertEquals("Intro to CS", courses.first().fullname)
 
         coVerify(exactly = 1) { courseDao.replaceAllCourses(any()) }
+    }
+
+    @Test
+    fun `syncCourses stores names in the language of the UI`() = runTest {
+        val name = "{mlang it}Analisi{mlang}{mlang en}Calculus{mlang}"
+        val stored = slot<List<CourseEntity>>()
+        coEvery { tokenProvider.getToken() } returns "mock_token"
+        coEvery { tokenProvider.getUserId() } returns 12345
+        coEvery { apiService.getEnrolledCourses(userId = 12345) } returns
+            sampleCourseDtos.map { it.copy(shortname = name, fullname = name, displayname = name, summary = name) }
+        coEvery { courseDao.replaceAllCourses(capture(stored)) } returns Unit
+        language = "en"
+
+        repository.syncCourses()
+
+        val course = stored.captured.single()
+        assertEquals(List(4) { "Calculus" }, listOf(course.shortname, course.fullname, course.displayname, course.summary))
     }
 
     @Test

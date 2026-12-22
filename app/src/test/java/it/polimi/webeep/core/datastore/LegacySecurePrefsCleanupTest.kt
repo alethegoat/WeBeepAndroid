@@ -1,5 +1,6 @@
 package it.polimi.webeep.core.datastore
 
+import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
@@ -9,11 +10,14 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Only the file is covered: the Keystore master key cleanup needs the real Android Keystore.
  */
 @RunWith(RobolectricTestRunner::class)
+// The real application would start with the test and run the same cleanup in the background, racing with it.
+@Config(application = Application::class)
 class LegacySecurePrefsCleanupTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()

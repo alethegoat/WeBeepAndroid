@@ -19,6 +19,10 @@ import it.polimi.webeep.feature.course.domain.model.Section
  */
 object CourseContentMapper {
 
+    // File names must not depend on the language of the UI: they name the local copies and are what the background sync
+    // compares, so changing them would lose downloads and announce old files as new.
+    private const val FILE_NAME_LANGUAGE = "it"
+
     /** The same content in the three shapes callers need: domain [sections] and the Room entities to persist. */
     data class MappedCourseContent(
         val sections: List<Section>,
@@ -27,9 +31,12 @@ object CourseContentMapper {
         val contentEntities: List<ModuleContentEntity>
     )
 
-    /** Maps [sectionDtos] of [courseId], dropping unsupported module types. Pure and thread-agnostic; callers pick the dispatcher. */
-    fun map(courseId: Int, sectionDtos: List<CourseSectionDto>): MappedCourseContent {
-        val sections = sectionDtos.map(::mapSection)
+    /**
+     * Maps [sectionDtos] of [courseId], dropping unsupported module types. Names, summaries and descriptions are taken in
+     * [language] when Moodle provides more than one. Pure and thread-agnostic; callers pick the dispatcher.
+     */
+    fun map(courseId: Int, sectionDtos: List<CourseSectionDto>, language: String): MappedCourseContent {
+        val sections = sectionDtos.map { mapSection(it, language) }
         return MappedCourseContent(
             sections = sections,
             sectionEntities = sections.map { toSectionEntity(courseId, it) },
@@ -42,17 +49,17 @@ object CourseContentMapper {
         )
     }
 
-    private fun mapSection(sectionDto: CourseSectionDto) = Section(
+    private fun mapSection(sectionDto: CourseSectionDto, language: String) = Section(
         id = sectionDto.id,
-        name = MoodleText.parse(sectionDto.name),
-        summary = MoodleText.resolveLanguage(sectionDto.summary),
+        name = MoodleText.parse(sectionDto.name, language),
+        summary = MoodleText.resolveLanguage(sectionDto.summary, language),
         sectionNumber = sectionDto.section,
         modules = sectionDto.modules
             .filter { it.modname in ModuleType.Supported }
-            .map(::mapModule)
+            .map { mapModule(it, language) }
     )
 
-    private fun mapModule(moduleDto: CourseModuleDto): Module {
+    private fun mapModule(moduleDto: CourseModuleDto, language: String): Module {
         val finalUrl = (linkTarget(moduleDto) ?: moduleDto.url)?.let { MoodleFileUrlBuilder.stripAuthFromUrl(it) }
         val iconUrl = moduleDto.modicon
             ?.let { MoodleFileUrlBuilder.stripAuthFromUrl(it) }
@@ -60,10 +67,10 @@ object CourseContentMapper {
 
         return Module(
             id = moduleDto.id,
-            name = MoodleText.parse(moduleDto.name),
+            name = MoodleText.parse(moduleDto.name, language),
             modName = moduleDto.modname,
             iconUrl = iconUrl,
-            description = MoodleText.resolveLanguage(moduleDto.description),
+            description = MoodleText.resolveLanguage(moduleDto.description, language),
             url = finalUrl,
             files = mapFiles(moduleDto)
         )
@@ -85,7 +92,7 @@ object CourseContentMapper {
     // File names are raw in Moodle, not escaped: they stay byte-for-byte because they also name local copies and identify
     // files in the background sync diff.
     private fun toFileResource(contentDto: ModuleContentDto) = FileResource(
-        filename = MoodleText.resolveLanguage(contentDto.filename ?: "untitled"),
+        filename = MoodleText.resolveLanguage(contentDto.filename ?: "untitled", FILE_NAME_LANGUAGE),
         filepath = contentDto.filepath ?: "/",
         fileUrl = MoodleFileUrlBuilder.stripAuthFromUrl(contentDto.fileurl ?: ""),
         fileSize = contentDto.filesize,
@@ -94,7 +101,7 @@ object CourseContentMapper {
     )
 
     private fun pageFile(moduleDto: CourseModuleDto, url: String) = FileResource(
-        filename = MoodleText.parse(moduleDto.name),
+        filename = MoodleText.parse(moduleDto.name, FILE_NAME_LANGUAGE),
         filepath = "/",
         fileUrl = MoodleFileUrlBuilder.stripAuthFromUrl(url),
         fileSize = 0L,

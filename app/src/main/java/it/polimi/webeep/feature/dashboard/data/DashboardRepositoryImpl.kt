@@ -1,5 +1,6 @@
 package it.polimi.webeep.feature.dashboard.data
 
+import it.polimi.webeep.core.common.ContentLanguage
 import it.polimi.webeep.core.common.MissingTokenException
 import it.polimi.webeep.core.common.MoodleText
 import it.polimi.webeep.core.common.Resource
@@ -29,6 +30,7 @@ class DashboardRepositoryImpl @Inject constructor(
     private val apiService: MoodleApiService,
     private val courseDao: CourseDao,
     private val tokenProvider: TokenProvider,
+    private val contentLanguage: ContentLanguage,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher
 ) : DashboardRepository {
 
@@ -53,7 +55,8 @@ class DashboardRepositoryImpl @Inject constructor(
 
         val syncTimestamp = System.currentTimeMillis()
         val entities = withContext(defaultDispatcher) {
-            courseDtos.map { dto -> dto.toEntity(syncTimestamp) }
+            val language = contentLanguage.current()
+            courseDtos.map { dto -> dto.toEntity(syncTimestamp, language) }
         }
 
         courseDao.replaceAllCourses(entities)
@@ -71,17 +74,17 @@ class DashboardRepositoryImpl @Inject constructor(
         UserProfile(fullName = siteInfo.fullname, avatarUrl = avatarUrl)
     }
 
-    private fun CourseDto.toEntity(syncTimestamp: Long): CourseEntity {
+    private fun CourseDto.toEntity(syncTimestamp: Long, language: String): CourseEntity {
         val imageUrl = overviewfiles?.firstOrNull()?.fileurl?.let { url ->
             MoodleFileUrlBuilder.stripAuthFromUrl(url)
         }
 
         return CourseEntity(
             id = id,
-            shortname = MoodleText.parse(shortname),
-            fullname = MoodleText.parse(fullname),
-            displayname = MoodleText.parse(displayname),
-            summary = MoodleText.resolveLanguage(summary),
+            shortname = MoodleText.parse(shortname, language),
+            fullname = MoodleText.parse(fullname, language),
+            displayname = MoodleText.parse(displayname, language),
+            summary = MoodleText.resolveLanguage(summary, language),
             startdate = startdate,
             enddate = enddate,
             progress = progress,

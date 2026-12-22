@@ -17,9 +17,12 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
+// The real application would start with the test and run the same cleanup in the background, racing with it.
+@Config(application = Application::class)
 class TokenManagerTest {
 
     private val application: Application = ApplicationProvider.getApplicationContext()

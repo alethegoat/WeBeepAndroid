@@ -14,6 +14,7 @@ class CourseContentMapperTest {
     fun `ignores dir entries and phantom index html`() {
         val mapped = CourseContentMapper.map(
             courseId = 7,
+            language = "it",
             sectionDtos = listOf(
                 CourseSectionDto(
                     id = 1,
@@ -58,6 +59,7 @@ class CourseContentMapperTest {
     fun `unescapes entities in names but leaves file names and html fields untouched`() {
         val mapped = CourseContentMapper.map(
             courseId = 7,
+            language = "it",
             sectionDtos = listOf(
                 CourseSectionDto(
                     id = 1,
@@ -98,6 +100,7 @@ class CourseContentMapperTest {
     fun `retains legitimate non-empty index html files`() {
         val mapped = CourseContentMapper.map(
             courseId = 7,
+            language = "it",
             sectionDtos = listOf(
                 CourseSectionDto(
                     id = 1,
@@ -134,6 +137,7 @@ class CourseContentMapperTest {
 
         val mapped = CourseContentMapper.map(
             courseId = 7,
+            language = "it",
             sectionDtos = listOf(
                 CourseSectionDto(id = 1, modules = listOf(module(900), module(500, "unsupported"), module(120), module(450))),
                 CourseSectionDto(id = 2, modules = listOf(module(800), module(30)))
@@ -144,5 +148,37 @@ class CourseContentMapperTest {
             listOf(Triple(1, 900, 0), Triple(1, 120, 1), Triple(1, 450, 2), Triple(2, 800, 0), Triple(2, 30, 1)),
             mapped.moduleEntities.map { Triple(it.sectionId, it.id, it.position) }
         )
+    }
+
+    @Test
+    fun `names and descriptions follow the language while file names do not`() {
+        fun both(it: String, en: String) = "{mlang it}$it{mlang}{mlang en}$en{mlang}"
+        val dtos = listOf(
+            CourseSectionDto(
+                id = 1,
+                name = both("Settimana", "Week"),
+                summary = both("Riassunto", "Summary"),
+                modules = listOf(
+                    CourseModuleDto(
+                        id = 10,
+                        name = both("Dispense", "Notes"),
+                        modname = "resource",
+                        description = both("Descrizione", "Description"),
+                        contents = listOf(ModuleContentDto(type = "file", filename = both("note.pdf", "notes.pdf")))
+                    ),
+                    CourseModuleDto(id = 11, name = both("Pagina", "Page"), modname = "folder", url = "https://webeep.polimi.it/p")
+                )
+            )
+        )
+
+        val italian = CourseContentMapper.map(courseId = 7, sectionDtos = dtos, language = "it").sections.single()
+        val english = CourseContentMapper.map(courseId = 7, sectionDtos = dtos, language = "en").sections.single()
+
+        assertEquals("Week", english.name)
+        assertEquals("Summary", english.summary)
+        assertEquals(listOf("Notes", "Page"), english.modules.map { it.name })
+        assertEquals("Description", english.modules.first().description)
+        assertEquals(listOf("note.pdf", "Pagina"), italian.modules.flatMap { module -> module.files.map { it.filename } })
+        assertEquals(listOf("note.pdf", "Pagina"), english.modules.flatMap { module -> module.files.map { it.filename } })
     }
 }
