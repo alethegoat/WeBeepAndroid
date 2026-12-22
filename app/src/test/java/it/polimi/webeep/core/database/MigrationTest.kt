@@ -45,6 +45,28 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate4To5() {
+        helper.createDatabase(testDb, 4).apply {
+            execSQL(
+                "INSERT INTO courses (id, shortname, fullname, startdate, enddate, isFavourite, lastSyncTimestamp) " +
+                    "VALUES (10, 'ACA', 'Advanced Computer Architectures', 0, 0, 0, 0)"
+            )
+            execSQL("INSERT INTO course_sections (id, courseId, name, section, visible) VALUES (20, 10, 'Intro', 0, 1)")
+            execSQL("INSERT INTO course_modules (id, sectionId, name, modName) VALUES (30, 20, 'Slides', 'resource')")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDb, 5, true, DatabaseMigrations.MIGRATION_4_5)
+
+        db.query("SELECT name, position FROM course_modules WHERE id = 30").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("Slides", cursor.getString(0))
+            assertEquals(0, cursor.getInt(1))
+        }
+        db.close()
+    }
+
+    @Test
     fun migrateAll_preservesCachedRows() {
         helper.createDatabase(testDb, 1).apply {
             execSQL(
@@ -60,16 +82,17 @@ class MigrationTest {
             close()
         }
 
-        val db = helper.runMigrationsAndValidate(testDb, 4, true, *DatabaseMigrations.ALL)
+        val db = helper.runMigrationsAndValidate(testDb, 5, true, *DatabaseMigrations.ALL)
 
         db.query("SELECT fullname, isFavourite FROM courses WHERE id = 10").use { cursor ->
             assertTrue(cursor.moveToFirst())
             assertEquals("Advanced Computer Architectures", cursor.getString(0))
             assertEquals(1, cursor.getInt(1))
         }
-        db.query("SELECT url FROM course_modules WHERE id = 30").use { cursor ->
+        db.query("SELECT url, position FROM course_modules WHERE id = 30").use { cursor ->
             assertTrue(cursor.moveToFirst())
             assertTrue(cursor.isNull(0))
+            assertEquals(0, cursor.getInt(1))
         }
         db.query("SELECT filename, filepath FROM module_contents WHERE moduleId = 30").use { cursor ->
             assertTrue(cursor.moveToFirst())
@@ -91,7 +114,7 @@ class MigrationTest {
             .addMigrations(*DatabaseMigrations.ALL)
             .build()
         // Opening validates the migrated schema against the Room entities.
-        assertEquals(4, database.openHelper.writableDatabase.version)
+        assertEquals(5, database.openHelper.writableDatabase.version)
         database.close()
     }
 }

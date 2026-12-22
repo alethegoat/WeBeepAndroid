@@ -67,4 +67,53 @@ class CourseEntityMapperTest {
         assertNull(module.iconUrl)
         assertNull(module.url)
     }
+
+    @Test
+    fun `modules come out by position`() {
+        val section = sectionOf(moduleRow(id = 120, position = 1), moduleRow(id = 450, position = 2), moduleRow(id = 900, position = 0))
+
+        assertEquals(listOf(900, 120, 450), section.toDomain().modules.map { it.id })
+    }
+
+    @Test
+    fun `modules with equal positions keep the given order`() {
+        val section = sectionOf(moduleRow(id = 120, position = 0), moduleRow(id = 450, position = 0), moduleRow(id = 900, position = 0))
+
+        assertEquals(listOf(120, 450, 900), section.toDomain().modules.map { it.id })
+    }
+
+    @Test
+    fun `files come out by id`() {
+        fun file(id: Int, filename: String) = ModuleContentEntity(
+            id = id,
+            moduleId = 1,
+            filename = filename,
+            filepath = null,
+            fileUrl = "https://example.org/$filename",
+            fileSize = null,
+            mimeType = null,
+            timeModified = null
+        )
+        val module = moduleRow(id = 1, position = 0).copy(contents = listOf(file(3, "c.pdf"), file(1, "a.pdf"), file(2, "b.pdf")))
+
+        assertEquals(listOf("a.pdf", "b.pdf", "c.pdf"), module.toDomain().files.map { it.filename })
+    }
+
+    private fun sectionOf(vararg modules: ModuleWithContents) = SectionWithModules(
+        section = CourseSectionEntity(id = 1, courseId = 7, name = "Week 1", summary = null, section = 0, visible = true),
+        modules = modules.toList()
+    )
+
+    private fun moduleRow(id: Int, position: Int) = ModuleWithContents(
+        module = CourseModuleEntity(
+            id = id,
+            sectionId = 1,
+            name = "Module $id",
+            modName = "resource",
+            iconUrl = null,
+            description = null,
+            position = position
+        ),
+        contents = emptyList()
+    )
 }

@@ -220,6 +220,21 @@ class CourseRepositoryImplTest : DaoTestBase() {
     }
 
     @Test
+    fun `cached modules keep the order returned by Moodle and not the id order`() = runTest {
+        api.sections = listOf(
+            CourseSectionDto(
+                id = 10,
+                modules = listOf(900, 120, 450).map { CourseModuleDto(id = it, name = "Module $it", modname = "resource") }
+            )
+        )
+        repository.getCourseContents(1)
+
+        val sections = repository.getCachedCourseContents(1).first()
+
+        assertEquals(listOf(900, 120, 450), sections.single().modules.map { it.id })
+    }
+
+    @Test
     fun `getCourseName returns the stored fullname or null`() = runTest {
         assertEquals("Algebra", repository.getCourseName(1))
         assertNull(repository.getCourseName(99))

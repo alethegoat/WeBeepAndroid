@@ -22,7 +22,7 @@ import it.polimi.webeep.core.database.entity.ModuleContentEntity
         CourseModuleEntity::class,
         ModuleContentEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class WeBeepDatabase : RoomDatabase() {

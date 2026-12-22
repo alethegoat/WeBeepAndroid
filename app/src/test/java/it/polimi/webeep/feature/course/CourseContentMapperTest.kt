@@ -127,4 +127,22 @@ class CourseContentMapperTest {
         assertEquals(1, files.size)
         assertEquals("index.html", files.single().filename)
     }
+
+    @Test
+    fun `module positions follow the Moodle order and restart in each section`() {
+        fun module(id: Int, modname: String = "resource") = CourseModuleDto(id = id, name = "Module $id", modname = modname)
+
+        val mapped = CourseContentMapper.map(
+            courseId = 7,
+            sectionDtos = listOf(
+                CourseSectionDto(id = 1, modules = listOf(module(900), module(500, "unsupported"), module(120), module(450))),
+                CourseSectionDto(id = 2, modules = listOf(module(800), module(30)))
+            )
+        )
+
+        assertEquals(
+            listOf(Triple(1, 900, 0), Triple(1, 120, 1), Triple(1, 450, 2), Triple(2, 800, 0), Triple(2, 30, 1)),
+            mapped.moduleEntities.map { Triple(it.sectionId, it.id, it.position) }
+        )
+    }
 }

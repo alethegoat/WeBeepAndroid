@@ -33,7 +33,9 @@ object CourseContentMapper {
         return MappedCourseContent(
             sections = sections,
             sectionEntities = sections.map { toSectionEntity(courseId, it) },
-            moduleEntities = sections.flatMap { section -> section.modules.map { toModuleEntity(section.id, it) } },
+            moduleEntities = sections.flatMap { section ->
+                section.modules.mapIndexed { position, module -> toModuleEntity(section.id, module, position) }
+            },
             contentEntities = sections.flatMap { section ->
                 section.modules.flatMap { module -> module.files.map { toContentEntity(module.id, it) } }
             }
@@ -117,14 +119,15 @@ object CourseContentMapper {
         visible = true
     )
 
-    private fun toModuleEntity(sectionId: Int, module: Module) = CourseModuleEntity(
+    private fun toModuleEntity(sectionId: Int, module: Module, position: Int) = CourseModuleEntity(
         id = module.id,
         sectionId = sectionId,
         name = module.name,
         modName = module.modName,
         iconUrl = module.iconUrl,
         description = module.description,
-        url = module.url
+        url = module.url,
+        position = position
     )
 
     private fun toContentEntity(moduleId: Int, file: FileResource) = ModuleContentEntity(
