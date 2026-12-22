@@ -168,11 +168,11 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `clearSessionSync empties everything synchronously even before loading`() = runTest {
+    fun `expiring the current token empties everything synchronously even before loading`() = runTest {
         val store = FakeCredentialStore(mapOf("ws_token" to "t", "user_id" to "3"))
         val tokens = manager(store)
 
-        tokens.clearSessionSync()
+        tokens.expireSessionSync("t")
 
         assertTrue(tokens.isLoaded)
         assertNull(tokens.getTokenSync())
@@ -181,15 +181,43 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `clearSessionSync after login flips isLoggedIn back`() = runTest {
+    fun `expiring the current token after login flips isLoggedIn back`() = runTest {
         val tokens = manager(FakeCredentialStore())
         tokens.saveAuthData("token", 1)
         assertTrue(tokens.isLoggedIn.first())
 
-        tokens.clearSessionSync()
+        tokens.expireSessionSync("token")
 
         assertFalse(tokens.isLoggedIn.first())
         assertNull(tokens.wsToken.first())
+    }
+
+    @Test
+    fun `expiring a different token changes nothing in memory or store`() = runTest {
+        val store = FakeCredentialStore()
+        val tokens = manager(store)
+        tokens.saveAuthData("current", 1)
+        val persisted = store.content
+
+        tokens.expireSessionSync("older")
+
+        assertEquals("current", tokens.getTokenSync())
+        assertEquals("current", tokens.wsToken.first())
+        assertEquals(1, tokens.getUserId())
+        assertTrue(tokens.isLoggedIn.first())
+        assertEquals(persisted, store.content)
+    }
+
+    @Test
+    fun `expiring a different token before loading keeps the stored session`() = runTest {
+        val stored = mapOf("ws_token" to "current", "user_id" to "3")
+        val store = FakeCredentialStore(stored)
+        val tokens = manager(store)
+
+        tokens.expireSessionSync("older")
+
+        assertEquals("current", tokens.getTokenSync())
+        assertEquals(stored, store.content)
     }
 
     @Test

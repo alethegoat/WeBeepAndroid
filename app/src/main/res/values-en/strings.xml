@@ -132,6 +132,7 @@
     <string name="settings_logout_dialog_message">Downloaded files and data saved on this device will be deleted.</string>
     <string name="settings_logout_dialog_confirm">Log out</string>
     <string name="settings_logout_dialog_cancel">Cancel</string>
+    <string name="error_data_forbidden">WeBeep does not let you access this content.</string>
     <string name="error_data_network">No connection. Check your network and try again.</string>
     <string name="error_data_server">The WeBeep server returned an error. Please try again later.</string>
     <string name="error_data_storage">Couldn\'t save the file on this device. Check your free storage.</string>

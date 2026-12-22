@@ -22,7 +22,12 @@ class DataErrorMapperTest {
     @Test
     fun `invalid token moodle errors map to Unauthorized`() {
         assertEquals(DataError.Unauthorized, MoodleException("invalidtoken", "Invalid token").toDataError())
-        assertEquals(DataError.Unauthorized, MoodleException("accessexception", "Access denied").toDataError())
+    }
+
+    @Test
+    fun `permission moodle errors map to Forbidden and keep the session`() {
+        assertEquals(DataError.Forbidden, MoodleException("accessexception", "Access denied").toDataError())
+        assertEquals(DataError.Forbidden, MoodleException("nopermissions", "No permission").toDataError())
     }
 
     @Test

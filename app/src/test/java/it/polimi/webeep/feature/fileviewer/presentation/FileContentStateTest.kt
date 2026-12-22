@@ -32,6 +32,8 @@ class FileContentStateTest {
     @Test
     fun `data errors map to the viewer messages`() {
         assertEquals(ViewerError.SESSION_EXPIRED, DataError.Unauthorized.toViewerError())
+        assertEquals(ViewerError.ACCESS_DENIED, DataError.Forbidden.toViewerError())
+        assertEquals(R.string.error_data_forbidden, ViewerError.ACCESS_DENIED.messageRes)
         assertEquals(ViewerError.NETWORK, DataError.Network.toViewerError())
         assertEquals(ViewerError.NETWORK, DataError.Server("x").toViewerError())
         assertEquals(ViewerError.CANNOT_OPEN, DataError.Storage.toViewerError())

@@ -43,6 +43,7 @@ sealed interface FileContentState {
 enum class ViewerError(@StringRes val messageRes: Int) {
     SESSION_EXPIRED(R.string.error_session_expired),
     NETWORK(R.string.file_viewer_error_network),
+    ACCESS_DENIED(R.string.error_data_forbidden),
     CORRUPT_PDF(R.string.file_viewer_error_pdf),
     CANNOT_OPEN(R.string.error_cannot_open_file)
 }
@@ -58,6 +59,7 @@ val FileContentState.localFile: File?
 
 internal fun DataError.toViewerError(): ViewerError = when (this) {
     DataError.Unauthorized -> ViewerError.SESSION_EXPIRED
+    DataError.Forbidden -> ViewerError.ACCESS_DENIED
     DataError.Network, is DataError.Server -> ViewerError.NETWORK
     DataError.Storage, DataError.Unknown -> ViewerError.CANNOT_OPEN
 }

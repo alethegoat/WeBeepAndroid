@@ -11,6 +11,9 @@ sealed interface DataError {
     /** The token is missing, expired or rejected: the session must be re-established by logging in again. */
     data object Unauthorized : DataError
 
+    /** Moodle refused this specific request; the session is still valid and retrying does not help. */
+    data object Forbidden : DataError
+
     /** Moodle answered with an application error; [errorCode] is Moodle's machine-readable code. */
     data class Server(val errorCode: String) : DataError
 
