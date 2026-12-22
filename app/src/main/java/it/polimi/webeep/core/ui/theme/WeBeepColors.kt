@@ -24,10 +24,18 @@ data class WeBeepColors(
     val fileFolder: Color,
     val fileLink: Color,
     val fileGeneric: Color,
+    /** Images, video and audio. */
+    val fileMedia: Color,
+    val fileCode: Color,
+    /** Course cover colours, one per [CourseArtFamily] in declaration order. */
+    val courseCovers: List<CourseCoverColors>,
     /** Base color for overlays on images/video; apply alpha at the call site. */
     val mediaScrim: Color,
     val onMedia: Color,
+    /** Star marking a favourite on app surfaces. */
     val favourite: Color,
+    /** Same star on top of a photo, behind a scrim. */
+    val favouriteOnMedia: Color,
     /** Base color for glass borders/highlights; apply alpha at the call site. */
     val glassHighlight: Color,
     val auroraPrimary: Color,
@@ -35,52 +43,83 @@ data class WeBeepColors(
     val auroraTertiary: Color
 )
 
-val LightWeBeepColors = WeBeepColors(
+internal val LightWeBeepColors = WeBeepColors(
     success = SuccessLight,
     onSuccess = OnSuccessLight,
     successContainer = SuccessContainerLight,
     onSuccessContainer = OnSuccessContainerLight,
     warning = WarningLight,
     onWarning = OnWarningLight,
-    filePdf = ColorPdf,
-    fileWord = ColorWord,
-    fileExcel = ColorExcel,
-    filePowerPoint = ColorPowerPoint,
-    fileZip = ColorZip,
-    fileFolder = ColorFolder,
-    fileLink = ColorLink,
-    fileGeneric = ColorGenericFile,
+    filePdf = FilePdfLight,
+    fileWord = FileWordLight,
+    fileExcel = FileExcelLight,
+    filePowerPoint = FilePowerPointLight,
+    fileZip = FileZipLight,
+    fileFolder = FileFolderLight,
+    fileLink = FileLinkLight,
+    fileGeneric = FileGenericLight,
+    fileMedia = FileMediaLight,
+    fileCode = FileCodeLight,
+    courseCovers = CourseCoversLight,
     mediaScrim = MediaScrim,
     onMedia = OnMedia,
-    favourite = FavouriteGold,
+    favourite = FavouriteLight,
+    favouriteOnMedia = FavouriteOnMedia,
     glassHighlight = GlassHighlight,
     auroraPrimary = AuroraPrimaryLight,
     auroraSecondary = AuroraSecondaryLight,
     auroraTertiary = AuroraTertiaryLight
 )
 
-val DarkWeBeepColors = WeBeepColors(
+internal val DarkWeBeepColors = WeBeepColors(
     success = SuccessDark,
     onSuccess = OnSuccessDark,
     successContainer = SuccessContainerDark,
     onSuccessContainer = OnSuccessContainerDark,
     warning = WarningDark,
     onWarning = OnWarningDark,
-    filePdf = ColorPdfDark,
-    fileWord = ColorWordDark,
-    fileExcel = ColorExcelDark,
-    filePowerPoint = ColorPowerPointDark,
-    fileZip = ColorZipDark,
-    fileFolder = ColorFolderDark,
-    fileLink = ColorLinkDark,
-    fileGeneric = ColorGenericFileDark,
+    filePdf = FilePdfDark,
+    fileWord = FileWordDark,
+    fileExcel = FileExcelDark,
+    filePowerPoint = FilePowerPointDark,
+    fileZip = FileZipDark,
+    fileFolder = FileFolderDark,
+    fileLink = FileLinkDark,
+    fileGeneric = FileGenericDark,
+    fileMedia = FileMediaDark,
+    fileCode = FileCodeDark,
+    courseCovers = CourseCoversDark,
     mediaScrim = MediaScrim,
     onMedia = OnMedia,
-    favourite = FavouriteGold,
+    favourite = FavouriteDark,
+    favouriteOnMedia = FavouriteOnMedia,
     glassHighlight = GlassHighlight,
     auroraPrimary = AuroraPrimaryDark,
     auroraSecondary = AuroraSecondaryDark,
     auroraTertiary = AuroraTertiaryDark
 )
 
-val LocalWeBeepColors = staticCompositionLocalOf { LightWeBeepColors }
+internal val LightHighContrastWeBeepColors = LightWeBeepColors.copy(
+    success = SuccessLightHighContrast,
+    warning = WarningLightHighContrast,
+    filePdf = FilePdfLightHighContrast,
+    fileWord = FileWordLightHighContrast,
+    fileExcel = FileExcelLightHighContrast,
+    filePowerPoint = FilePowerPointLightHighContrast,
+    fileZip = FileZipLightHighContrast,
+    fileFolder = FileFolderLightHighContrast,
+    fileLink = FileLinkLightHighContrast,
+    fileGeneric = FileGenericLightHighContrast,
+    fileMedia = FileMediaLightHighContrast,
+    fileCode = FileCodeLightHighContrast,
+    favourite = FavouriteLightHighContrast
+)
+
+/** The dark colors already meet the high-contrast targets, so only the light theme has its own set. */
+internal fun weBeepColors(darkTheme: Boolean, highContrast: Boolean): WeBeepColors = when {
+    darkTheme -> DarkWeBeepColors
+    highContrast -> LightHighContrastWeBeepColors
+    else -> LightWeBeepColors
+}
+
+internal val LocalWeBeepColors = staticCompositionLocalOf { LightWeBeepColors }

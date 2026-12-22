@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -39,6 +38,7 @@ import it.polimi.webeep.core.ui.components.GroupedListItem
 import it.polimi.webeep.core.ui.components.GroupedListSectionGap
 import it.polimi.webeep.core.ui.components.LargeBackTopBar
 import it.polimi.webeep.core.ui.components.SettingsRow
+import it.polimi.webeep.core.ui.components.StateIllustration
 import it.polimi.webeep.core.ui.components.groupPosition
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
@@ -73,7 +73,7 @@ fun StorageScreen(state: StorageUiState, onAction: (StorageAction) -> Unit, onBa
             // Nothing is claimed about the files until they have been counted.
             StorageContent.Loading -> Unit
             StorageContent.Empty -> EmptyStateView(
-                icon = Icons.Rounded.Folder,
+                illustration = StateIllustration.EmptyFolder,
                 title = stringResource(R.string.storage_no_files),
                 subtitle = stringResource(R.string.storage_empty_subtitle),
                 modifier = Modifier.padding(innerPadding)

@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -33,6 +34,10 @@ import it.polimi.webeep.core.ui.util.LocalReduceMotion
 
 /** Glow strength on screens where the aurora is only a calm backdrop. */
 private const val STATIC_AURORA_INTENSITY = 0.7f
+
+/** Canvas on which the glow positions below were tuned. */
+private const val REFERENCE_WIDTH_PX = 1080f
+private const val REFERENCE_HEIGHT_PX = 2400f
 
 /**
  * Opaque aurora/glow background that adapts to light/dark mode. Each screen that
@@ -81,16 +86,23 @@ private fun AuroraLayer(animated: Boolean, isDark: Boolean) {
             .graphicsLayer()
             .drawBehind {
                 val pulse = motion.pulse.value
-                glow(primary, Offset(motion.x1.value, motion.y1.value), size.minDimension * 0.95f * pulse)
+                glow(primary, auroraCenter(motion.x1.value, motion.y1.value, size), size.minDimension * 0.95f * pulse)
                 glow(
                     secondary,
-                    Offset(motion.x2.value, motion.y2.value),
+                    auroraCenter(motion.x2.value, motion.y2.value, size),
                     size.minDimension * 0.8f * (1.08f - (pulse - 1f))
                 )
-                glow(tertiary, Offset(motion.x3.value, motion.y3.value), size.minDimension * 0.7f * pulse)
+                glow(tertiary, auroraCenter(motion.x3.value, motion.y3.value, size), size.minDimension * 0.7f * pulse)
             }
     )
 }
+
+/**
+ * Where a glow tuned at ([x], [y]) on the reference phone falls on a canvas of [size]. Fixed pixels
+ * would bunch the glows in a corner on denser screens and tablets.
+ */
+internal fun auroraCenter(x: Float, y: Float, size: Size): Offset =
+    Offset(x / REFERENCE_WIDTH_PX * size.width, y / REFERENCE_HEIGHT_PX * size.height)
 
 private fun DrawScope.glow(color: Color, center: Offset, radius: Float) {
     drawRect(

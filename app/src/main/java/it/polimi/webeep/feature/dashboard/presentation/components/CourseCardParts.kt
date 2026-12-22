@@ -32,9 +32,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import coil.compose.AsyncImage
 import it.polimi.webeep.R
+import it.polimi.webeep.core.ui.components.CourseArt
+import it.polimi.webeep.core.ui.components.courseCoverColors
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
 import it.polimi.webeep.feature.dashboard.presentation.CourseUiModel
+
+/** Dark enough for the gold star to stand out even on a white photo; ColorContrastTest checks it. */
+internal const val FAVOURITE_SCRIM_ALPHA = 0.55f
 
 @Composable
 internal fun CourseCover(image: String, course: CourseUiModel, onFavouriteClick: (() -> Unit)?) {
@@ -118,23 +123,17 @@ internal fun CourseInfo(text: CourseCardText, progress: Float?, modifier: Modifi
     }
 }
 
-/** Deterministic, theme-coloured tile with the course initials (icon if none). */
+/** Small cover of the course with its initials (icon if none). */
 @Composable
 internal fun CourseMonogram(key: String, initials: String) {
-    val scheme = MaterialTheme.colorScheme
-    val palette = listOf(
-        scheme.primaryContainer to scheme.onPrimaryContainer,
-        scheme.secondaryContainer to scheme.onSecondaryContainer,
-        scheme.tertiaryContainer to scheme.onTertiaryContainer
-    )
-    val (container, content) = palette[Math.floorMod(key.hashCode(), palette.size)]
+    val content = courseCoverColors(key).content
     Box(
         modifier = Modifier
             .size(CourseCardDimens.MonogramSize)
-            .clip(MaterialTheme.shapes.medium)
-            .background(container),
+            .clip(MaterialTheme.shapes.medium),
         contentAlignment = Alignment.Center
     ) {
+        CourseArt(key = key, modifier = Modifier.matchParentSize())
         if (initials.isNotEmpty()) {
             Text(
                 text = initials,
@@ -160,7 +159,7 @@ internal fun FavouriteButton(isFavourite: Boolean, onClick: () -> Unit, onMedia:
         onClick = onClick,
         modifier = modifier,
         colors = IconButtonDefaults.iconButtonColors(
-            containerColor = if (onMedia) colors.mediaScrim.copy(alpha = 0.4f) else Color.Transparent
+            containerColor = if (onMedia) colors.mediaScrim.copy(alpha = FAVOURITE_SCRIM_ALPHA) else Color.Transparent
         )
     ) {
         Icon(
@@ -170,7 +169,11 @@ internal fun FavouriteButton(isFavourite: Boolean, onClick: () -> Unit, onMedia:
             } else {
                 stringResource(R.string.cd_add_fav)
             },
-            tint = if (isFavourite) colors.favourite else idleTint
+            tint = when {
+                !isFavourite -> idleTint
+                onMedia -> colors.favouriteOnMedia
+                else -> colors.favourite
+            }
         )
     }
 }

@@ -54,7 +54,7 @@ fun DashboardTopBar(
             if (userName == null) {
                 Text(
                     text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                    style = MaterialTheme.typography.titleLarge
                 )
             } else {
                 GreetingHeader(
