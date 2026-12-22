@@ -40,7 +40,7 @@ val InterFamily = FontFamily(
     variableFont(R.font.inter_variable, FontWeight.Bold)
 )
 
-val WeBeepTypography = Typography(
+internal val WeBeepTypography = Typography(
 
     // ── display ──────────────────────────────────────────────────────
     displayLarge = TextStyle(
@@ -59,42 +59,42 @@ val WeBeepTypography = Typography(
     ),
     displaySmall = TextStyle(
         fontFamily = OutfitFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 36.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 38.sp,
         lineHeight = 44.sp,
-        letterSpacing = 0.sp
+        letterSpacing = (-0.5).sp
     ),
 
     // ── headline ─────────────────────────────────────────────────────
     headlineLarge = TextStyle(
         fontFamily = OutfitFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 32.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 34.sp,
         lineHeight = 40.sp,
-        letterSpacing = 0.sp
+        letterSpacing = (-0.4).sp
     ),
     headlineMedium = TextStyle(
         fontFamily = OutfitFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 28.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 30.sp,
         lineHeight = 36.sp,
-        letterSpacing = 0.sp
+        letterSpacing = (-0.3).sp
     ),
     headlineSmall = TextStyle(
         fontFamily = OutfitFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 26.sp,
         lineHeight = 32.sp,
-        letterSpacing = 0.sp
+        letterSpacing = (-0.2).sp
     ),
 
     // ── title ────────────────────────────────────────────────────────
     titleLarge = TextStyle(
         fontFamily = OutfitFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp
+        fontWeight = FontWeight.Bold,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.2).sp
     ),
     titleMedium = TextStyle(
         fontFamily = OutfitFamily,

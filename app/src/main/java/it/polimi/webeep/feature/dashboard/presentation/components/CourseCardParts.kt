@@ -36,6 +36,9 @@ import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
 import it.polimi.webeep.feature.dashboard.presentation.CourseUiModel
 
+/** Dark enough for the gold star to stand out even on a white photo; ColorContrastTest checks it. */
+internal const val FAVOURITE_SCRIM_ALPHA = 0.55f
+
 @Composable
 internal fun CourseCover(image: String, course: CourseUiModel, onFavouriteClick: (() -> Unit)?) {
     val scrim = WeBeepTheme.colors.mediaScrim
@@ -160,7 +163,7 @@ internal fun FavouriteButton(isFavourite: Boolean, onClick: () -> Unit, onMedia:
         onClick = onClick,
         modifier = modifier,
         colors = IconButtonDefaults.iconButtonColors(
-            containerColor = if (onMedia) colors.mediaScrim.copy(alpha = 0.4f) else Color.Transparent
+            containerColor = if (onMedia) colors.mediaScrim.copy(alpha = FAVOURITE_SCRIM_ALPHA) else Color.Transparent
         )
     ) {
         Icon(
@@ -170,7 +173,11 @@ internal fun FavouriteButton(isFavourite: Boolean, onClick: () -> Unit, onMedia:
             } else {
                 stringResource(R.string.cd_add_fav)
             },
-            tint = if (isFavourite) colors.favourite else idleTint
+            tint = when {
+                !isFavourite -> idleTint
+                onMedia -> colors.favouriteOnMedia
+                else -> colors.favourite
+            }
         )
     }
 }
