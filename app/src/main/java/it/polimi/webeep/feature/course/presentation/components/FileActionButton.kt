@@ -1,69 +1,62 @@
 package it.polimi.webeep.feature.course.presentation.components
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import it.polimi.webeep.R
-import it.polimi.webeep.core.ui.theme.WeBeepSpacing
+import it.polimi.webeep.core.ui.components.DownloadProgressButton
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
 import it.polimi.webeep.feature.download.domain.model.DownloadState
 
-private val ProgressStrokeWidth = 2.dp
-
 /**
- * Compact download / open action: 48dp touch target, 24dp icon, no filled circle.
+ * Compact download / cancel / open action: 48dp touch target, 24dp icon, no filled circle.
  * A plain switch, not a crossfade: every visible file row has one, and the state
  * changes rarely.
  */
 @Composable
-internal fun FileActionButton(state: DownloadState, onDownloadClick: () -> Unit, onOpenClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun FileActionButton(
+    state: DownloadState,
+    onDownloadClick: () -> Unit,
+    onCancelClick: () -> Unit,
+    onOpenClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     when (state) {
-        DownloadState.NOT_STARTED -> FileActionIcon(
+        DownloadState.NotStarted -> FileActionIcon(
             icon = Icons.Rounded.Download,
             tint = MaterialTheme.colorScheme.primary,
             contentDescription = stringResource(R.string.cd_download_resource),
             onClick = onDownloadClick,
             modifier = modifier
         )
-        DownloadState.DOWNLOADING -> {
-            val description = stringResource(R.string.cd_downloading)
-            Box(
-                modifier = modifier
-                    .size(WeBeepSpacing.touchTarget)
-                    .semantics { contentDescription = description },
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(
-                    color = MaterialTheme.colorScheme.primary,
-                    strokeWidth = ProgressStrokeWidth,
-                    modifier = Modifier.size(RowIconSize - WeBeepSpacing.xxs)
-                )
-            }
-        }
-        DownloadState.COMPLETED -> FileActionIcon(
+        DownloadState.Queued -> DownloadProgressButton(percent = null, onCancel = onCancelClick, modifier = modifier)
+        is DownloadState.Downloading -> DownloadProgressButton(percent = state.percent, onCancel = onCancelClick, modifier = modifier)
+        DownloadState.Completed -> FileActionIcon(
             icon = Icons.Rounded.CheckCircle,
             tint = WeBeepTheme.colors.success,
             contentDescription = stringResource(R.string.cd_open_file),
             onClick = onOpenClick,
             modifier = modifier
         )
-        DownloadState.FAILED -> FileActionIcon(
+        DownloadState.UpdateAvailable -> FileActionIcon(
+            icon = Icons.Rounded.Update,
+            tint = MaterialTheme.colorScheme.primary,
+            contentDescription = stringResource(R.string.cd_update_file),
+            onClick = onDownloadClick,
+            modifier = modifier
+        )
+        DownloadState.Failed -> FileActionIcon(
             icon = Icons.Rounded.ErrorOutline,
             tint = MaterialTheme.colorScheme.error,
             contentDescription = stringResource(R.string.cd_error_retry),

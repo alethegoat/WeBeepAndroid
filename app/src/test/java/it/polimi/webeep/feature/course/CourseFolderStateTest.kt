@@ -6,6 +6,7 @@ import it.polimi.webeep.feature.course.presentation.SectionUiModel
 import it.polimi.webeep.feature.course.presentation.folderKey
 import it.polimi.webeep.feature.course.presentation.folderRootKey
 import it.polimi.webeep.feature.course.presentation.foldersWithMatches
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -55,7 +56,7 @@ class CourseFolderStateTest {
     private fun file(name: String, path: String) = FileUiModel(
         filename = name,
         filepath = path,
-        localFileName = name,
+        download = DownloadableFile.of("https://example.com/f", name),
         fileUrl = "https://webeep.polimi.it/pluginfile.php/1$path$name",
         fileSize = 1L,
         mimeType = "application/octet-stream",

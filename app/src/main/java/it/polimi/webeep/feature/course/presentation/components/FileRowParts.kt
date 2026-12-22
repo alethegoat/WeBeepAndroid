@@ -23,13 +23,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.theme.WeBeepColors
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
+import it.polimi.webeep.feature.download.domain.model.DownloadState
 
 /** Size of the tinted square that hosts a file-type icon. */
 internal val FileIconContainerSize = 40.dp
@@ -57,6 +60,19 @@ internal fun fileIconAndColor(filename: String, colors: WeBeepColors): Pair<Imag
         "zip", "rar", "7z" -> Icons.Rounded.FolderZip to colors.fileZip
         else -> Icons.Rounded.Description to colors.fileGeneric
     }
+}
+
+/** The second line of a file row: its size and, when there is something to say, where its download stands. */
+@Composable
+internal fun fileMeta(formattedSize: String, state: DownloadState): String {
+    val status = when (state) {
+        DownloadState.Queued -> stringResource(R.string.download_status_queued)
+        is DownloadState.Downloading -> state.percent?.let { stringResource(R.string.download_status_percent, it) }
+        DownloadState.UpdateAvailable -> stringResource(R.string.download_status_update)
+        DownloadState.Failed -> stringResource(R.string.download_status_failed)
+        DownloadState.NotStarted, DownloadState.Completed -> null
+    }
+    return listOfNotNull(formattedSize.ifBlank { null }, status).joinToString(" · ")
 }
 
 /** Tinted rounded square with a file-type glyph; decorative, so no content description. */
@@ -118,7 +134,7 @@ internal fun RowLabels(title: String, meta: String?, modifier: Modifier = Modifi
                 text = meta,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

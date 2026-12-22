@@ -144,6 +144,12 @@
     <string name="course_meta_teacher">Docente: %1$s</string>
     <string name="course_meta_year">Anno accademico %1$s</string>
     <string name="cd_downloading">Download in corso</string>
+    <string name="cd_update_file">Scarica la nuova versione</string>
+    <string name="cd_cancel_download">Annulla download</string>
+    <string name="download_status_queued">In attesa</string>
+    <string name="download_status_percent">%1$d%%</string>
+    <string name="download_status_update">Nuova versione</string>
+    <string name="download_status_failed">Non riuscito</string>
     <string name="cd_expand_folder">Espandi cartella</string>
     <string name="cd_collapse_folder">Comprimi cartella</string>
     <string name="login_disclaimer">App non ufficiale, non affiliata al Politecnico di Milano</string>

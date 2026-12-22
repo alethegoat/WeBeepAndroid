@@ -15,6 +15,8 @@ import it.polimi.webeep.core.network.MoodleFileUrlBuilder
 import it.polimi.webeep.core.storage.LocalFileStore
 import it.polimi.webeep.core.storage.mimeTypeForFileName
 import it.polimi.webeep.feature.download.data.executeCancellable
+import it.polimi.webeep.feature.download.domain.DownloadRepository
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.feature.fileviewer.domain.FileContentRepository
 import it.polimi.webeep.feature.fileviewer.domain.LoadedContent
 import it.polimi.webeep.feature.fileviewer.domain.ViewerFile
@@ -44,6 +46,7 @@ class FileContentRepositoryImpl @Inject constructor(
     private val tokenProvider: TokenProvider,
     private val okHttpClient: OkHttpClient,
     private val application: Application,
+    private val downloadRepository: DownloadRepository,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : FileContentRepository {
 
@@ -118,6 +121,9 @@ class FileContentRepositoryImpl @Inject constructor(
     }
 
     private suspend fun download(file: ViewerFile, extension: String, onProgress: ((LoadedContent.Downloading) -> Unit)?): File {
+        // By the record first: a new revision changes the URL, and so the name, of a file that is still the same.
+        val downloadable = DownloadableFile.of(file.url, file.title, file.size, file.timeModified)
+        downloadRepository.currentCopy(downloadable)?.let { return it }
         val localName = FileUtils.buildLocalFileName(file.title, file.url)
         val alreadyDownloaded = File(File(application.filesDir, AppDirectories.DOWNLOADS), localName)
         if (alreadyDownloaded.exists() && alreadyDownloaded.length() > 0) {

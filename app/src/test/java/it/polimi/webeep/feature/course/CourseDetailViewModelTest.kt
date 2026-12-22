@@ -4,10 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import io.mockk.MockKAnnotations
 import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.impl.annotations.MockK
-import io.mockk.verify
 import it.polimi.webeep.R
 import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.core.common.Resource
@@ -26,12 +23,12 @@ import it.polimi.webeep.feature.course.presentation.CourseListContent
 import it.polimi.webeep.feature.course.presentation.CourseListItem
 import it.polimi.webeep.feature.course.presentation.FileUiModel
 import it.polimi.webeep.feature.course.presentation.ModuleKind
-import it.polimi.webeep.feature.download.domain.DownloadFileUseCase
-import it.polimi.webeep.feature.download.domain.DownloadRepository
-import it.polimi.webeep.feature.download.domain.DownloadTracker
+import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadState
+import it.polimi.webeep.feature.download.domain.model.DownloadedCopy
 import it.polimi.webeep.navigation.FileViewer
 import it.polimi.webeep.util.MainDispatcherRule
+import it.polimi.webeep.util.fakes.FakeDownloadRepository
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -43,6 +40,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -62,14 +60,9 @@ class CourseDetailViewModelTest {
     lateinit var getCourseContentsUseCase: GetCourseContentsUseCase
 
     @MockK
-    lateinit var downloadFileUseCase: DownloadFileUseCase
-
-    @MockK
-    lateinit var downloadRepository: DownloadRepository
-
-    @MockK
     lateinit var courseRepository: CourseRepository
 
+    private val downloadRepository = FakeDownloadRepository()
     private lateinit var viewModel: CourseDetailViewModel
     private lateinit var savedStateHandle: SavedStateHandle
 
@@ -110,14 +103,11 @@ class CourseDetailViewModelTest {
 
         coEvery { courseRepository.getCourseName(5) } returns "Informatica 1"
         coEvery { getCourseContentsUseCase(5) } returns flowOf(Resource.Success(sampleSections))
-        every { downloadRepository.isFileDownloaded(any()) } returns false
-        every { downloadRepository.inFlightDownloadId(any()) } returns null
     }
 
     private fun initViewModel() {
         viewModel = CourseDetailViewModel(
             getCourseContentsUseCase,
-            DownloadTracker(downloadFileUseCase, downloadRepository),
             downloadRepository,
             courseRepository,
             savedStateHandle,
@@ -269,73 +259,59 @@ class CourseDetailViewModelTest {
     }
 
     @Test
-    fun `downloadFile triggers download and monitors progress successfully`() = runTest {
-        val fileUrl = "https://webeep.polimi.it/webservice/pluginfile.php/123/syllabus.pdf"
-        coEvery {
-            downloadFileUseCase(fileUrl, any(), "syllabus.pdf", "application/pdf")
-        } returns Resource.Success(999L)
-        every { downloadRepository.getDownloadProgress(999L) } returns flowOf(50, 100)
-
+    fun `the download actions reach the repository`() = runTest {
         initViewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        val file = firstFile()
 
-        viewModel.uiState.test {
-            awaitState { it.content is CourseDetailContent.Content }
+        viewModel.onAction(CourseDetailAction.DownloadFile(file))
+        viewModel.onAction(CourseDetailAction.CancelDownload(file))
+        advanceUntilIdle()
 
-            viewModel.onAction(CourseDetailAction.DownloadFile(firstFile()))
-
-            // Skip intermediate DOWNLOADING state and wait for COMPLETED
-            awaitState { it.firstFileOrNull()?.downloadState == DownloadState.COMPLETED }
-        }
-
-        coVerify(exactly = 1) {
-            downloadFileUseCase(
-                fileUrl,
-                match { it.startsWith("syllabus-") && it.endsWith(".pdf") },
-                "syllabus.pdf",
-                "application/pdf"
-            )
-        }
+        assertEquals(listOf(file.download), downloadRepository.enqueued)
+        assertEquals(listOf(file.download), downloadRepository.cancelled)
+        assertEquals(5, file.download.courseId)
+        assertEquals(1000L, file.download.timeModified)
     }
 
     @Test
-    fun `downloadFile transitions to FAILED state on download execution error`() = runTest {
-        val fileUrl = "https://webeep.polimi.it/webservice/pluginfile.php/123/syllabus.pdf"
-        coEvery {
-            downloadFileUseCase(fileUrl, any(), "syllabus.pdf", "application/pdf")
-        } returns Resource.Error(DataError.Unauthorized)
-
+    fun `a progress change updates the downloads without rebuilding the rows`() = runTest {
         initViewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        val rows = viewModel.uiState.value.content
+        val file = firstFile().download
 
-        viewModel.uiState.test {
-            awaitState { it.content is CourseDetailContent.Content }
+        downloadRepository.snapshot.value = DownloadSnapshot(active = mapOf(file.key to DownloadState.Downloading(50)))
+        advanceUntilIdle()
 
-            viewModel.onAction(CourseDetailAction.DownloadFile(firstFile()))
+        assertEquals(DownloadState.Downloading(50), viewModel.uiState.value.downloads.stateOf(file))
+        assertSame(rows, viewModel.uiState.value.content)
 
-            awaitState { it.firstFileOrNull()?.downloadState == DownloadState.FAILED }
-        }
+        downloadRepository.snapshot.value =
+            DownloadSnapshot(copies = mapOf(file.key to DownloadedCopy(file.key, file.localName, 1L, 1000L)))
+        advanceUntilIdle()
+        assertEquals(DownloadState.Completed, viewModel.uiState.value.downloads.stateOf(file))
     }
 
     @Test
     fun `OpenFile emits the downloaded copy with its mime type`() = runTest {
         val local = File("syllabus.pdf")
-        every { downloadRepository.downloadedFile(any()) } returns local
         initViewModel()
         backgroundScope.launch { viewModel.uiState.collect {} }
         advanceUntilIdle()
+        downloadRepository.files[firstFile().download.key] = local
 
         viewModel.effects.test {
             viewModel.onAction(CourseDetailAction.OpenFile(firstFile()))
 
             assertEquals(CourseDetailEffect.OpenFile(local, "application/pdf", "syllabus.pdf"), awaitItem())
         }
-        verify(exactly = 1) {
-            downloadRepository.downloadedFile(match { it.startsWith("syllabus-") && it.endsWith(".pdf") })
-        }
     }
 
     @Test
     fun `OpenFile emits nothing when the local copy is gone`() = runTest {
-        every { downloadRepository.downloadedFile(any()) } returns null
         initViewModel()
         backgroundScope.launch { viewModel.uiState.collect {} }
         advanceUntilIdle()
@@ -359,7 +335,7 @@ class CourseDetailViewModelTest {
 
             val effect = awaitItem() as CourseDetailEffect.OpenViewer
             assertEquals(
-                FileViewer(url = firstFile().fileUrl, title = "syllabus.pdf", mimeType = "application/pdf", courseId = 5),
+                FileViewer(firstFile().fileUrl, "syllabus.pdf", "application/pdf", courseId = 5, timeModified = 1000L),
                 effect.route
             )
         }
@@ -380,99 +356,21 @@ class CourseDetailViewModelTest {
     }
 
     @Test
-    fun `cache re-emit keeps an in-flight download in DOWNLOADING`() = runTest {
-        val fileUrl = "https://webeep.polimi.it/webservice/pluginfile.php/123/syllabus.pdf"
+    fun `a cache refresh keeps the download state`() = runTest {
         val cache = MutableStateFlow(sampleSections)
         coEvery { getCourseContentsUseCase(5) } returns cache.map { Resource.Success(it) }
-        coEvery { downloadFileUseCase(fileUrl, any(), any(), any()) } returns Resource.Success(7L)
-        every { downloadRepository.getDownloadProgress(7L) } returns MutableSharedFlow<Int>()
-
         initViewModel()
         backgroundScope.launch { viewModel.uiState.collect {} }
         advanceUntilIdle()
-        viewModel.onAction(CourseDetailAction.DownloadFile(firstFile()))
-        advanceUntilIdle()
-        assertEquals(DownloadState.DOWNLOADING, firstFile().downloadState)
+        val key = firstFile().download.key
+        downloadRepository.snapshot.value = DownloadSnapshot(active = mapOf(key to DownloadState.Queued))
 
         // Background sync rewrites the cache with a fresh copy of the same tree.
         cache.value = sampleSections.map { it.copy(name = "General (synced)") }
         advanceUntilIdle()
 
         assertEquals("General (synced)", viewModel.uiState.value.header().name)
-        assertEquals(DownloadState.DOWNLOADING, firstFile().downloadState)
-    }
-
-    @Test
-    fun `cache re-emit keeps FAILED unless the file is now on disk`() = runTest {
-        val fileUrl = "https://webeep.polimi.it/webservice/pluginfile.php/123/syllabus.pdf"
-        val cache = MutableStateFlow(sampleSections)
-        coEvery { getCourseContentsUseCase(5) } returns cache.map { Resource.Success(it) }
-        coEvery { downloadFileUseCase(fileUrl, any(), any(), any()) } returns Resource.Error(DataError.Unauthorized)
-
-        initViewModel()
-        backgroundScope.launch { viewModel.uiState.collect {} }
-        advanceUntilIdle()
-        viewModel.onAction(CourseDetailAction.DownloadFile(firstFile()))
-        advanceUntilIdle()
-        assertEquals(DownloadState.FAILED, firstFile().downloadState)
-
-        cache.value = sampleSections.map { it.copy(summary = "v2") }
-        advanceUntilIdle()
-        assertEquals(DownloadState.FAILED, firstFile().downloadState)
-
-        every { downloadRepository.isFileDownloaded(any()) } returns true
-        cache.value = sampleSections.map { it.copy(summary = "v3") }
-        advanceUntilIdle()
-        assertEquals(DownloadState.COMPLETED, firstFile().downloadState)
-    }
-
-    @Test
-    fun `clearing the view model leaves running downloads alone`() = runTest {
-        val fileUrl = "https://webeep.polimi.it/webservice/pluginfile.php/123/syllabus.pdf"
-        coEvery { downloadFileUseCase(fileUrl, any(), any(), any()) } returns Resource.Success(7L)
-        every { downloadRepository.getDownloadProgress(7L) } returns MutableSharedFlow<Int>()
-
-        initViewModel()
-        backgroundScope.launch { viewModel.uiState.collect {} }
-        advanceUntilIdle()
-        viewModel.onAction(CourseDetailAction.DownloadFile(firstFile()))
-        advanceUntilIdle()
-        viewModel.javaClass.getDeclaredMethod("onCleared").apply { isAccessible = true }.invoke(viewModel)
-
-        verify(exactly = 0) { downloadRepository.cancelDownload(any()) }
-    }
-
-    @Test
-    fun `a download still running when the contents load shows DOWNLOADING then its result`() = runTest {
-        val progress = MutableSharedFlow<Int>()
-        every { downloadRepository.inFlightDownloadId(any()) } returns 7L
-        every { downloadRepository.getDownloadProgress(7L) } returns progress
-
-        initViewModel()
-        backgroundScope.launch { viewModel.uiState.collect {} }
-        advanceUntilIdle()
-        assertEquals(DownloadState.DOWNLOADING, firstFile().downloadState)
-
-        progress.emit(100)
-        advanceUntilIdle()
-
-        assertEquals(DownloadState.COMPLETED, firstFile().downloadState)
-    }
-
-    @Test
-    fun `an unexpected repository exception ends in FAILED without crashing`() = runTest {
-        val tokenProvider = io.mockk.mockk<it.polimi.webeep.core.datastore.TokenProvider>()
-        coEvery { tokenProvider.getToken() } returns "token"
-        every { downloadRepository.downloadFile(any(), any(), any(), any(), any()) } throws RuntimeException("boom")
-        downloadFileUseCase = DownloadFileUseCase(downloadRepository, tokenProvider)
-
-        initViewModel()
-        backgroundScope.launch { viewModel.uiState.collect {} }
-        advanceUntilIdle()
-        viewModel.onAction(CourseDetailAction.DownloadFile(firstFile()))
-        advanceUntilIdle()
-
-        assertEquals(DownloadState.FAILED, firstFile().downloadState)
+        assertEquals(DownloadState.Queued, viewModel.uiState.value.downloads.stateOf(firstFile().download))
     }
 
     private suspend fun app.cash.turbine.ReceiveTurbine<CourseDetailUiState>.awaitState(

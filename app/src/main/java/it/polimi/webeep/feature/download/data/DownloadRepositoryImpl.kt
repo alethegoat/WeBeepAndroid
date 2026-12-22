@@ -1,231 +1,122 @@
 package it.polimi.webeep.feature.download.data
 
-import android.app.Application
-import it.polimi.webeep.core.common.AppDirectories
-import it.polimi.webeep.core.common.DataError
+import android.content.Context
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.await
+import dagger.hilt.android.qualifiers.ApplicationContext
 import it.polimi.webeep.core.common.FileUtils
-import it.polimi.webeep.core.common.Resource
 import it.polimi.webeep.core.common.runCatchingCancellable
-import it.polimi.webeep.core.di.IoDispatcher
-import it.polimi.webeep.core.network.MoodleBinaryDownload
-import it.polimi.webeep.core.network.MoodleFileUrlBuilder
-import it.polimi.webeep.core.storage.LocalFileStore
+import it.polimi.webeep.feature.download.DownloadWorker
 import it.polimi.webeep.feature.download.domain.DownloadRepository
-import it.polimi.webeep.feature.download.domain.DownloadRepository.Companion.PROGRESS_COMPLETE
-import it.polimi.webeep.feature.download.domain.DownloadRepository.Companion.PROGRESS_FAILED
+import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
+import it.polimi.webeep.feature.download.domain.model.DownloadState
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import java.io.File
-import java.io.OutputStream
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.transformWhile
-import kotlinx.coroutines.launch
-import okhttp3.Call
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.ResponseBody
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
-/**
- * Downloads files with OkHttp into internal app storage (filesDir/downloads).
- * Writes to a temp file and only replaces the previous copy on success.
- * Downloads run on a repository-owned scope, so they outlive the screen that started them and are stopped
- * only by [cancelDownload] or [clearAllDownloads]. Progress state is in memory and is lost on process death.
- */
+/** [DownloadRepository] on WorkManager: one unique work per Moodle file, and the record kept by [DownloadStorage]. */
 @Singleton
-class DownloadRepositoryImpl @Inject constructor(
-    private val context: Application,
-    private val okHttpClient: OkHttpClient,
-    @IoDispatcher private val ioDispatcher: CoroutineDispatcher
+class DownloadRepositoryImpl internal constructor(
+    private val storage: DownloadStorage,
+    private val workManagerProvider: () -> WorkManager
 ) : DownloadRepository {
 
-    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
-    private val nextId = AtomicLong(1)
-    private val progress = ConcurrentHashMap<Long, MutableStateFlow<Int>>()
-    private val jobs = ConcurrentHashMap<Long, Job>()
-    private val calls = ConcurrentHashMap<Long, Call>()
+    @Inject
+    constructor(@ApplicationContext context: Context, storage: DownloadStorage) : this(storage, { WorkManager.getInstance(context) })
 
-    /** Id of the running download per sanitized local file name; guarded by itself when starting a download. */
-    private val inFlightByFile = HashMap<String, Long>()
-    private val store: LocalFileStore by lazy {
-        LocalFileStore(File(context.filesDir, AppDirectories.DOWNLOADS), MAX_DOWNLOADS_BYTES)
-    }
-    private val migrationJob: Job = scope.launch { migrateLegacyDownloads() }
+    private val workManager: WorkManager
+        get() = workManagerProvider()
 
-    override fun downloadFile(url: String, token: String?, localFileName: String, displayName: String, mimeType: String?): Resource<Long> {
-        val safeLocalFileName = sanitizeFileName(localFileName)
-        val destination = store.containedFile(safeLocalFileName) ?: return Resource.Error(DataError.Storage)
+    override val snapshot: Flow<DownloadSnapshot> = flow {
+        storage.reconcile()
+        val active = flow { emitAll(workManager.getWorkInfosByTagFlow(TAG).map(::activeStates)) }.catch { emit(emptyMap()) }
+        val copies = flow { emitAll(storage.observeCopies()) }.catch { emit(emptyMap()) }
+        emitAll(combine(active, copies, ::DownloadSnapshot))
+    }.distinctUntilChanged()
 
-        return synchronized(inFlightByFile) {
-            inFlightByFile[safeLocalFileName]?.let { Resource.Success(it) }
-                ?: startDownload(url, token, safeLocalFileName, destination)
-        }
-    }
-
-    private fun startDownload(url: String, token: String?, safeLocalFileName: String, destination: File): Resource<Long> {
-        val part = store.partFileFor(destination)
-        val call = try {
-            okHttpClient.newCall(Request.Builder().url(requestUrl(url, token)).build())
-        } catch (e: IllegalArgumentException) {
-            return Resource.Error(DataError.Unknown, e)
-        }
-
-        val id = nextId.getAndIncrement()
-        val state = MutableStateFlow(0)
-        progress[id] = state
-        // Registered before launching so an immediate cancelDownload() reaches the network call.
-        calls[id] = call
-        inFlightByFile[safeLocalFileName] = id
-        jobs[id] = scope.launch { runDownload(id, safeLocalFileName, call, part, destination, state) }
-        return Resource.Success(id)
-    }
-
-    private suspend fun CoroutineScope.runDownload(
-        id: Long,
-        safeLocalFileName: String,
-        call: Call,
-        part: File,
-        destination: File,
-        state: MutableStateFlow<Int>
-    ) {
-        try {
-            migrationJob.join()
-            store.ensureDirectory()
-            if (part.exists()) {
-                part.delete()
-            }
-            call.executeCancellable { response ->
-                val body = MoodleBinaryDownload.requireBinaryBody(response)
-                part.outputStream().use { output -> body.copyTo(output, state) }
-            }
-            ensureActive()
-            store.commit(part, destination)
-            store.evict(keep = destination)
-            // Before the terminal state is published: whoever sees it must already find the file free to start again.
-            forgetInFlight(safeLocalFileName, id)
-            state.value = PROGRESS_COMPLETE
-        } catch (e: CancellationException) {
-            part.delete()
-            throw e
-        } catch (_: Exception) {
-            part.delete()
-            forgetInFlight(safeLocalFileName, id)
-            state.value = PROGRESS_FAILED
-        } finally {
-            jobs.remove(id)
-            calls.remove(id)
-            forgetInFlight(safeLocalFileName, id)
-            if (state.value == PROGRESS_COMPLETE || state.value == PROGRESS_FAILED) {
-                scheduleProgressCleanup(id, state)
-            }
-        }
-    }
-
-    private fun ResponseBody.copyTo(output: OutputStream, state: MutableStateFlow<Int>) {
-        val total = contentLength()
-        byteStream().use { input ->
-            val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
-            var read = 0L
-            while (true) {
-                val n = input.read(buffer)
-                if (n < 0) break
-                output.write(buffer, 0, n)
-                read += n
-                if (total > 0) {
-                    state.value = ((read * 100) / total).toInt().coerceIn(0, MAX_IN_FLIGHT_PROGRESS)
-                }
-            }
-        }
-    }
-
-    private fun requestUrl(url: String, token: String?): String {
-        val cleanUrl = MoodleFileUrlBuilder.stripAuthFromUrl(url)
-        return if (token != null) MoodleFileUrlBuilder.buildAuthenticatedUrl(cleanUrl, token) else cleanUrl
-    }
-
-    override fun cancelDownload(downloadId: Long) {
-        calls.remove(downloadId)?.cancel()
-        jobs.remove(downloadId)?.cancel()
-        progress.remove(downloadId)
-        synchronized(inFlightByFile) { inFlightByFile.values.remove(downloadId) }
-    }
-
-    override fun inFlightDownloadId(localFileName: String): Long? =
-        synchronized(inFlightByFile) { inFlightByFile[sanitizeFileName(localFileName)] }
-
-    /** Drops the bookkeeping entry only if it still belongs to [id], so a restarted download keeps its own. */
-    private fun forgetInFlight(safeLocalFileName: String, id: Long) {
-        synchronized(inFlightByFile) { inFlightByFile.remove(safeLocalFileName, id) }
-    }
-
-    /**
-     * Completes after the terminal value ([PROGRESS_COMPLETE] or [PROGRESS_FAILED]). Terminal states are kept
-     * for [PROGRESS_RETENTION_MS] so late or repeated collectors see the result.
-     */
-    override fun getDownloadProgress(downloadId: Long): Flow<Int> {
-        val state = progress[downloadId] ?: return flowOf(PROGRESS_FAILED)
-        return state.transformWhile { value ->
-            emit(value)
-            value in 0 until PROGRESS_COMPLETE
-        }
-    }
-
-    override fun clearAllDownloads() {
-        calls.values.forEach { it.cancel() }
-        calls.clear()
-        jobs.values.forEach { it.cancel() }
-        jobs.clear()
-        progress.clear()
-        synchronized(inFlightByFile) { inFlightByFile.clear() }
-        store.directory.listFiles()?.forEach { it.delete() }
-    }
-
-    override fun isFileDownloaded(fileName: String): Boolean {
-        val file = store.containedFile(sanitizeFileName(fileName)) ?: return false
-        return file.exists() && file.length() > 0
-    }
-
-    override fun downloadedFile(fileName: String): File? = store.containedFile(sanitizeFileName(fileName))?.takeIf { it.exists() }
-
-    private fun scheduleProgressCleanup(id: Long, state: MutableStateFlow<Int>) {
-        scope.launch {
-            delay(PROGRESS_RETENTION_MS)
-            progress.remove(id, state)
-        }
-    }
-
-    /**
-     * One-shot move of files saved by older versions in external app storage.
-     */
-    private fun migrateLegacyDownloads() {
-        val marker = File(context.filesDir, MIGRATION_MARKER)
-        if (marker.exists()) return
-        // Best effort: a failed migration is retried on the next launch because the marker is not written.
+    override suspend fun enqueue(file: DownloadableFile) {
         runCatchingCancellable {
-            val externalRoot = context.getExternalFilesDir(null) ?: return
-            LegacyDownloadsMigration.migrate(File(externalRoot, AppDirectories.DOWNLOADS), store.directory)
-            marker.createNewFile()
+            storage.reconcile()
+            val request = OneTimeWorkRequestBuilder<DownloadWorker>()
+                .setInputData(file.toWorkData())
+                // An explicit tap runs on any network: the Wi-Fi-only setting is about background sync.
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_DELAY_SECONDS, TimeUnit.SECONDS)
+                .addTag(TAG)
+                .addTag(KEY_TAG_PREFIX + file.key)
+                .build()
+            workManager.enqueueUniqueWork(uniqueName(file.key), ExistingWorkPolicy.KEEP, request).await()
         }
     }
 
-    private fun sanitizeFileName(fileName: String): String = FileUtils.sanitizeFileName(fileName).take(MAX_FILE_NAME_LENGTH)
+    override suspend fun cancel(file: DownloadableFile) {
+        // The partial file must go even if the screen that asked is closed in the meantime.
+        withContext(NonCancellable) {
+            runCatchingCancellable { workManager.cancelUniqueWork(uniqueName(file.key)).await() }
+            runCatchingCancellable { storage.discardAllOf(file) }
+        }
+    }
+
+    override suspend fun downloadedCopy(file: DownloadableFile): File? = runCatchingCancellable { storage.copyOf(file.key) }.getOrNull()
+
+    override suspend fun currentCopy(file: DownloadableFile): File? = runCatchingCancellable { storage.currentCopyOf(file) }.getOrNull()
+
+    override suspend fun clearAll() {
+        runCatchingCancellable { workManager.cancelAllWorkByTag(TAG).await() }
+        storage.clear()
+        // Finished and cancelled work keeps its input, which names the previous user's files, for a day otherwise.
+        runCatchingCancellable { workManager.pruneWork().await() }
+    }
+
+    private fun activeStates(infos: List<WorkInfo>): Map<String, DownloadState> {
+        val states = HashMap<String, DownloadState>()
+        infos.forEach { info ->
+            val key = info.tags.firstOrNull { it.startsWith(KEY_TAG_PREFIX) }?.removePrefix(KEY_TAG_PREFIX)
+            val state = stateOf(info)
+            if (key == null || state == null) return@forEach
+            // A failure never hides a newer attempt.
+            if (state != DownloadState.Failed || key !in states) states[key] = state
+        }
+        return states
+    }
+
+    private fun stateOf(info: WorkInfo): DownloadState? = when (info.state) {
+        WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> DownloadState.Queued
+        WorkInfo.State.RUNNING -> runningState(info.progress.getInt(DownloadWorker.KEY_PERCENT, NOT_STARTED_TRANSFER))
+        WorkInfo.State.FAILED -> DownloadState.Failed
+        WorkInfo.State.SUCCEEDED, WorkInfo.State.CANCELLED -> null
+    }
+
+    // Running without progress means the worker is still waiting for one of the transfer slots.
+    private fun runningState(percent: Int): DownloadState = when (percent) {
+        NOT_STARTED_TRANSFER -> DownloadState.Queued
+        DownloadWorker.PERCENT_UNKNOWN -> DownloadState.Downloading(null)
+        else -> DownloadState.Downloading(percent)
+    }
+
+    private fun uniqueName(key: String): String = "download-${FileUtils.stableUrlHash(key)}"
 
     private companion object {
-        const val MAX_FILE_NAME_LENGTH = 120
-        const val DOWNLOAD_BUFFER_SIZE = 32 * 1024
-        const val MAX_DOWNLOADS_BYTES = 500L * 1024L * 1024L
-        const val PROGRESS_RETENTION_MS = 60_000L
-        const val MAX_IN_FLIGHT_PROGRESS = 99
-        const val MIGRATION_MARKER = "downloads_internal_migrated"
+        const val TAG = "download"
+        const val KEY_TAG_PREFIX = "download-key:"
+        const val BACKOFF_DELAY_SECONDS = 10L
+        const val NOT_STARTED_TRANSFER = -2
     }
 }

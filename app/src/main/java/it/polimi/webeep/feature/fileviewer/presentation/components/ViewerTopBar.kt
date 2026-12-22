@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.BackTopBar
+import it.polimi.webeep.core.ui.components.DownloadProgressButton
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
@@ -81,7 +83,8 @@ fun ViewerTopBar(
                     ShareAction(preparingShare = preparingShare, onClick = { onAction(FileViewerAction.Share(file)) })
                     DownloadAction(
                         state = downloadState,
-                        onDownload = { onAction(FileViewerAction.Download(file)) }
+                        onDownload = { onAction(FileViewerAction.Download(file)) },
+                        onCancel = { onAction(FileViewerAction.CancelDownload(file)) }
                     )
                     OverflowMenu(onOpenWith = { onAction(FileViewerAction.OpenWith(file)) })
                 }
@@ -127,21 +130,27 @@ private fun ShareAction(preparingShare: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DownloadAction(state: DownloadState, onDownload: () -> Unit) {
+private fun DownloadAction(state: DownloadState, onDownload: () -> Unit, onCancel: () -> Unit) {
     when (state) {
-        DownloadState.DOWNLOADING -> Box(Modifier.size(WeBeepSpacing.touchTarget), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(modifier = Modifier.size(ActionProgressSize), strokeWidth = ActionProgressStroke)
-        }
-        DownloadState.COMPLETED -> Box(Modifier.size(WeBeepSpacing.touchTarget), contentAlignment = Alignment.Center) {
+        DownloadState.Queued -> DownloadProgressButton(percent = null, onCancel = onCancel)
+        is DownloadState.Downloading -> DownloadProgressButton(percent = state.percent, onCancel = onCancel)
+        DownloadState.Completed -> Box(Modifier.size(WeBeepSpacing.touchTarget), contentAlignment = Alignment.Center) {
             Icon(
                 Icons.Rounded.DownloadDone,
                 contentDescription = stringResource(R.string.file_viewer_downloaded),
                 tint = MaterialTheme.colorScheme.primary
             )
         }
-        DownloadState.NOT_STARTED, DownloadState.FAILED -> IconButton(onClick = onDownload) {
+        DownloadState.UpdateAvailable -> IconButton(onClick = onDownload) {
             Icon(
-                imageVector = if (state == DownloadState.FAILED) Icons.Rounded.ErrorOutline else Icons.Rounded.Download,
+                Icons.Rounded.Update,
+                contentDescription = stringResource(R.string.cd_update_file),
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+        DownloadState.NotStarted, DownloadState.Failed -> IconButton(onClick = onDownload) {
+            Icon(
+                imageVector = if (state == DownloadState.Failed) Icons.Rounded.ErrorOutline else Icons.Rounded.Download,
                 contentDescription = stringResource(R.string.file_viewer_download)
             )
         }

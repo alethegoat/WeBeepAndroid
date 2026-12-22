@@ -50,24 +50,37 @@ class LocalFileStore(val directory: File, private val maxBytes: Long) {
         }
     }
 
-    /** Deletes the oldest files until the directory fits the budget; never touches [keep] or unfinished parts. */
-    fun evict(keep: File? = null) {
-        val files = directory.listFiles() ?: return
+    /**
+     * Deletes the oldest files until the directory fits the budget; never touches [keep], unfinished parts or their
+     * validators. Returns the deleted files.
+     */
+    fun evict(keep: File? = null): List<File> {
+        val files = directory.listFiles() ?: return emptyList()
         var total = files.sumOf { it.length() }
-        if (total <= maxBytes) return
+        if (total <= maxBytes) return emptyList()
+        val deleted = mutableListOf<File>()
         files
-            .filter { it != keep && !it.name.endsWith(PART_SUFFIX) }
+            .filter { it != keep && !isUnfinished(it) }
             .sortedBy { it.lastModified() }
             .forEach { file ->
-                if (total <= maxBytes) return
+                if (total <= maxBytes) return deleted
                 val size = file.length()
                 if (file.delete()) {
                     total -= size
+                    deleted += file
                 }
             }
+        return deleted
     }
 
-    private companion object {
-        const val PART_SUFFIX = ".part"
+    /** Whether [file] belongs to a transfer that is not finished: a partial file or the validator next to it. */
+    fun isUnfinished(file: File): Boolean = file.name.endsWith(PART_SUFFIX) || file.name.endsWith(ETAG_SUFFIX)
+
+    /** Names of the files that sit next to a finished one. */
+    companion object {
+        private const val PART_SUFFIX = ".part"
+
+        /** Suffix of the validator kept next to a partial file. */
+        const val ETAG_SUFFIX = "$PART_SUFFIX.etag"
     }
 }

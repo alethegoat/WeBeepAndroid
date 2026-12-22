@@ -37,6 +37,19 @@ object DatabaseMigrations {
         }
     }
 
+    /** Adds the `downloads` table. */
+    val MIGRATION_5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `downloads` (`localName` TEXT NOT NULL, `fileKey` TEXT, `courseId` INTEGER, " +
+                    "`displayName` TEXT NOT NULL, `sizeBytes` INTEGER NOT NULL, `timeModified` INTEGER, " +
+                    "`downloadedAt` INTEGER NOT NULL, PRIMARY KEY(`localName`))"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_downloads_fileKey` ON `downloads` (`fileKey`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_downloads_courseId` ON `downloads` (`courseId`)")
+        }
+    }
+
     /** All migrations in order, as passed to the database builder. */
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 }

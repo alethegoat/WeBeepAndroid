@@ -126,4 +126,16 @@ class LocalFileStoreTest {
 
         assertTrue(a.exists() && b.exists())
     }
+
+    @Test
+    fun `evict reports what it deleted and spares unfinished transfers`() {
+        val store = store(maxBytes = 1L)
+        val old = File(directory, "a.pdf").write(5, 1_000L)
+        File(directory, "b.pdf.part").write(5, 1_000L)
+        File(directory, "b.pdf.part.etag").write(3, 1_000L)
+
+        assertEquals(listOf(old), store.evict())
+
+        assertEquals(listOf("b.pdf.part", "b.pdf.part.etag"), directory.list()!!.sorted())
+    }
 }

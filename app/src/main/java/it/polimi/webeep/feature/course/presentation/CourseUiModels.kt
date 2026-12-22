@@ -1,7 +1,7 @@
 package it.polimi.webeep.feature.course.presentation
 
 import androidx.compose.runtime.Immutable
-import it.polimi.webeep.feature.download.domain.model.DownloadState
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 
 /** A section as shown on screen; [isExpanded] is forced on while a search matches it. */
 @Immutable
@@ -25,15 +25,14 @@ data class ModuleUiModel(
     val files: List<FileUiModel>
 )
 
-/** A file as shown on screen. [localFileName] is the collision-free name used for the downloaded copy; [fileUrl] is token-free. */
+/** A file as shown on screen. [download] is what the download feature needs to save it; [fileUrl] is token-free. */
 @Immutable
 data class FileUiModel(
     val filename: String,
     val filepath: String,
-    val localFileName: String,
+    val download: DownloadableFile,
     val fileUrl: String,
     val fileSize: Long,
     val mimeType: String?,
-    val formattedSize: String,
-    val downloadState: DownloadState = DownloadState.NOT_STARTED
+    val formattedSize: String
 )
