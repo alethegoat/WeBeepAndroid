@@ -27,6 +27,9 @@ class FakeDownloadRepository : DownloadRepository {
 
     var clears = 0
 
+    /** Thrown by [clearAll], when set. */
+    var clearFailure: Exception? = null
+
     override suspend fun enqueueAll(files: List<DownloadableFile>) {
         enqueued += files
     }
@@ -54,6 +57,7 @@ class FakeDownloadRepository : DownloadRepository {
     override suspend fun currentCopy(file: DownloadableFile): File? = files[file.key]?.takeIf { file.key !in outdated }
 
     override suspend fun clearAll() {
+        clearFailure?.let { throw it }
         clears++
     }
 }

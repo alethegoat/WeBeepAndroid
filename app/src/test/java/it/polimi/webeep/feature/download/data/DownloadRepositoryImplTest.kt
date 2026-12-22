@@ -19,7 +19,9 @@ import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.feature.download.domain.model.StoredFile
 import it.polimi.webeep.util.fakes.FakeTokenProvider
 import java.io.File
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -161,6 +163,18 @@ class DownloadRepositoryImplTest {
 
         assertTrue(works().all { it.state == WorkInfo.State.CANCELLED })
         assertEquals(listOf(saved.localName), env.names())
+    }
+
+    @Test
+    fun `stopping many also stops those still being enqueued`() = runBlocking {
+        val files = (1..20).map { resourceFile(id = it) }
+        val starting = launch(start = CoroutineStart.UNDISPATCHED) { repository.enqueueAll(files) }
+
+        repository.cancelAll(files)
+        starting.join()
+
+        assertEquals(20, works().size)
+        assertTrue(works().all { it.state == WorkInfo.State.CANCELLED })
     }
 
     @Test

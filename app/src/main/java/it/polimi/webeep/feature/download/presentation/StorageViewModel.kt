@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import it.polimi.webeep.core.common.CourseTitleParser
+import it.polimi.webeep.core.common.runCatchingCancellable
 import it.polimi.webeep.core.di.DefaultDispatcher
 import it.polimi.webeep.core.ui.util.STOP_TIMEOUT_MILLIS
 import it.polimi.webeep.feature.download.domain.DownloadRepository
@@ -57,8 +58,9 @@ class StorageViewModel @Inject constructor(
         val files = uiState.value.content as? StorageContent.Files ?: return
         viewModelScope.launch {
             when (target) {
-                // Leaving the screen must not leave some of the files behind.
-                DeleteTarget.All -> withContext(NonCancellable) { downloadRepository.clearAll() }
+                // Leaving the screen must not leave some of the files behind. Logout needs to know when this fails;
+                // here the list simply keeps what is still recorded.
+                DeleteTarget.All -> withContext(NonCancellable) { runCatchingCancellable { downloadRepository.clearAll() } }
                 is DeleteTarget.Course -> files.courses.firstOrNull { it.courseId == target.courseId }?.let {
                     downloadRepository.deleteCopies(it.localNames)
                 }

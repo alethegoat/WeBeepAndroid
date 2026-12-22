@@ -17,7 +17,7 @@ sealed interface BulkAction {
     /** Download [files]; [knownBytes] adds up the sizes Moodle gives. */
     data class Download(val files: List<DownloadableFile>, val knownBytes: Long, val hasUnknownSizes: Boolean) : BulkAction
 
-    /** Stop the downloads of [files]. */
+    /** Stop the downloads of [files], which include those still about to be queued by a "download all". */
     data class Cancel(val files: List<DownloadableFile>) : BulkAction
 }
 
@@ -35,8 +35,9 @@ private fun DownloadState.isActive(): Boolean = this is DownloadState.Queued || 
 
 /** Running downloads come first: while several run, the only thing to do with them all is to stop them. */
 internal fun bulkActionFor(files: List<DownloadableFile>, snapshot: DownloadSnapshot): BulkAction {
-    val active = files.filter { snapshot.stateOf(it).isActive() }
-    if (active.size >= MIN_BULK_FILES) return BulkAction.Cancel(active)
+    if (files.count { snapshot.stateOf(it).isActive() } >= MIN_BULK_FILES) {
+        return BulkAction.Cancel(files.filter { snapshot.stateOf(it) != DownloadState.Completed })
+    }
     val pending = files.filter { snapshot.stateOf(it).isPending() }
     if (pending.size < MIN_BULK_FILES) return BulkAction.None
     return BulkAction.Download(

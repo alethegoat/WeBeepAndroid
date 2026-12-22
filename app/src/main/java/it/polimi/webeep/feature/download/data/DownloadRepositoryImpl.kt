@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** [DownloadRepository] on WorkManager: one unique work per Moodle file, and the record kept by [DownloadStorage]. */
@@ -41,6 +43,9 @@ class DownloadRepositoryImpl internal constructor(
 
     @Inject
     constructor(@ApplicationContext context: Context, storage: DownloadStorage) : this(storage, { WorkManager.getInstance(context) })
+
+    /** Without it, files still being enqueued would start after the user has stopped them all. */
+    private val bulkMutex = Mutex()
 
     private val workManager: WorkManager
         get() = workManagerProvider()
@@ -59,11 +64,11 @@ class DownloadRepositoryImpl internal constructor(
 
     override suspend fun enqueueAll(files: List<DownloadableFile>) {
         // Leaving the screen half way must not leave half a folder.
-        withContext(NonCancellable) { files.distinctBy { it.key }.forEach { enqueue(it) } }
+        withContext(NonCancellable) { bulkMutex.withLock { files.distinctBy { it.key }.forEach { enqueue(it) } } }
     }
 
     override suspend fun cancelAll(files: List<DownloadableFile>) {
-        withContext(NonCancellable) { files.distinctBy { it.key }.forEach { cancel(it) } }
+        withContext(NonCancellable) { bulkMutex.withLock { files.distinctBy { it.key }.forEach { cancel(it) } } }
     }
 
     override suspend fun deleteCopies(localNames: List<String>) {

@@ -26,7 +26,7 @@ interface DownloadRepository {
     /** [enqueue] for each of [files]; goes on if the caller is cancelled or one of them fails. */
     suspend fun enqueueAll(files: List<DownloadableFile>)
 
-    /** [cancel] for each of [files]; goes on if the caller is cancelled or one of them fails. */
+    /** [cancel] for each of [files], once a running [enqueueAll] is over; goes on if the caller is cancelled or one of them fails. */
     suspend fun cancelAll(files: List<DownloadableFile>)
 
     /** Deletes these finished copies and their records. Running downloads and partial files are left alone. */

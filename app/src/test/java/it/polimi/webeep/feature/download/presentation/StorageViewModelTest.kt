@@ -115,6 +115,23 @@ class StorageViewModelTest {
     }
 
     @Test
+    fun `a deletion that fails keeps the list on screen`() = runTest {
+        downloads.storedFiles.value = files
+        downloads.clearFailure = IllegalStateException("database")
+        val vm = viewModel()
+
+        vm.uiState.test {
+            awaitFiles()
+            vm.onAction(StorageAction.RequestDelete(DeleteTarget.All))
+            vm.onAction(StorageAction.ConfirmDelete)
+
+            val state = expectMostRecentItem()
+            assertNull(state.pendingDelete)
+            assertEquals(5, (state.content as StorageContent.Files).fileCount)
+        }
+    }
+
+    @Test
     fun `dismissing keeps the files`() = runTest {
         downloads.storedFiles.value = files
         val vm = viewModel()

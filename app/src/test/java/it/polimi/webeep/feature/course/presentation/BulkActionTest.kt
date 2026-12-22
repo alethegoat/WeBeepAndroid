@@ -58,7 +58,15 @@ class BulkActionTest {
     fun `several running downloads can be stopped together`() {
         val snapshot = active(a to DownloadState.Queued, b to DownloadState.Downloading(5))
 
-        assertEquals(BulkAction.Cancel(listOf(a, b)), bulkActionFor(listOf(a, b, c, file("d")), snapshot))
+        assertEquals(BulkAction.Cancel(listOf(a, b)), bulkActionFor(listOf(a, b), snapshot))
+    }
+
+    @Test
+    fun `stopping covers the files not queued yet, but not the finished ones`() {
+        val snapshot = active(a to DownloadState.Queued, b to DownloadState.Queued).copy(copies = mapOf(copy(c)))
+        val waiting = file("d")
+
+        assertEquals(BulkAction.Cancel(listOf(a, b, waiting)), bulkActionFor(listOf(a, b, c, waiting), snapshot))
     }
 
     @Test
