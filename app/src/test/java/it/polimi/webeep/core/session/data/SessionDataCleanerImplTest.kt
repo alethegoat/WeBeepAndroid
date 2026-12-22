@@ -91,7 +91,7 @@ class SessionDataCleanerImplTest {
         cleaner().wipe()
 
         verify(exactly = 1) { database.clearAllTables() }
-        verify(exactly = 1) { downloads.clearAllDownloads() }
+        coVerify(exactly = 1) { downloads.clearAll() }
         coVerify(exactly = 1) { syncState.clear() }
         verify(exactly = 1) { notifications.cancelAll() }
         assertFalse(viewerCache.exists())
@@ -146,13 +146,13 @@ class SessionDataCleanerImplTest {
     @Test
     fun `a failing step does not stop the remaining ones`() = runTest {
         every { database.clearAllTables() } throws IllegalStateException("db closed")
-        every { downloads.clearAllDownloads() } throws java.io.IOException("disk")
+        coEvery { downloads.clearAll() } throws java.io.IOException("disk")
         coEvery { syncState.clear() } throws IllegalStateException("store")
         val cache = File(application.cacheDir, AppDirectories.VIEWER_CACHE).apply { mkdirs() }
 
         cleaner().wipe()
 
-        verify(exactly = 1) { downloads.clearAllDownloads() }
+        coVerify(exactly = 1) { downloads.clearAll() }
         coVerify(exactly = 1) { syncState.clear() }
         verify(exactly = 1) { notifications.cancelAll() }
         assertFalse(cache.exists())

@@ -21,13 +21,13 @@ All paths are relative to `app/src/main/java/it/polimi/webeep`.
 | `feature/auth` | SSO login. |
 | `feature/dashboard` | Course list, search and filters, profile header. |
 | `feature/course` | Course sections, modules and files; `CourseContentMapper`. |
-| `feature/download` | Downloads to private storage, `DownloadTracker`. |
+| `feature/download` | Downloads to private storage: `DownloadWorker`, `FileDownloader`, `DownloadStorage`. |
 | `feature/fileviewer` | PDF, media, image and code viewers. |
 | `feature/settings` | Theme, language, sync frequency, Wi-Fi only, logout. |
 | `feature/sync` | `CourseSyncWorker`, scheduling, change detection, notifications, `SyncState`. |
 | `navigation` | `Routes.kt`, `NavGraph.kt`, `NavTransitions.kt`, `NavigationCallbacks.kt`. |
 
-Each `feature/<x>` is split into `domain`, `data`, `presentation` and `di`. `feature/sync` also keeps `CourseSyncWorker` at its root (see [Background sync](#background-sync)). `feature/download` and `feature/sync` have no `presentation` package.
+Each `feature/<x>` is split into `domain`, `data`, `presentation` and `di`. `feature/sync` and `feature/download` also keep their worker at their root (see [Background sync](#background-sync) and [Downloads](#downloads)). `feature/download` and `feature/sync` have no `presentation` package.
 
 ## Dependency rule
 
@@ -95,7 +95,7 @@ Details:
 
 Offline, the refresh is skipped. The cache is shown as is. `SyncCoursesUseCase` (pull-to-refresh) is the opposite: it fails fast with `DataError.Network` when offline. Downloaded files and the viewer cache are plain files in app-private storage, so they open without a network.
 
-Room is the source of truth. Its schema version is 5 (`WeBeepDatabase`). Migrations are in `DatabaseMigrations.ALL`. Release builds fall back to a destructive reset only on downgrade; debug builds also reset on a missing migration (`core/di/DatabaseModule.kt`).
+Room is the source of truth. Its schema version is 6 (`WeBeepDatabase`). Migrations are in `DatabaseMigrations.ALL`. Release builds fall back to a destructive reset only on downgrade; debug builds also reset on a missing migration (`core/di/DatabaseModule.kt`).
 
 ## Error model
 
@@ -128,6 +128,16 @@ Every screen follows the same pattern. `feature/course/presentation` is the full
 - **Notification deep link.** `SyncNotifier` builds a `PendingIntent` for `MainActivity` with the int extra `SyncExtras.COURSE_ID` (`"EXTRA_COURSE_ID"`). `MainActivity.checkCourseIntent` moves it into `pendingCourseId` and removes the extra from the intent. Once the `NavController` is ready, `openPendingCourse` navigates to `CourseDetail(courseId)` unless the session is `LOGGED_OUT` (a cached course is readable with an expired session). Intents are consumed only on a fresh start, so rotation does not replay them.
 - **SSO callback.** `MainActivity.consumeSsoDeepLink` hands the callback URL to `SsoCallbackRelay` and clears `intent.data`. The app requests `webeepandroid://`, but the PoliMi server forces the `moodlemobile://` scheme, so in practice the callback arrives on `moodlemobile://`; both schemes are accepted. The login screen collects it from the relay; the token never enters a route.
 
+## Downloads
+
+A download is WorkManager work, so it survives the death of the process and waits for the network. See [ADR 0008](adr/0008-downloads-as-persistent-work.md).
+
+- A file is identified by `downloadKeyOf(url)`: the URL without token, query and Moodle's revision number. The name on disk (`DownloadableFile.localName`) still includes the revision, so it names one version.
+- `DownloadWorker` (`it.polimi.webeep.feature.download.DownloadWorker`) runs one unique work per key. **Its fully qualified name is stored in WorkManager's queue on installed apps. Do not move or rename it.** It needs a connection, any connection, and uses no foreground service.
+- `FileDownloader` resumes a partial file with `Range` and `If-Range` when the server gave a strong `ETag`, and checks the `ETag` and `Content-Range` of the answer itself. At most 3 transfers run at once, to leave room for REST calls on the same host.
+- `DownloadStorage` owns `filesDir/downloads` and the `downloads` table. A writer must still own its file to create, truncate or commit it, which stops a late worker after a cancel or a wipe. Once per process it reconciles the table with the directory. The table has no foreign key to the course tables.
+- The screens combine `DownloadRepository.snapshot` (WorkManager's state and the table) with their content; `DownloadSnapshot.stateOf` decides what a row shows.
+
 ## Background sync
 
 `feature/sync` refreshes courses periodically and notifies about new or updated files. It never downloads files by itself.
@@ -149,11 +159,11 @@ The user-facing summary is in the README [Security model](../README.md#security-
 - **Token storage.** `TokenManager` (a `TokenProvider`) persists an `AuthRecord` through `SecureStore`: values sealed with Tink AES-256-GCM (key name as associated data), keyset wrapped by an Android Keystore master key, ciphertexts in a DataStore file under `noBackupFilesDir`. If Keystore is unusable, writes fail; nothing is written in clear. `LegacySecurePrefsCleanup` only deletes the old `EncryptedSharedPreferences` file and its Keystore master key; the old session is not imported. See [ADR 0005](adr/0005-encrypted-secure-store.md).
 - **Required, accepted risk: `moodlemobile://`.** The manifest claims the `moodlemobile` scheme because the PoliMi server forces it (Moodle's `tool_mobile_forcedurlscheme`). Verified on a real device on 2026-10-13: a build that registered only `webeepandroid://` could not complete the SSO login, because the browser never returned to the app. Restoring `moodlemobile://` fixed it. The cost is a collision with the official Moodle app, which may also handle that scheme, so another app could receive the callback or the user could be asked which app to open. The passport check and token validation in `LoginUseCase.execute` limit the impact. The scheme must stay (audit SEC-05).
 - **Not stored.** The SSO `private_token` is dropped in `LoginUseCase.execute`. The user's full name is kept in memory only (`UserSession`, `UserProfile`); `AuthRecord` holds the token, user id and pending passports.
-- **No tokens at rest elsewhere.** `stripAuthFromUrl` runs in `CourseContentMapper`, in the Room-to-domain mappers, in `DashboardRepositoryImpl` and before URLs go into a `FileViewer` route. Room never holds a token. `LogRedactor` masks `wstoken`, `token`, `private_token` and Bearer values; HTTP body logging exists only in debug builds.
+- **No tokens at rest elsewhere.** `stripAuthFromUrl` runs in `CourseContentMapper`, in the Room-to-domain mappers, in `DashboardRepositoryImpl` and before URLs go into a `FileViewer` route. Room never holds a token. `LogRedactor` masks `wstoken`, `token`, `private_token` and Bearer values; HTTP body logging exists only in debug builds, and not for files, which are logged by their headers.
 - **Session loss.** `SessionState` is derived from the store: `ACTIVE` (token), `EXPIRED` (no token, user id known) and `LOGGED_OUT` (neither). `TokenInterceptor` removes only the token on an auth failure, so the session becomes `EXPIRED`: the data stays and `SessionExpiredHost` shows a banner over the dashboard, course and settings screens. `SessionExpiryHandler.sessionLost` emits when a session becomes `LOGGED_OUT`, after calling `AuthRepository.clearOrphanedData()` (under `NonCancellable`), and `WeBeepApp` then calls `navigateToLogin()`. At startup, `wipeStaleDataIfLoggedOut` removes data that nobody owns, and `sessionEndedWhileAway` sends a restored back stack to the login screen. Repositories check that the token they started with is still current before writing to Room. See [ADR 0007](adr/0007-keep-data-when-the-session-expires.md).
 - **Wipe order.** Data is erased on logout, when a different user signs in (before the new session is saved) and when it is orphaned; `AuthRepositoryImpl` serializes these with one mutex. Each cancels sync work, clears the credentials on logout only, then runs `SessionDataCleaner.wipe()`:
   1. `clearAllTables()` (Room)
-  2. `DownloadRepository.clearAllDownloads()`
+  2. `DownloadRepository.clearAll()` (cancels the download work, deletes files and records, prunes finished work)
   3. `SyncStateRepository.clear()`
   4. cancel sync notifications
   5. HTTP cache (`Cache.evictAll`), viewer cache directory, Coil memory and disk caches

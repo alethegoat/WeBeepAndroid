@@ -17,6 +17,9 @@ sealed interface FileViewerAction {
     /** Save the file into the app's downloads. */
     data class Download(val file: ViewerFile) : FileViewerAction
 
+    /** Stop the running download of the file. */
+    data class CancelDownload(val file: ViewerFile) : FileViewerAction
+
     /** Share the file through the system chooser, downloading it first if needed. */
     data class Share(val file: ViewerFile) : FileViewerAction
 

@@ -9,6 +9,7 @@ import it.polimi.webeep.feature.course.presentation.SectionUiModel
 import it.polimi.webeep.feature.course.presentation.buildCourseListItems
 import it.polimi.webeep.feature.course.presentation.folderKey
 import it.polimi.webeep.feature.course.presentation.folderRootKey
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -163,7 +164,7 @@ class CourseListItemsTest {
     private fun file(name: String, path: String) = FileUiModel(
         filename = name,
         filepath = path,
-        localFileName = name,
+        download = DownloadableFile.of("https://example.com/f", name),
         fileUrl = "https://example.invalid$path$name",
         fileSize = 1L,
         mimeType = null,

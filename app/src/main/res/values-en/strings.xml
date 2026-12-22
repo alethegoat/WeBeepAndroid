@@ -144,6 +144,12 @@
     <string name="course_meta_teacher">Lecturer: %1$s</string>
     <string name="course_meta_year">Academic year %1$s</string>
     <string name="cd_downloading">Downloading</string>
+    <string name="cd_update_file">Download the new version</string>
+    <string name="cd_cancel_download">Cancel download</string>
+    <string name="download_status_queued">Waiting</string>
+    <string name="download_status_percent">%1$d%%</string>
+    <string name="download_status_update">New version</string>
+    <string name="download_status_failed">Failed</string>
     <string name="cd_expand_folder">Expand folder</string>
     <string name="cd_collapse_folder">Collapse folder</string>
     <string name="login_disclaimer">Unofficial app, not affiliated with Politecnico di Milano</string>

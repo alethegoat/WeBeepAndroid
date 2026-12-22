@@ -22,7 +22,13 @@ fun previewTargetFor(file: FileUiModel, courseId: Int): FilePreviewTarget {
         FilePreviewTarget.ExternalLink(url)
     } else {
         FilePreviewTarget.Viewer(
-            FileViewer(url = url, title = file.filename, mimeType = file.mimeType, courseId = courseId)
+            FileViewer(
+                url = url,
+                title = file.filename,
+                mimeType = file.mimeType,
+                courseId = courseId,
+                timeModified = file.download.timeModified
+            )
         )
     }
 }

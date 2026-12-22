@@ -1,6 +1,9 @@
 package it.polimi.webeep.feature.course.presentation
 
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -9,10 +12,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import it.polimi.webeep.R
+import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
+import it.polimi.webeep.feature.download.domain.model.DownloadState
+import it.polimi.webeep.feature.download.domain.model.DownloadedCopy
 import it.polimi.webeep.util.setAppContent
 import it.polimi.webeep.util.string
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -136,12 +141,52 @@ class CourseDetailScreenTest {
     }
 
     @Test
-    fun `a file being downloaded shows progress and offers neither download nor open`() {
+    fun `a file being downloaded shows its progress and can be cancelled`() {
         showContent(folders = allFolders)
 
-        composeRule.onNodeWithContentDescription(string(R.string.cd_downloading)).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("200.0 KB · ${string(R.string.download_status_percent, 45)}").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.cd_downloading))
+            .assert(hasProgressBarRangeInfo(ProgressBarRangeInfo(0.45f, 0f..1f)))
+            .performClick()
 
-        assertTrue(actions.none { it is CourseDetailAction.DownloadFile || it is CourseDetailAction.OpenFile })
+        val action = actions.single() as CourseDetailAction.CancelDownload
+        assertEquals("week2.pptx", action.file.filename)
+    }
+
+    @Test
+    fun `a queued download says so`() {
+        show(syllabusState { DownloadSnapshot(active = mapOf(it to DownloadState.Queued)) })
+
+        composeRule.onNodeWithText("200.0 KB · ${string(R.string.download_status_queued)}").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.cd_downloading))
+            .assert(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate))
+    }
+
+    @Test
+    fun `a failed download says so and can be retried`() {
+        show(syllabusState { DownloadSnapshot(active = mapOf(it to DownloadState.Failed)) })
+
+        composeRule.onNodeWithText("200.0 KB · ${string(R.string.download_status_failed)}").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.cd_error_retry)).performClick()
+
+        assertEquals("syllabus.pdf", (actions.single() as CourseDetailAction.DownloadFile).file.filename)
+    }
+
+    @Test
+    fun `a new version can be downloaded`() {
+        show(syllabusState { DownloadSnapshot(copies = mapOf(it to DownloadedCopy(it, "older.pdf", 1L, null))) })
+
+        composeRule.onNodeWithText("200.0 KB · ${string(R.string.download_status_update)}").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.cd_update_file)).performClick()
+
+        assertEquals("syllabus.pdf", (actions.single() as CourseDetailAction.DownloadFile).file.filename)
+    }
+
+    /** The sample course with the downloads replaced by what [snapshot] says about the syllabus. */
+    private fun syllabusState(snapshot: (key: String) -> DownloadSnapshot): CourseDetailUiState {
+        val items = previewList()
+        val syllabus = items.items.filterIsInstance<CourseListItem.Module>().first().module.files.single()
+        return previewCourseState(CourseDetailContent.Content(items)).copy(downloads = snapshot(syllabus.download.key))
     }
 
     @Test

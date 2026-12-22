@@ -13,6 +13,7 @@ import io.ktor.client.plugins.defaultRequest
 import it.polimi.webeep.BuildConfig
 import it.polimi.webeep.core.common.AppDirectories
 import it.polimi.webeep.core.datastore.TokenProvider
+import it.polimi.webeep.core.network.FileAwareLoggingInterceptor
 import it.polimi.webeep.core.network.LogRedactor
 import it.polimi.webeep.core.network.MoodleApiService
 import it.polimi.webeep.core.network.MoodleApiServiceImpl
@@ -42,20 +43,18 @@ object NetworkModule {
     private const val REST_CALL_TIMEOUT_SECONDS = 60L
     private const val HTTP_CACHE_SIZE_BYTES = 10L * 1024L * 1024L
 
-    /** HTTP logging at body level in debug builds only; every line goes through `LogRedactor` first. */
+    /**
+     * HTTP logging in debug builds only; every line goes through `LogRedactor` first. Files are logged by their headers:
+     * at body level OkHttp reads the whole response before the app sees its first byte, which leaves no progress to show
+     * and runs out of memory on large files.
+     */
     @Provides
     @Singleton
-    fun provideLoggingInterceptor(): HttpLoggingInterceptor {
+    fun provideLoggingInterceptor(): FileAwareLoggingInterceptor {
         val logger = HttpLoggingInterceptor.Logger { message ->
             Log.d("OkHttp", LogRedactor.redact(message))
         }
-        return HttpLoggingInterceptor(logger).apply {
-            level = if (BuildConfig.DEBUG) {
-                HttpLoggingInterceptor.Level.BODY
-            } else {
-                HttpLoggingInterceptor.Level.NONE
-            }
-        }
+        return FileAwareLoggingInterceptor(logger, enabled = BuildConfig.DEBUG)
     }
 
     @Provides
@@ -82,7 +81,7 @@ object NetworkModule {
     @Singleton
     fun provideOkHttpClient(
         @ApplicationContext context: Context,
-        loggingInterceptor: HttpLoggingInterceptor,
+        loggingInterceptor: FileAwareLoggingInterceptor,
         tokenInterceptor: TokenInterceptor,
         pluginFileAuthInterceptor: PluginFileAuthInterceptor,
         noStoreAuthCacheInterceptor: NoStoreAuthCacheInterceptor,

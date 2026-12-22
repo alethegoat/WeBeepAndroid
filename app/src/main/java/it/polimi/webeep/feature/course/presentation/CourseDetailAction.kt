@@ -10,8 +10,11 @@ sealed interface CourseDetailAction {
     /** Tap on a file: open the viewer or, for web links, a Custom Tab. */
     data class PreviewFile(val file: FileUiModel) : CourseDetailAction
 
-    /** Start or cancel the download of the file. */
+    /** Start the download of the file, or of its new version. */
     data class DownloadFile(val file: FileUiModel) : CourseDetailAction
+
+    /** Stop the running download of the file. */
+    data class CancelDownload(val file: FileUiModel) : CourseDetailAction
 
     /** Open the downloaded copy in another app. */
     data class OpenFile(val file: FileUiModel) : CourseDetailAction

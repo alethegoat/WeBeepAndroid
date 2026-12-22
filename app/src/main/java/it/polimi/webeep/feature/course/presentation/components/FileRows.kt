@@ -18,13 +18,16 @@ import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
 import it.polimi.webeep.feature.course.presentation.CourseListItem
 import it.polimi.webeep.feature.course.presentation.FileUiModel
+import it.polimi.webeep.feature.download.domain.model.DownloadState
 
 /** A file inside a multi-file module or a folder, indented by its [CourseListItem.File.depth]. */
 @Composable
 internal fun FileItemRow(
     item: CourseListItem.File,
+    downloadState: DownloadState,
     onPreviewClick: (FileUiModel) -> Unit,
     onDownloadClick: (FileUiModel) -> Unit,
+    onCancelClick: (FileUiModel) -> Unit,
     onOpenClick: (FileUiModel) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -47,12 +50,13 @@ internal fun FileItemRow(
             Spacer(modifier = Modifier.width(WeBeepSpacing.sm))
             RowLabels(
                 title = file.filename,
-                meta = file.formattedSize,
+                meta = fileMeta(file.formattedSize, downloadState),
                 modifier = Modifier.weight(1f)
             )
             FileActionButton(
-                state = file.downloadState,
+                state = downloadState,
                 onDownloadClick = { onDownloadClick(file) },
+                onCancelClick = { onCancelClick(file) },
                 onOpenClick = { onOpenClick(file) }
             )
         }

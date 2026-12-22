@@ -3,6 +3,7 @@ package it.polimi.webeep.feature.course
 import it.polimi.webeep.feature.course.presentation.FilePreviewTarget
 import it.polimi.webeep.feature.course.presentation.FileUiModel
 import it.polimi.webeep.feature.course.presentation.previewTargetFor
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.navigation.FileViewer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,7 +26,7 @@ class FilePreviewTest {
         val target = previewTargetFor(file(url, mimeType = "application/pdf"), courseId = 5)
 
         assertEquals(
-            FilePreviewTarget.Viewer(FileViewer(url, "a.pdf", "application/pdf", courseId = 5)),
+            FilePreviewTarget.Viewer(FileViewer(url, "a.pdf", "application/pdf", courseId = 5, timeModified = 9L)),
             target
         )
     }
@@ -52,7 +53,7 @@ class FilePreviewTest {
     private fun file(url: String, mimeType: String? = null) = FileUiModel(
         filename = "a.pdf",
         filepath = "/",
-        localFileName = "a.pdf",
+        download = DownloadableFile.of("https://example.com/f", "a.pdf", timeModified = 9L),
         fileUrl = url,
         fileSize = 1L,
         mimeType = mimeType,

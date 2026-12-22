@@ -26,14 +26,15 @@ class RoutesTest {
         assertEquals(FileViewer("https://x/y.pdf", "y.pdf"), route)
         assertNull(route.mimeType)
         assertNull(route.courseId)
+        assertNull(route.timeModified)
     }
 
     @Test
     fun `file viewer reads every argument`() {
         val handle = SavedStateHandle(
-            mapOf("url" to "https://x/y.pdf", "title" to "y.pdf", "mimeType" to "application/pdf", "courseId" to 7)
+            mapOf("url" to "https://x/y.pdf", "title" to "y.pdf", "mimeType" to "application/pdf", "courseId" to 7, "timeModified" to 9L)
         )
 
-        assertEquals(FileViewer("https://x/y.pdf", "y.pdf", "application/pdf", 7), handle.toRoute<FileViewer>())
+        assertEquals(FileViewer("https://x/y.pdf", "y.pdf", "application/pdf", 7, 9L), handle.toRoute<FileViewer>())
     }
 }

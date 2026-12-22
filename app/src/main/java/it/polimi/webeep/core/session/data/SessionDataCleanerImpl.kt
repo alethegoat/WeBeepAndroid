@@ -42,7 +42,7 @@ class SessionDataCleanerImpl @Inject constructor(
     override suspend fun wipe() {
         withContext(ioDispatcher) {
             runCatchingCancellable { weBeepDatabase.clearAllTables() }
-            runCatchingCancellable { downloadRepository.clearAllDownloads() }
+            runCatchingCancellable { downloadRepository.clearAll() }
             runCatchingCancellable { syncStateRepository.clear() }
         }
         syncNotifications.cancelAll()

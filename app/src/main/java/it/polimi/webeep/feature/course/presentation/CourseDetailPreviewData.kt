@@ -1,7 +1,10 @@
 package it.polimi.webeep.feature.course.presentation
 
 import it.polimi.webeep.core.common.CourseTitleParser
+import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadState
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
+import it.polimi.webeep.feature.download.domain.model.DownloadedCopy
 
 /** Sample course shared by the screen previews. */
 private val previewSections = listOf(
@@ -18,7 +21,7 @@ private val previewSections = listOf(
                 iconUrl = null,
                 description = "Read before the first lecture",
                 url = null,
-                files = listOf(previewFile("syllabus.pdf", "/", DownloadState.COMPLETED))
+                files = listOf(previewFile("syllabus.pdf", "/"))
             ),
             ModuleUiModel(
                 id = 11,
@@ -28,8 +31,8 @@ private val previewSections = listOf(
                 description = null,
                 url = null,
                 files = listOf(
-                    previewFile("week1.pdf", "/Week 1/", DownloadState.NOT_STARTED),
-                    previewFile("week2.pptx", "/Week 2/", DownloadState.DOWNLOADING)
+                    previewFile("week1.pdf", "/Week 1/"),
+                    previewFile("week2.pptx", "/Week 2/")
                 )
             )
         )
@@ -39,16 +42,25 @@ private val previewSections = listOf(
 
 internal val previewExpandedFolders = setOf(folderRootKey(moduleId = 11), folderKey(moduleId = 11, fullPath = "/Week 1"))
 
-private fun previewFile(name: String, path: String, state: DownloadState) = FileUiModel(
+private fun previewFile(name: String, path: String) = FileUiModel(
     filename = name,
     filepath = path,
-    localFileName = name,
+    download = previewDownloadable(name),
     fileUrl = "https://example.com/$name",
     fileSize = 204_800L,
     mimeType = null,
-    formattedSize = "200.0 KB",
-    downloadState = state
+    formattedSize = "200.0 KB"
 )
+
+private fun previewDownloadable(name: String) = DownloadableFile.of("https://example.com/$name", name, sizeBytes = 204_800L)
+
+/** One file on the device and one half way through, so the previews show both. */
+private val previewDownloads = previewDownloadable("syllabus.pdf").let { saved ->
+    DownloadSnapshot(
+        active = mapOf(previewDownloadable("week2.pptx").key to DownloadState.Downloading(percent = 45)),
+        copies = mapOf(saved.key to DownloadedCopy(saved.key, saved.localName, sizeBytes = 204_800L, timeModified = null))
+    )
+}
 
 internal fun previewList(folders: Set<String> = emptySet(), query: String = "") = buildCourseListItems(previewSections, folders, query)
 
@@ -57,5 +69,6 @@ internal fun previewCourseState(content: CourseDetailContent, query: String = ""
     courseTitle = CourseTitleParser.parse("052537 - TECHNOLOGIES FOR INFORMATION SYSTEMS (TANCA LETIZIA) [2026-27]"),
     content = content,
     searchQuery = query,
-    expandedFolders = folders
+    expandedFolders = folders,
+    downloads = previewDownloads
 )

@@ -4,6 +4,7 @@ import it.polimi.webeep.feature.course.presentation.FileUiModel
 import it.polimi.webeep.feature.course.presentation.ModuleUiModel
 import it.polimi.webeep.feature.course.presentation.SectionUiModel
 import it.polimi.webeep.feature.course.presentation.filterSections
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -74,7 +75,7 @@ class CourseContentSearchTest {
     private fun file(name: String) = FileUiModel(
         filename = name,
         filepath = "/",
-        localFileName = name,
+        download = DownloadableFile.of("https://example.com/f", name),
         fileUrl = "https://webeep.polimi.it/$name",
         fileSize = 1L,
         mimeType = "application/octet-stream",

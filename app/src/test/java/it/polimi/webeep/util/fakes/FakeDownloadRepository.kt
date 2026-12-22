@@ -1,0 +1,38 @@
+package it.polimi.webeep.util.fakes
+
+import it.polimi.webeep.feature.download.domain.DownloadRepository
+import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
+import java.io.File
+import kotlinx.coroutines.flow.MutableStateFlow
+
+class FakeDownloadRepository : DownloadRepository {
+    override val snapshot = MutableStateFlow(DownloadSnapshot())
+
+    val enqueued = mutableListOf<DownloadableFile>()
+    val cancelled = mutableListOf<DownloadableFile>()
+
+    /** Copies on the device by file key. */
+    val files = mutableMapOf<String, File>()
+
+    /** The subset of [files] that is outdated, by file key. */
+    val outdated = mutableSetOf<String>()
+
+    var clears = 0
+
+    override suspend fun enqueue(file: DownloadableFile) {
+        enqueued += file
+    }
+
+    override suspend fun cancel(file: DownloadableFile) {
+        cancelled += file
+    }
+
+    override suspend fun downloadedCopy(file: DownloadableFile): File? = files[file.key]
+
+    override suspend fun currentCopy(file: DownloadableFile): File? = files[file.key]?.takeIf { file.key !in outdated }
+
+    override suspend fun clearAll() {
+        clears++
+    }
+}

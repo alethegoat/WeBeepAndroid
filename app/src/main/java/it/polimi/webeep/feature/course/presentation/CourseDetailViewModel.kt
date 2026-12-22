@@ -19,10 +19,7 @@ import it.polimi.webeep.feature.course.domain.CourseRepository
 import it.polimi.webeep.feature.course.domain.GetCourseContentsUseCase
 import it.polimi.webeep.feature.course.domain.model.Section
 import it.polimi.webeep.feature.download.domain.DownloadRepository
-import it.polimi.webeep.feature.download.domain.DownloadTracker
-import it.polimi.webeep.feature.download.domain.model.DownloadState
 import it.polimi.webeep.navigation.CourseDetail
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
@@ -52,14 +49,13 @@ private sealed interface Loaded {
 }
 
 /**
- * Loads the course contents (cache first), builds the filtered rows off the main thread and tracks downloads per file.
- * Leaving the screen stops only the tracking; downloads continue and are picked up again when the contents are rebuilt.
+ * Loads the course contents (cache first), builds the filtered rows off the main thread and joins them with the state
+ * of the downloads, which run on their own whether or not the screen is open.
  * Open folders and the search query live in the saved state.
  */
 @HiltViewModel
 class CourseDetailViewModel @Inject constructor(
     private val getCourseContentsUseCase: GetCourseContentsUseCase,
-    private val downloadTracker: DownloadTracker,
     private val downloadRepository: DownloadRepository,
     private val courseRepository: CourseRepository,
     private val savedStateHandle: SavedStateHandle,
@@ -88,7 +84,7 @@ class CourseDetailViewModel @Inject constructor(
         .map { it.toSet() }
 
     /** Rows are rebuilt off the main thread whenever contents, open folders or the search change. */
-    val uiState: StateFlow<CourseDetailUiState> = combine(
+    private val screen: Flow<CourseDetailUiState> = combine(
         loaded,
         courseName,
         expandedFolders,
@@ -102,6 +98,10 @@ class CourseDetailViewModel @Inject constructor(
             expandedFolders = folders
         )
     }
+
+    /** Download progress is joined afterwards, so it never rebuilds the rows. */
+    val uiState: StateFlow<CourseDetailUiState> = screen
+        .combine(downloadRepository.snapshot) { state, downloads -> state.copy(downloads = downloads) }
         .flowOn(defaultDispatcher)
         .stateIn(
             viewModelScope,
@@ -113,8 +113,6 @@ class CourseDetailViewModel @Inject constructor(
     val effects: Flow<CourseDetailEffect> = _effects.receiveAsFlow()
 
     private var contentsJob: Job? = null
-
-    private val downloadJobs = ConcurrentHashMap<String, Job>()
 
     init {
         loadCourseName()
@@ -128,7 +126,8 @@ class CourseDetailViewModel @Inject constructor(
             is CourseDetailAction.ToggleFolder -> toggleFolder(action.key)
             is CourseDetailAction.SearchQueryChange -> updateSearchQuery(action.query)
             is CourseDetailAction.PreviewFile -> previewFile(action.file)
-            is CourseDetailAction.DownloadFile -> downloadFile(action.file)
+            is CourseDetailAction.DownloadFile -> viewModelScope.launch { downloadRepository.enqueue(action.file.download) }
+            is CourseDetailAction.CancelDownload -> viewModelScope.launch { downloadRepository.cancel(action.file.download) }
             is CourseDetailAction.OpenFile -> openFile(action.file)
         }
     }
@@ -155,22 +154,9 @@ class CourseDetailViewModel @Inject constructor(
     }
 
     private suspend fun showSections(sections: List<Section>) {
-        // Downloads outlive the screen, so one started before this ViewModel existed may still be running.
-        val runningElsewhere = mutableMapOf<String, Long>()
-        val uiSections = withContext(ioDispatcher) {
-            val previous = (loaded.value as? Loaded.Sections)?.sections.orEmpty()
-            sections.toUiModels(previous.expansionById(), downloadRepository::isFileDownloaded).mapFiles { file ->
-                val id = downloadRepository.inFlightDownloadId(file.localFileName) ?: return@mapFiles file
-                runningElsewhere[file.fileUrl] = id
-                file.copy(downloadState = DownloadState.DOWNLOADING)
-            }
-        }
-        loaded.update { current ->
-            Loaded.Sections(uiSections.withInFlightDownloadStates((current as? Loaded.Sections)?.sections.orEmpty()))
-        }
-        runningElsewhere.forEach { (url, id) ->
-            if (downloadJobs[url]?.isActive != true) observeDownload(url, downloadTracker.follow(id))
-        }
+        val previous = (loaded.value as? Loaded.Sections)?.sections.orEmpty()
+        val uiSections = withContext(ioDispatcher) { sections.toUiModels(previous.expansionById(), courseId) }
+        loaded.value = Loaded.Sections(uiSections)
     }
 
     private fun Loaded.toContent(folders: Set<String>, query: String): CourseDetailContent = when (this) {
@@ -212,38 +198,9 @@ class CourseDetailViewModel @Inject constructor(
 
     /** The ViewModel only locates the finished copy; starting the chooser is the route's job. */
     private fun openFile(file: FileUiModel) {
-        downloadRepository.downloadedFile(file.localFileName)?.let { local ->
-            _effects.trySend(CourseDetailEffect.OpenFile(local, mimeTypeForFileName(local.name), file.filename))
-        }
-    }
-
-    private fun downloadFile(file: FileUiModel) {
-        val url = file.fileUrl
-        // The repository returns the running download for this file instead of starting a second one.
-        observeDownload(
-            url,
-            downloadTracker.track(
-                url = url,
-                localFileName = file.localFileName,
-                displayName = file.filename,
-                mimeType = file.mimeType
-            )
-        )
-    }
-
-    private fun observeDownload(url: String, states: Flow<DownloadState>) {
-        downloadJobs[url]?.cancel()
-        downloadJobs[url] = viewModelScope.launch {
-            states.collect { state ->
-                setFileDownloadState(url, state)
-                if (state != DownloadState.DOWNLOADING) downloadJobs.remove(url)
-            }
-        }
-    }
-
-    private fun setFileDownloadState(fileUrl: String, newState: DownloadState) {
-        updateSections { sections ->
-            sections.mapFiles { if (it.fileUrl == fileUrl) it.copy(downloadState = newState) else it }
+        viewModelScope.launch {
+            val local = downloadRepository.downloadedCopy(file.download) ?: return@launch
+            _effects.send(CourseDetailEffect.OpenFile(local, mimeTypeForFileName(local.name), file.filename))
         }
     }
 
@@ -251,12 +208,5 @@ class CourseDetailViewModel @Inject constructor(
         loaded.update { current ->
             if (current is Loaded.Sections) Loaded.Sections(transform(current.sections)) else current
         }
-    }
-
-    override fun onCleared() {
-        super.onCleared()
-        // Only the observers stop: the downloads themselves keep running in the repository.
-        downloadJobs.values.forEach { it.cancel() }
-        downloadJobs.clear()
     }
 }

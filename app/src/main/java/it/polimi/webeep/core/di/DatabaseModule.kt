@@ -11,6 +11,7 @@ import it.polimi.webeep.core.database.DatabaseMigrations
 import it.polimi.webeep.core.database.WeBeepDatabase
 import it.polimi.webeep.core.database.dao.CourseContentDao
 import it.polimi.webeep.core.database.dao.CourseDao
+import it.polimi.webeep.core.database.dao.DownloadDao
 import javax.inject.Singleton
 
 /** Provides the Room database and its DAOs. */
@@ -22,7 +23,7 @@ object DatabaseModule {
 
     /**
      * Full destructive fallback is DEBUG-only; production relies on explicit migrations
-     * and only drops the (rebuildable) cache on a version downgrade.
+     * and only drops the database on a version downgrade (downloaded files are recorded again from disk).
      */
     @Provides
     @Singleton
@@ -49,4 +50,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideCourseContentDao(database: WeBeepDatabase): CourseContentDao = database.courseContentDao()
+
+    @Provides
+    @Singleton
+    fun provideDownloadDao(database: WeBeepDatabase): DownloadDao = database.downloadDao()
 }

@@ -3,6 +3,7 @@ package it.polimi.webeep.feature.course.presentation
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import it.polimi.webeep.core.common.CourseTitle
+import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 
 /**
  * Everything the course screen draws. [searchQuery] and [expandedFolders] live here (and in the
@@ -15,7 +16,9 @@ data class CourseDetailUiState(
     val courseTitle: CourseTitle? = null,
     val content: CourseDetailContent = CourseDetailContent.Loading,
     val searchQuery: String = "",
-    val expandedFolders: Set<String> = emptySet()
+    val expandedFolders: Set<String> = emptySet(),
+    /** Kept apart from [content] so that a progress tick does not rebuild the rows. */
+    val downloads: DownloadSnapshot = DownloadSnapshot()
 )
 
 /** The mutually exclusive stages of the course contents. */

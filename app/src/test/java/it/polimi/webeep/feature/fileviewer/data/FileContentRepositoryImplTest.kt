@@ -9,9 +9,11 @@ import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.core.common.FileUtils
 import it.polimi.webeep.core.common.MoodleException
 import it.polimi.webeep.core.datastore.TokenProvider
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.feature.fileviewer.data.FileContentRepositoryImpl
 import it.polimi.webeep.feature.fileviewer.domain.LoadedContent
 import it.polimi.webeep.feature.fileviewer.domain.ViewerFile
+import it.polimi.webeep.util.fakes.FakeDownloadRepository
 import java.io.File
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -37,6 +39,7 @@ class FileContentRepositoryImplTest {
     private lateinit var loader: FileContentRepositoryImpl
     private lateinit var filesDir: File
     private val tokenProvider = mockk<TokenProvider>()
+    private val downloads = FakeDownloadRepository()
 
     @Before
     fun setup() {
@@ -48,7 +51,7 @@ class FileContentRepositoryImplTest {
         val cache = tmp.newFolder("cache")
         every { application.filesDir } returns filesDir
         every { application.cacheDir } returns cache
-        loader = FileContentRepositoryImpl(tokenProvider, OkHttpClient(), application, UnconfinedTestDispatcher())
+        loader = FileContentRepositoryImpl(tokenProvider, OkHttpClient(), application, downloads, UnconfinedTestDispatcher())
     }
 
     @After
@@ -102,7 +105,7 @@ class FileContentRepositoryImplTest {
         val application = mockk<Application>()
         every { application.filesDir } returns tmp.newFolder("files2")
         every { application.cacheDir } returns tmp.newFolder("cache2")
-        val noSession = FileContentRepositoryImpl(tokenProvider, OkHttpClient(), application, UnconfinedTestDispatcher())
+        val noSession = FileContentRepositoryImpl(tokenProvider, OkHttpClient(), application, downloads, UnconfinedTestDispatcher())
 
         val last = noSession.load(file("notes.txt", "text/plain")).toList().last()
 
@@ -128,6 +131,16 @@ class FileContentRepositoryImplTest {
     }
 
     @Test
+    fun `a current copy opens without network even when it was saved under another name`() = runTest {
+        val file = file("notes.txt", "text/plain")
+        val saved = tmp.newFile("notes-of-an-older-revision.txt").apply { writeText("saved") }
+        downloads.files[DownloadableFile.of(file.url, file.title).key] = saved
+
+        assertEquals("saved", (loader.load(file).toList().last() as LoadedContent.Code).content)
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
     fun `without a session media that needs the network becomes the session expired message`() = runTest {
         coEvery { tokenProvider.getToken() } returns null
 
@@ -143,7 +156,7 @@ class FileContentRepositoryImplTest {
         val application = mockk<Application>()
         every { application.filesDir } returns tmp.newFolder("files3")
         every { application.cacheDir } returns tmp.newFolder("cache3")
-        val expired = FileContentRepositoryImpl(tokenProvider, OkHttpClient(), application, UnconfinedTestDispatcher())
+        val expired = FileContentRepositoryImpl(tokenProvider, OkHttpClient(), application, downloads, UnconfinedTestDispatcher())
 
         val last = expired.load(file("notes.txt", "text/plain")).toList().last()
 
