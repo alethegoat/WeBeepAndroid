@@ -147,4 +147,8 @@
     <string name="cd_expand_folder">Expand folder</string>
     <string name="cd_collapse_folder">Collapse folder</string>
     <string name="login_disclaimer">Unofficial app, not affiliated with Politecnico di Milano</string>
+    <string name="session_expired_banner">Session expired. Your data is still here.</string>
+    <string name="session_expired_action">Sign in</string>
+    <string name="session_expired_notification_title">WeBeep session expired</string>
+    <string name="session_expired_notification_text">Sign in again to get course updates.</string>
 </resources>

@@ -13,7 +13,10 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import it.polimi.webeep.R
+import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.core.common.Resource
+import it.polimi.webeep.core.datastore.SessionState
 import it.polimi.webeep.core.datastore.TokenProvider
 import it.polimi.webeep.feature.course.domain.CourseRepository
 import it.polimi.webeep.feature.course.domain.model.FileResource
@@ -25,6 +28,7 @@ import it.polimi.webeep.feature.sync.data.SyncNotifier
 import it.polimi.webeep.feature.sync.data.SyncStateStore
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -58,6 +62,7 @@ class CourseSyncWorkerTest {
 
     private val dashboardRepository: DashboardRepository = mockk()
     private val tokenProvider: TokenProvider = mockk()
+    private val sessionState = MutableStateFlow(SessionState.ACTIVE)
 
     @Before
     fun setup() {
@@ -69,6 +74,7 @@ class CourseSyncWorkerTest {
         every { dashboardRepository.getCoursesFromCache() } returns flowOf(listOf(course()))
         coEvery { dashboardRepository.syncCourses() } returns Resource.Success(emptyList())
         coEvery { tokenProvider.getToken() } returns "token"
+        every { tokenProvider.sessionState } returns sessionState
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
     }
 
@@ -127,6 +133,44 @@ class CourseSyncWorkerTest {
         assertTrue(courseNotificationLines().single().contains("b.pdf"))
     }
 
+    @Test
+    fun `a session that expires during the run fails it and tells the user once`() = runTest {
+        coEvery { dashboardRepository.syncCourses() } answers {
+            sessionState.value = SessionState.EXPIRED
+            Resource.Error(DataError.Unauthorized)
+        }
+
+        assertEquals(ListenableWorker.Result.failure(), runWorker())
+
+        assertEquals(listOf(expiredTitle()), postedTitles())
+    }
+
+    @Test
+    fun `a run that starts without a token says nothing`() = runTest {
+        sessionState.value = SessionState.EXPIRED
+        coEvery { tokenProvider.getToken() } returns null
+
+        assertEquals(ListenableWorker.Result.failure(), runWorker())
+
+        assertTrue(postedNotifications().isEmpty())
+    }
+
+    @Test
+    fun `a logout during the run does not report an expired session`() = runTest {
+        coEvery { dashboardRepository.syncCourses() } answers {
+            sessionState.value = SessionState.LOGGED_OUT
+            Resource.Error(DataError.Unauthorized)
+        }
+
+        runWorker()
+
+        assertTrue(expiredTitle() !in postedTitles())
+    }
+
+    private fun expiredTitle() = context.getString(R.string.session_expired_notification_title)
+
+    private fun postedTitles() = postedNotifications().map { it.extras.getString(Notification.EXTRA_TITLE) }
+
     private suspend fun runWorker(): ListenableWorker.Result {
         val worker = TestListenableWorkerBuilder.from(context, CourseSyncWorker::class.java)
             .setWorkerFactory(object : WorkerFactory() {
@@ -141,7 +185,7 @@ class CourseSyncWorkerTest {
                     dashboardRepository,
                     tokenProvider,
                     store,
-                    SyncNotifier(context, store)
+                    SyncNotifier(context, store) { false }
                 )
             })
             .build()

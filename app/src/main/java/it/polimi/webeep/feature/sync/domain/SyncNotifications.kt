@@ -12,6 +12,15 @@ interface SyncNotifications {
      */
     suspend fun deliverPending()
 
+    /**
+     * Tells the user that the session expired and background updates stopped. Posts nothing without permission,
+     * or while the app is in the foreground, where the screen already says so.
+     */
+    fun notifySessionExpired()
+
+    /** Removes the notification posted by [notifySessionExpired], if any. */
+    fun cancelSessionExpired()
+
     /** Removes every sync notification, e.g. on logout so no course or file name is left behind. */
     fun cancelAll()
 }

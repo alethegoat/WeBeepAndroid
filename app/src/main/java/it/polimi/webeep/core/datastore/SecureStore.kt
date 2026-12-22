@@ -21,13 +21,16 @@ import java.util.Base64
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
-/** The two blocking operations [TokenManager] needs from its persistent storage. */
+/** The blocking operations [TokenManager] needs from its persistent storage. */
 internal interface CredentialStore {
     /** All readable entries; empty when nothing is stored or the storage is unusable. */
     fun readAll(): Map<String, String>
 
     /** Atomically replaces the whole content with [values] (empty clears it). Throws if this cannot be done securely. */
     fun replaceAll(values: Map<String, String>)
+
+    /** Last resort when the store cannot be emptied: drops the persisted entries so no later start reads them. */
+    fun destroy()
 }
 
 /**
@@ -83,6 +86,11 @@ internal class SecureStore(context: Context) : CredentialStore {
                 sealed.forEach { (key, value) -> prefs[stringPreferencesKey(key)] = value }
             }
         }
+    }
+
+    // Only the data file: the keyset and Keystore key stay, or the live [aead] would seal values the next start cannot read.
+    override fun destroy() {
+        File(appContext.noBackupFilesDir, FILE_NAME).delete()
     }
 
     /** Removes every entry. */

@@ -1,6 +1,12 @@
 package it.polimi.webeep.core.session.data
 
 import android.app.Application
+import android.graphics.Bitmap
+import coil.Coil
+import coil.ImageLoader
+import coil.annotation.ExperimentalCoilApi
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -15,37 +21,72 @@ import java.io.File
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import okhttp3.Cache
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
+@OptIn(ExperimentalCoilApi::class)
 @RunWith(RobolectricTestRunner::class)
+// The real application would install its own image loader over the test one.
+@Config(application = Application::class)
 class SessionDataCleanerImplTest {
 
     private val database: WeBeepDatabase = mockk(relaxed = true)
     private val downloads: DownloadRepository = mockk(relaxed = true)
     private val syncState: SyncStateRepository = mockk(relaxed = true)
     private val notifications: SyncNotifications = mockk(relaxed = true)
+    private val server = MockWebServer()
     private lateinit var application: Application
+    private lateinit var httpCache: Cache
+    private lateinit var okHttpClient: OkHttpClient
+    private lateinit var imageLoader: ImageLoader
 
     @Before
     fun setup() {
         application = RuntimeEnvironment.getApplication()
+        httpCache = Cache(File(application.cacheDir, AppDirectories.HTTP_CACHE), 1024L * 1024L)
+        okHttpClient = OkHttpClient.Builder().cache(httpCache).build()
+        imageLoader = ImageLoader.Builder(application)
+            .memoryCache { MemoryCache.Builder(application).maxSizeBytes(1024 * 1024).build() }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(File(application.cacheDir, AppDirectories.IMAGE_CACHE))
+                    .maxSizeBytes(1024L * 1024L)
+                    .build()
+            }
+            .build()
+        Coil.setImageLoader(imageLoader)
+        server.start()
+    }
+
+    @After
+    fun tearDown() {
+        Coil.reset()
+        imageLoader.shutdown()
+        server.close()
     }
 
     private fun TestScope.cleaner(): SessionDataCleanerImpl {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
-        return SessionDataCleanerImpl(application, database, downloads, syncState, notifications, dispatcher)
+        return SessionDataCleanerImpl(application, database, downloads, syncState, notifications, { okHttpClient }, dispatcher)
     }
 
     @Test
-    fun `wipe clears every store and deletes the cache directories`() = runTest {
-        val dirs = listOf(AppDirectories.HTTP_CACHE, AppDirectories.VIEWER_CACHE, AppDirectories.IMAGE_CACHE)
-            .map { File(application.cacheDir, it) }
-        dirs.forEach { File(it, "nested").apply { mkdirs() }.resolve("f.bin").writeText("x") }
+    fun `wipe clears every store and deletes the viewer cache`() = runTest {
+        val viewerCache = File(application.cacheDir, AppDirectories.VIEWER_CACHE)
+        File(viewerCache, "nested").apply { mkdirs() }.resolve("f.bin").writeText("x")
 
         cleaner().wipe()
 
@@ -53,7 +94,53 @@ class SessionDataCleanerImplTest {
         verify(exactly = 1) { downloads.clearAllDownloads() }
         coVerify(exactly = 1) { syncState.clear() }
         verify(exactly = 1) { notifications.cancelAll() }
-        dirs.forEach { assertFalse(it.exists()) }
+        assertFalse(viewerCache.exists())
+    }
+
+    @Test
+    fun `the HTTP cache is emptied and keeps working`() = runTest {
+        // One more answer than expected, so a cache miss fails on the count instead of timing out.
+        repeat(3) {
+            server.enqueue(MockResponse.Builder().addHeader("Cache-Control", "max-age=600").body("page").build())
+        }
+        fetch()
+        fetch()
+        assertEquals("The second call was served from the cache", 1, server.requestCount)
+
+        cleaner().wipe()
+
+        assertFalse(httpCache.urls().hasNext())
+        fetch()
+        fetch()
+        assertEquals("Cached again after the wipe", 2, server.requestCount)
+
+        // The next process reads the journal from disk: a directory deleted under the live cache would lose it.
+        httpCache.close()
+        okHttpClient = OkHttpClient.Builder().cache(Cache(httpCache.directory, 1024L * 1024L)).build()
+        fetch()
+        assertEquals("Still cached after a restart", 2, server.requestCount)
+    }
+
+    @Test
+    fun `cached images are removed from memory and disk`() = runTest {
+        val key = MemoryCache.Key("avatar")
+        val memory = checkNotNull(imageLoader.memoryCache)
+        val disk = checkNotNull(imageLoader.diskCache)
+        memory[key] = MemoryCache.Value(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
+        checkNotNull(disk.openEditor("avatar")).apply {
+            disk.fileSystem.write(data) { writeUtf8("image") }
+            commit()
+        }
+        checkNotNull(disk.openSnapshot("avatar")).close()
+
+        cleaner().wipe()
+
+        assertNull(memory[key])
+        assertNull(disk.openSnapshot("avatar"))
+    }
+
+    private fun fetch() {
+        okHttpClient.newCall(Request.Builder().url(server.url("/page")).build()).execute().use { it.body.string() }
     }
 
     @Test

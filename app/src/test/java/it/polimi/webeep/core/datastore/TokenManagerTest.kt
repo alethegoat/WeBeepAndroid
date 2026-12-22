@@ -46,7 +46,7 @@ class TokenManagerTest {
         val store = FakeCredentialStore(mapOf("ws_token" to "t"))
         val tokens = manager(store)
 
-        assertFalse(tokens.isLoggedIn.first())
+        assertEquals(SessionState.LOGGED_OUT, tokens.sessionState.value)
         assertFalse(tokens.isLoaded)
         assertNull(tokens.getTokenSync())
         assertEquals(0, store.reads)
@@ -61,7 +61,7 @@ class TokenManagerTest {
         restored.ensureLoaded()
 
         assertTrue(restored.isLoaded)
-        assertTrue(restored.isLoggedIn.first())
+        assertEquals(SessionState.ACTIVE, restored.sessionState.value)
         assertEquals("persisted", restored.wsToken.first())
         assertEquals("persisted", restored.getTokenSync())
         assertEquals(7, restored.getUserId())
@@ -87,7 +87,7 @@ class TokenManagerTest {
 
         assertEquals("token", fresh.getToken())
         assertEquals("token", fresh.getTokenSync())
-        assertTrue(fresh.isLoggedIn.first())
+        assertEquals(SessionState.ACTIVE, fresh.sessionState.value)
     }
 
     @Test
@@ -107,7 +107,7 @@ class TokenManagerTest {
         assertEquals("abc123", tokens.getTokenSync())
         assertEquals("abc123", tokens.getToken())
         assertEquals(999, tokens.getUserId())
-        assertTrue(tokens.isLoggedIn.first())
+        assertEquals(SessionState.ACTIVE, tokens.sessionState.value)
         assertEquals("abc123", tokens.wsToken.first())
         assertEquals(mapOf("ws_token" to "abc123", "user_id" to "999"), store.content)
     }
@@ -133,7 +133,7 @@ class TokenManagerTest {
         val tokens = manager(store)
         tokens.saveAuthData("tok", 1)
 
-        tokens.updateUserId(42)
+        tokens.updateUserId("tok", 42)
 
         assertEquals(42, tokens.getUserId())
         assertEquals("tok", tokens.getToken())
@@ -147,13 +147,13 @@ class TokenManagerTest {
         tokens.saveAuthData("tok", 1)
         store.failWrites = true
 
-        assertThrows(SecurityException::class.java) { kotlinx.coroutines.runBlocking { tokens.updateUserId(42) } }
+        assertThrows(SecurityException::class.java) { kotlinx.coroutines.runBlocking { tokens.updateUserId("tok", 42) } }
 
         assertEquals(1, tokens.getUserId())
     }
 
     @Test
-    fun `clearAll empties memory and store and flips isLoggedIn`() = runTest {
+    fun `clearAll empties memory and store and logs out`() = runTest {
         val store = FakeCredentialStore()
         val tokens = manager(store)
         tokens.saveAuthData("token", 1)
@@ -165,13 +165,13 @@ class TokenManagerTest {
         assertNull(tokens.getUserId())
         assertNull(tokens.getTokenSync())
         assertNull(tokens.wsToken.first())
-        assertFalse(tokens.isLoggedIn.first())
+        assertEquals(SessionState.LOGGED_OUT, tokens.sessionState.value)
         assertTrue(tokens.getPendingPassports().isEmpty())
         assertTrue(store.content.isEmpty())
     }
 
     @Test
-    fun `expiring the current token empties everything synchronously even before loading`() = runTest {
+    fun `expiring the current token drops only the token, even before loading`() = runTest {
         val store = FakeCredentialStore(mapOf("ws_token" to "t", "user_id" to "3"))
         val tokens = manager(store)
 
@@ -179,19 +179,19 @@ class TokenManagerTest {
 
         assertTrue(tokens.isLoaded)
         assertNull(tokens.getTokenSync())
-        assertFalse(tokens.isLoggedIn.first())
-        assertTrue(store.content.isEmpty())
+        assertEquals(SessionState.EXPIRED, tokens.sessionState.value)
+        assertEquals(mapOf("user_id" to "3"), store.content)
     }
 
     @Test
-    fun `expiring the current token after login flips isLoggedIn back`() = runTest {
+    fun `expiring the current token after login turns the session expired`() = runTest {
         val tokens = manager(FakeCredentialStore())
         tokens.saveAuthData("token", 1)
-        assertTrue(tokens.isLoggedIn.first())
+        assertEquals(SessionState.ACTIVE, tokens.sessionState.value)
 
         tokens.expireSessionSync("token")
 
-        assertFalse(tokens.isLoggedIn.first())
+        assertEquals(SessionState.EXPIRED, tokens.sessionState.value)
         assertNull(tokens.wsToken.first())
     }
 
@@ -207,7 +207,7 @@ class TokenManagerTest {
         assertEquals("current", tokens.getTokenSync())
         assertEquals("current", tokens.wsToken.first())
         assertEquals(1, tokens.getUserId())
-        assertTrue(tokens.isLoggedIn.first())
+        assertEquals(SessionState.ACTIVE, tokens.sessionState.value)
         assertEquals(persisted, store.content)
     }
 
@@ -268,7 +268,7 @@ class TokenManagerTest {
         val other = manager(store)
 
         assertEquals(listOf("abc"), other.getPendingPassports())
-        assertFalse(other.isLoggedIn.first())
+        assertEquals(SessionState.LOGGED_OUT, other.sessionState.value)
     }
 
     @Test
@@ -301,7 +301,7 @@ class TokenManagerTest {
 
         tokens.ensureLoaded()
 
-        assertFalse(tokens.isLoggedIn.first())
+        assertEquals(SessionState.LOGGED_OUT, tokens.sessionState.value)
         assertTrue(store.content.isEmpty())
         assertFalse(legacyPrefs.exists())
     }
@@ -325,7 +325,106 @@ class TokenManagerTest {
 
         tokens.clearAll()
 
-        assertFalse(tokens.isLoggedIn.first())
+        assertEquals(SessionState.LOGGED_OUT, tokens.sessionState.value)
         assertNull(tokens.getTokenSync())
+        assertEquals(1, store.destroyCount)
+        assertTrue(store.content.isEmpty())
+    }
+
+    @Test
+    fun `clearAll keeps the store when the empty record can be written`() = runTest {
+        val store = FakeCredentialStore()
+        val tokens = manager(store)
+        tokens.saveAuthData("t", 1)
+
+        tokens.clearAll()
+
+        assertEquals(0, store.destroyCount)
+    }
+
+    @Test
+    fun `the session state follows the stored token and user id`() = runTest {
+        val cases = mapOf(
+            mapOf("ws_token" to "t", "user_id" to "1") to SessionState.ACTIVE,
+            mapOf("ws_token" to "t") to SessionState.ACTIVE,
+            mapOf("user_id" to "1") to SessionState.EXPIRED,
+            emptyMap<String, String>() to SessionState.LOGGED_OUT,
+            mapOf("pending_sso_passports" to "p|1") to SessionState.LOGGED_OUT,
+            mapOf("user_id" to "-1") to SessionState.LOGGED_OUT
+        )
+
+        cases.forEach { (stored, expected) ->
+            val tokens = manager(FakeCredentialStore(stored))
+            tokens.ensureLoaded()
+            assertEquals(stored.toString(), expected, tokens.sessionState.value)
+        }
+    }
+
+    @Test
+    fun `expiry keeps the user id and pending passports and survives a restart`() = runTest {
+        val store = FakeCredentialStore()
+        val tokens = manager(store)
+        tokens.saveAuthData("t", 5)
+        tokens.savePendingPassport("abc")
+
+        tokens.expireSessionSync("t")
+        val restarted = manager(store)
+        restarted.ensureLoaded()
+
+        assertEquals(SessionState.EXPIRED, restarted.sessionState.value)
+        assertNull(restarted.getToken())
+        assertEquals(5, restarted.getUserId())
+        assertEquals(listOf("abc"), restarted.getPendingPassports())
+    }
+
+    @Test
+    fun `expiry without a known user id ends the session`() = runTest {
+        val tokens = manager(FakeCredentialStore(mapOf("ws_token" to "t")))
+
+        tokens.expireSessionSync("t")
+
+        assertEquals(SessionState.LOGGED_OUT, tokens.sessionState.value)
+    }
+
+    @Test
+    fun `expiry with a failing store keeps the store and reads expired in memory`() = runTest {
+        val stored = mapOf("ws_token" to "t", "user_id" to "3")
+        val store = FakeCredentialStore(stored)
+        val tokens = manager(store)
+        store.failWrites = true
+
+        tokens.expireSessionSync("t")
+
+        assertEquals(SessionState.EXPIRED, tokens.sessionState.value)
+        assertNull(tokens.getTokenSync())
+        assertEquals(0, store.destroyCount)
+        assertEquals(stored, store.content)
+    }
+
+    @Test
+    fun `updateUserId with a token that is no longer current changes nothing`() = runTest {
+        val store = FakeCredentialStore()
+        val tokens = manager(store)
+        tokens.saveAuthData("current", 1)
+        val persisted = store.content
+
+        tokens.updateUserId("older", 42)
+
+        assertEquals(1, tokens.getUserId())
+        assertEquals(persisted, store.content)
+    }
+
+    @Test
+    fun `updateUserId after clearAll leaves no user id behind`() = runTest {
+        val store = FakeCredentialStore()
+        val tokens = manager(store)
+        tokens.saveAuthData("t", 1)
+        tokens.clearAll()
+
+        tokens.updateUserId("t", 1)
+
+        assertEquals(SessionState.LOGGED_OUT, tokens.sessionState.value)
+        assertNull(tokens.getUserId())
+        assertTrue(store.content.isEmpty())
     }
 }

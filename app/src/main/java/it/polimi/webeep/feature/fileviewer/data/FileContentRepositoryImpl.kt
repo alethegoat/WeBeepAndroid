@@ -53,10 +53,7 @@ class FileContentRepositoryImpl @Inject constructor(
 
     override fun load(file: ViewerFile): Flow<LoadedContent> = channelFlow {
         send(LoadedContent.Downloading(0L, file.size.takeIf { it > 0 }))
-        val loaded = resourceOf {
-            tokenProvider.getToken() ?: throw MissingTokenException()
-            classify(file)
-        }
+        val loaded = resourceOf { classify(file) }
         send(
             when (loaded) {
                 is Resource.Success -> loaded.data
@@ -84,7 +81,10 @@ class FileContentRepositoryImpl @Inject constructor(
         // Progress is best effort: dropped rather than slowing the download down.
         val onProgress: (LoadedContent.Downloading) -> Unit = { trySend(it) }
         return when {
-            mimeType.startsWith("image/") -> LoadedContent.Image(file.url)
+            mimeType.startsWith("image/") -> {
+                requireSession()
+                LoadedContent.Image(file.url)
+            }
             mimeType == "application/pdf" || title.endsWith(".pdf", ignoreCase = true) -> {
                 val local = download(file, "pdf", onProgress)
                 readPdfPageCount(local)
@@ -93,7 +93,10 @@ class FileContentRepositoryImpl @Inject constructor(
             }
             mimeType.startsWith("video/") ||
                 mimeType.startsWith("audio/") ||
-                title.endsWith(".mp4", ignoreCase = true) -> LoadedContent.Media(file.url)
+                title.endsWith(".mp4", ignoreCase = true) -> {
+                requireSession()
+                LoadedContent.Media(file.url)
+            }
             isCodeFile(title, mimeType) -> {
                 val local = download(file, MoodleFileUrlBuilder.extractExtension(title) ?: "txt", onProgress)
                 if (local.length() > MAX_CODE_VIEW_BYTES) {
@@ -108,6 +111,10 @@ class FileContentRepositoryImpl @Inject constructor(
                 LoadedContent.External(local, resolveMimeType(file))
             }
         }
+    }
+
+    private suspend fun requireSession() {
+        tokenProvider.getToken() ?: throw MissingTokenException()
     }
 
     private suspend fun download(file: ViewerFile, extension: String, onProgress: ((LoadedContent.Downloading) -> Unit)?): File {
@@ -125,6 +132,8 @@ class FileContentRepositoryImpl @Inject constructor(
             return target
         }
 
+        // Only now: a file that is already on the device opens without a session.
+        requireSession()
         cacheStore.evict()
         val part = cacheStore.partFileFor(target)
         if (part.exists()) {

@@ -32,7 +32,7 @@ WeBeep Android is an **unofficial**, open-source client for the WeBeep (Moodle) 
 ### Retention and deletion
 
 - Data is **excluded from cloud backup and device-to-device transfer**.
-- **Logging out**, or a session revoked or expired on the server, wipes the token, database, downloaded files and caches.
+- **Logging out**, or signing in as a different user, wipes the database, downloaded files and caches; logging out also removes the token. If the session is revoked or expires on the server, only the token is removed: the data stays in app-private storage until you log out or another user signs in.
 - Uninstalling the app removes everything it stored.
 
 ### Your rights
@@ -65,7 +65,7 @@ WeBeep Android è un client **non ufficiale** e open source per la piattaforma W
 ### Conservazione e cancellazione
 
 - I dati sono **esclusi dal backup cloud e dal trasferimento tra dispositivi**.
-- Il **logout**, o una sessione revocata o scaduta sul server, cancella token, database, file scaricati e cache.
+- Il **logout**, o l'accesso di un utente diverso, cancella database, file scaricati e cache; il logout rimuove anche il token. Se la sessione viene revocata o scade sul server, viene rimosso solo il token: i dati restano nello spazio privato dell'app finché non esci o non accede un altro utente.
 - Disinstallando l'app viene rimosso tutto ciò che ha salvato.
 
 ### I tuoi diritti

@@ -4,12 +4,15 @@ import android.app.Application
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import it.polimi.webeep.core.common.AppDirectories
 import it.polimi.webeep.core.common.DataError
+import it.polimi.webeep.core.common.FileUtils
 import it.polimi.webeep.core.common.MoodleException
 import it.polimi.webeep.core.datastore.TokenProvider
 import it.polimi.webeep.feature.fileviewer.data.FileContentRepositoryImpl
 import it.polimi.webeep.feature.fileviewer.domain.LoadedContent
 import it.polimi.webeep.feature.fileviewer.domain.ViewerFile
+import java.io.File
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -32,17 +35,18 @@ class FileContentRepositoryImplTest {
 
     private lateinit var server: MockWebServer
     private lateinit var loader: FileContentRepositoryImpl
+    private lateinit var filesDir: File
+    private val tokenProvider = mockk<TokenProvider>()
 
     @Before
     fun setup() {
         server = MockWebServer()
         server.start()
-        val tokenProvider = mockk<TokenProvider>()
         coEvery { tokenProvider.getToken() } returns "token"
         val application = mockk<Application>()
-        val files = tmp.newFolder("files")
+        filesDir = tmp.newFolder("files")
         val cache = tmp.newFolder("cache")
-        every { application.filesDir } returns files
+        every { application.filesDir } returns filesDir
         every { application.cacheDir } returns cache
         loader = FileContentRepositoryImpl(tokenProvider, OkHttpClient(), application, UnconfinedTestDispatcher())
     }
@@ -104,6 +108,32 @@ class FileContentRepositoryImplTest {
 
         assertEquals(LoadedContent.Failed(DataError.Unauthorized), last)
         assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `without a session a downloaded or cached file still opens`() = runTest {
+        server.enqueue(MockResponse().setHeader("Content-Type", "text/plain").setBody("cached"))
+        val cached = file("cached.txt", "text/plain")
+        loader.load(cached).toList()
+        val downloaded = file("downloaded.txt", "text/plain")
+        File(filesDir, AppDirectories.DOWNLOADS).apply { mkdirs() }
+            .resolve(FileUtils.buildLocalFileName(downloaded.title, downloaded.url))
+            .writeText("downloaded")
+        coEvery { tokenProvider.getToken() } returns null
+
+        assertEquals("cached", (loader.load(cached).toList().last() as LoadedContent.Code).content)
+        assertEquals("downloaded", (loader.load(downloaded).toList().last() as LoadedContent.Code).content)
+        assertEquals("downloaded", loader.localCopy(downloaded).readText())
+        assertEquals("Only the first load used the network", 1, server.requestCount)
+    }
+
+    @Test
+    fun `without a session media that needs the network becomes the session expired message`() = runTest {
+        coEvery { tokenProvider.getToken() } returns null
+
+        listOf(file("photo.png", "image/png"), file("lesson.mp4", "video/mp4")).forEach { file ->
+            assertEquals(LoadedContent.Failed(DataError.Unauthorized), loader.load(file).toList().last())
+        }
     }
 
     @Test

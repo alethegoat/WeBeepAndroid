@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed
+
+- When WeBeep rejects the token you stay in the app with cached courses and downloads and can sign in again from a banner; data is erased only on logout or when a different user signs in.
+
 ### Fixed
 
 - Course materials are listed in the order set by the teacher instead of by internal id; courses already cached are reordered the next time they are refreshed.
@@ -13,6 +17,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The course progress bar shows the real percentage instead of being full as soon as a course is started.
 - Accented and special characters in names are shown correctly.
 - Course, section and material names follow the app's language when WeBeep provides more than one (applied at the next refresh).
+- Logging out no longer breaks the HTTP and image caches, and the previous user's images are also removed from memory.
+- An error sent by WeBeep in place of a file or image is no longer saved as if it were that file.
 
 ## [1.2.0] - 2026-11-13
 

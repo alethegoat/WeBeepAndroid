@@ -9,6 +9,8 @@ internal class FakeCredentialStore(initial: Map<String, String> = emptyMap()) : 
     var failWrites = false
     var reads = 0
         private set
+    var destroyCount = 0
+        private set
 
     override fun readAll(): Map<String, String> {
         reads++
@@ -18,5 +20,10 @@ internal class FakeCredentialStore(initial: Map<String, String> = emptyMap()) : 
     override fun replaceAll(values: Map<String, String>) {
         if (failWrites) throw java.security.GeneralSecurityException("Secure storage unavailable")
         content = values
+    }
+
+    override fun destroy() {
+        destroyCount++
+        content = emptyMap()
     }
 }

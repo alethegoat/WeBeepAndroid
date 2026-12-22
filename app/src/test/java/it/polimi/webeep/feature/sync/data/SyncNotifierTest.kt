@@ -15,6 +15,7 @@ import it.polimi.webeep.util.fakes.FakeSyncStateRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -29,13 +30,14 @@ class SyncNotifierTest {
     private lateinit var manager: NotificationManager
     private lateinit var state: FakeSyncStateRepository
     private lateinit var notifier: SyncNotifier
+    private var foreground = false
 
     @Before
     fun setUp() {
         app = ApplicationProvider.getApplicationContext()
         manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         state = FakeSyncStateRepository()
-        notifier = SyncNotifier(app, state)
+        notifier = SyncNotifier(app, state) { foreground }
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
     }
 
@@ -251,6 +253,67 @@ class SyncNotifierTest {
 
         notifier.cancelAll()
 
+        assertTrue(manager.activeNotifications.isEmpty())
+    }
+
+    @Test
+    fun `the expired session is posted once, ungrouped and auto cancelled`() {
+        notifier.notifySessionExpired()
+        notifier.notifySessionExpired()
+
+        val posted = active()
+        assertEquals(setOf(Int.MAX_VALUE - 1), posted.keys)
+        val notification = posted.getValue(Int.MAX_VALUE - 1).notification
+        assertEquals(SyncNotifier.CHANNEL_ID, notification.channelId)
+        assertNull(notification.group)
+        assertTrue(notification.flags and Notification.FLAG_AUTO_CANCEL != 0)
+        assertEquals(
+            app.getString(R.string.session_expired_notification_title),
+            notification.extras.getString(Notification.EXTRA_TITLE)
+        )
+        assertTrue(!shadowOf(notification.contentIntent).savedIntent.hasExtra(SyncExtras.COURSE_ID))
+    }
+
+    @Test
+    fun `the expired session notification carries no course name`() = runTest {
+        undeliver(course(7, added("secret.pdf")))
+        notifier.deliverPending()
+
+        notifier.notifySessionExpired()
+
+        val extras = active().getValue(Int.MAX_VALUE - 1).notification.extras
+        val text = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_BIG_TEXT)
+            .mapNotNull { extras.getCharSequence(it) }
+            .joinToString()
+        assertTrue(!text.contains("secret.pdf") && !text.contains("Course 7"))
+    }
+
+    @Test
+    fun `the expired session is not posted while the app is in the foreground`() {
+        foreground = true
+
+        notifier.notifySessionExpired()
+
+        assertTrue(manager.activeNotifications.isEmpty())
+    }
+
+    @Test
+    fun `the expired session is not posted without permission`() {
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+
+        notifier.notifySessionExpired()
+
+        assertTrue(manager.activeNotifications.isEmpty())
+    }
+
+    @Test
+    fun `cancelSessionExpired and cancelAll remove the expired session notification`() {
+        notifier.notifySessionExpired()
+        notifier.cancelSessionExpired()
+        assertTrue(manager.activeNotifications.isEmpty())
+
+        notifier.notifySessionExpired()
+        notifier.cancelAll()
         assertTrue(manager.activeNotifications.isEmpty())
     }
 }
