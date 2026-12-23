@@ -58,6 +58,8 @@
     <string name="file_viewer_go_to_page">Vai a pagina</string>
     <string name="file_viewer_page_hint">Pagina (1–%1$d)</string>
     <string name="file_viewer_go">Vai</string>
+    <string name="file_viewer_no_app">Nessuna app può aprire questo file</string>
+    <string name="file_viewer_share_failed">Impossibile condividere il file</string>
     <string name="cancel">Annulla</string>
     
     <plurals name="file_viewer_pdf_pages">

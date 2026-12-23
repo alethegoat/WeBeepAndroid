@@ -17,6 +17,7 @@ import it.polimi.webeep.core.database.WeBeepDatabase
 import it.polimi.webeep.feature.download.domain.DownloadRepository
 import it.polimi.webeep.feature.sync.domain.SyncNotifications
 import it.polimi.webeep.feature.sync.domain.SyncStateRepository
+import it.polimi.webeep.util.fakes.FakeReadingPositionRepository
 import java.io.File
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -30,6 +31,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,6 +48,7 @@ class SessionDataCleanerImplTest {
     private val database: WeBeepDatabase = mockk(relaxed = true)
     private val downloads: DownloadRepository = mockk(relaxed = true)
     private val syncState: SyncStateRepository = mockk(relaxed = true)
+    private val positions = FakeReadingPositionRepository()
     private val notifications: SyncNotifications = mockk(relaxed = true)
     private val server = MockWebServer()
     private lateinit var application: Application
@@ -80,7 +83,7 @@ class SessionDataCleanerImplTest {
 
     private fun TestScope.cleaner(): SessionDataCleanerImpl {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
-        return SessionDataCleanerImpl(application, database, downloads, syncState, notifications, { okHttpClient }, dispatcher)
+        return SessionDataCleanerImpl(application, database, downloads, positions, syncState, notifications, { okHttpClient }, dispatcher)
     }
 
     @Test
@@ -149,8 +152,11 @@ class SessionDataCleanerImplTest {
         coEvery { downloads.clearAll() } throws java.io.IOException("disk")
         coEvery { syncState.clear() } throws IllegalStateException("store")
         val cache = File(application.cacheDir, AppDirectories.VIEWER_CACHE).apply { mkdirs() }
+        positions.pages["https://example.com/a.pdf"] = 3
 
         cleaner().wipe()
+
+        assertTrue("positions wiped although other steps failed", positions.pages.isEmpty())
 
         coVerify(exactly = 1) { downloads.clearAll() }
         coVerify(exactly = 1) { syncState.clear() }

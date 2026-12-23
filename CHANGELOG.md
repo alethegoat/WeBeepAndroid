@@ -10,11 +10,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Settings show the space used by downloads, per course, and let you delete them.
 - Download a whole section or folder.
 - A download that fails for lack of space says so.
+- PDFs reopen at the last page you read.
 - Settings show the app version.
 - New graphics: file icons that tell the types apart, a cover of its own for every course, drawings for empty and error screens and a short splash animation (Android 12+).
 
 ### Changed
 
+- PDFs stay sharp when zoomed in.
 - Downloads continue when the app is closed, wait for the network and resume where they stopped.
 - Downloading a new version of a file removes the old copy.
 - Downloaded files are no longer removed automatically above 500 MB.
@@ -25,6 +27,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Fixed
 
 - A download interrupted by closing the app or losing the connection is no longer lost.
+- Downloaded images, audio and video open without a connection.
+- A failed share or "open with" shows a message instead of doing nothing.
 - Course materials are listed in the order set by the teacher instead of by internal id; courses already cached are reordered the next time they are refreshed.
 - A permission denied by WeBeep on a single request no longer signs the user out and deletes the local data; only a rejected token does.
 - A late answer to a request made with an older token no longer ends the current session.

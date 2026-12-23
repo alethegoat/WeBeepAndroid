@@ -3,6 +3,7 @@ package it.polimi.webeep.feature.fileviewer.presentation
 import it.polimi.webeep.R
 import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.feature.fileviewer.domain.LoadedContent
+import it.polimi.webeep.feature.fileviewer.domain.MediaSource
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -14,9 +15,10 @@ class FileContentStateTest {
 
     @Test
     fun `ready content maps one to one`() {
-        assertEquals(FileContentState.Image("u"), LoadedContent.Image("u").toContentState())
-        assertEquals(FileContentState.Media("u"), LoadedContent.Media("u").toContentState())
-        assertEquals(FileContentState.Pdf(file, 3), LoadedContent.Pdf(file, 3).toContentState())
+        val source = MediaSource.Remote("u")
+        assertEquals(FileContentState.Image(file), LoadedContent.Image(file).toContentState())
+        assertEquals(FileContentState.Media(source), LoadedContent.Media(source).toContentState())
+        assertEquals(FileContentState.Pdf(file, 3, initialPage = 2), LoadedContent.Pdf(file, 3, initialPage = 2).toContentState())
         assertEquals(FileContentState.Code(file, "x"), LoadedContent.Code(file, "x").toContentState())
         assertEquals(FileContentState.External(file, "a/b"), LoadedContent.External(file, "a/b").toContentState())
     }
@@ -55,7 +57,9 @@ class FileContentStateTest {
         assertEquals(file, FileContentState.Pdf(file, 1).localFile)
         assertEquals(file, FileContentState.Code(file, "").localFile)
         assertEquals(file, FileContentState.External(file, "a/b").localFile)
-        assertNull(FileContentState.Image("u").localFile)
-        assertNull(FileContentState.Media("u").localFile)
+        assertEquals(file, FileContentState.Image(file).localFile)
+        assertEquals(file, FileContentState.Media(MediaSource.Local(file)).localFile)
+        assertNull(FileContentState.Media(MediaSource.Remote("u")).localFile)
+        assertNull(FileContentState.Downloading(1L, null).localFile)
     }
 }

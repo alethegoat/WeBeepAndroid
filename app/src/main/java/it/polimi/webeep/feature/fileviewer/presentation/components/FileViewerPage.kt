@@ -90,20 +90,24 @@ private fun FileContent(
     when (state) {
         is FileContentState.Downloading -> FileViewerLoading(title = file.title, progress = state)
         is FileContentState.Image -> ImagePreviewContent(
-            url = state.url,
+            file = state.file,
             title = file.title,
+            onRetry = { onAction(FileViewerAction.Retry(file)) },
             onToggleFullScreen = onToggleChrome,
             onZoomedChange = onZoomedChange
         )
         is FileContentState.Pdf -> PdfViewer(
             file = state.file,
             pageCount = state.pageCount,
+            initialPage = state.initialPage,
+            onPageRead = { page -> onAction(FileViewerAction.PageRead(file, page)) },
             contentPadding = contentPadding,
             onToggleFullScreen = onToggleChrome,
             onZoomedChange = onZoomedChange
         )
         is FileContentState.Media -> MediaViewer(
-            url = state.url,
+            url = file.url,
+            source = state.source,
             callFactory = mediaCallFactory,
             isCurrentPage = isCurrentPage,
             modifier = Modifier.padding(top = contentPadding.calculateTopPadding())

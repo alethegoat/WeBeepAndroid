@@ -1,26 +1,37 @@
 package it.polimi.webeep.feature.fileviewer.presentation
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
+import io.mockk.runs
 import io.mockk.verify
+import it.polimi.webeep.R
+import it.polimi.webeep.core.common.MissingTokenException
 import it.polimi.webeep.core.network.MoodleFileUrlBuilder
 import it.polimi.webeep.feature.course.domain.CourseRepository
 import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadState
 import it.polimi.webeep.feature.fileviewer.domain.FileContentRepository
 import it.polimi.webeep.feature.fileviewer.domain.LoadedContent
+import it.polimi.webeep.feature.fileviewer.domain.MediaSource
 import it.polimi.webeep.feature.fileviewer.domain.ViewerFile
 import it.polimi.webeep.util.MainDispatcherRule
 import it.polimi.webeep.util.fakes.FakeDownloadRepository
+import it.polimi.webeep.util.fakes.FakeReadingPositionRepository
 import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,10 +47,11 @@ class FileViewerViewModelTest {
     private val loader = mockk<FileContentRepository>()
     private val courseRepository = mockk<CourseRepository>()
     private val downloadRepository = FakeDownloadRepository()
+    private val positions = FakeReadingPositionRepository()
 
     private val url = MoodleFileUrlBuilder.stripAuthFromUrl("https://webeep.polimi.it/pluginfile.php/1/notes.pdf")
     private val file = ViewerFile(url = url, title = "notes.pdf", mimeType = "application/pdf")
-    private val local = File("notes.pdf")
+    private val local = File.createTempFile("notes", ".pdf").apply { deleteOnExit() }
 
     private fun viewModel(content: LoadedContent = LoadedContent.Pdf(local, 3)): FileViewerViewModel {
         every { loader.load(any()) } returns flowOf(content)
@@ -48,6 +60,7 @@ class FileViewerViewModelTest {
             loader = loader,
             courseRepository = courseRepository,
             downloadRepository = downloadRepository,
+            readingPositions = positions,
             savedStateHandle = SavedStateHandle(mapOf("url" to url, "title" to file.title, "mimeType" to file.mimeType))
         )
     }
@@ -72,13 +85,18 @@ class FileViewerViewModelTest {
     }
 
     @Test
-    fun `retry reloads the file`() = runTest {
+    fun `retry drops the cached copy and then reloads the file`() = runTest {
+        coEvery { loader.discardCached(any()) } just runs
         val vm = viewModel(LoadedContent.CorruptPdf)
         assertEquals(FileContentState.Error(ViewerError.CORRUPT_PDF), vm.uiState.value.contents[url])
 
         vm.onAction(FileViewerAction.Retry(file))
 
-        verify(exactly = 2) { loader.load(any()) }
+        coVerifyOrder {
+            loader.load(file)
+            loader.discardCached(file)
+            loader.load(file)
+        }
     }
 
     @Test
@@ -105,10 +123,23 @@ class FileViewerViewModelTest {
     }
 
     @Test
+    fun `share gets a new copy when the one of the page was deleted`() = runTest {
+        val copy = File("copy.png")
+        coEvery { loader.localCopy(any()) } returns copy
+        val vm = viewModel(LoadedContent.Image(local))
+        local.delete()
+
+        vm.effects.test {
+            vm.onAction(FileViewerAction.Share(file))
+            assertEquals(copy, (awaitItem() as FileViewerEffect.Share).file)
+        }
+    }
+
+    @Test
     fun `open with downloads a copy when the page has none`() = runTest {
         val copy = File("copy.png")
         coEvery { loader.localCopy(any()) } returns copy
-        val vm = viewModel(LoadedContent.Image("https://img"))
+        val vm = viewModel(LoadedContent.Media(MediaSource.Remote("https://video")))
 
         vm.effects.test {
             vm.onAction(FileViewerAction.OpenWith(file))
@@ -162,5 +193,47 @@ class FileViewerViewModelTest {
             DownloadSnapshot(active = mapOf(downloadRepository.enqueued.single().key to DownloadState.Failed()))
 
         assertEquals(DownloadState.Failed(), vm.uiState.value.downloadStates[url])
+    }
+
+    @Test
+    fun `a share that cannot get a copy says why`() = runTest {
+        val failures = listOf(
+            MissingTokenException() to R.string.error_session_expired,
+            IOException("timeout") to R.string.file_viewer_error_network,
+            IOException("write failed: ENOSPC") to R.string.error_cannot_open_file
+        )
+        val vm = viewModel(LoadedContent.Media(MediaSource.Remote("https://video")))
+
+        vm.effects.test {
+            failures.forEach { (failure, message) ->
+                coEvery { loader.localCopy(any()) } throws failure
+                vm.onAction(FileViewerAction.Share(file))
+                assertEquals(FileViewerEffect.ShowMessage(message), awaitItem())
+                assertFalse(vm.uiState.value.preparingShare)
+            }
+            vm.onAction(FileViewerAction.OpenWith(file))
+            assertEquals(FileViewerEffect.ShowMessage(R.string.error_cannot_open_file), awaitItem())
+        }
+    }
+
+    @Test
+    fun `the page being read is saved and the first one forgets the file`() = runTest {
+        val vm = viewModel()
+
+        vm.onAction(FileViewerAction.PageRead(file, 2))
+        assertEquals(2, positions.pages[url])
+
+        vm.onAction(FileViewerAction.PageRead(file, 0))
+        assertNull(positions.pages[url])
+    }
+
+    @Test
+    fun `the last page is saved even after the ViewModel is cleared`() = runTest {
+        val vm = viewModel()
+        vm.viewModelScope.cancel()
+
+        vm.onAction(FileViewerAction.PageRead(file, 2))
+
+        assertEquals(2, positions.pages[url])
     }
 }

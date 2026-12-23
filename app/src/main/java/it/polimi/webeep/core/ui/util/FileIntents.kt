@@ -3,6 +3,7 @@ package it.polimi.webeep.core.ui.util
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.core.content.FileProvider
 import it.polimi.webeep.core.common.FileUtils
@@ -12,12 +13,26 @@ import java.io.File
 internal fun Context.fileProviderUri(file: File, title: String): Uri =
     FileProvider.getUriForFile(this, "$packageName.fileprovider", file, FileUtils.buildDisplayName(title, file.name))
 
-/** Opens [file], presented as [title], in another app through the system chooser. Returns false if nothing can open it. */
+private fun Context.viewIntent(file: File, mimeType: String, title: String): Intent = Intent(Intent.ACTION_VIEW).apply {
+    setDataAndType(fileProviderUri(file, title), mimeType)
+    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+}
+
+/**
+ * Whether some app can open [file]. [openWithExternalApp] cannot tell: the system chooser starts even when it has nothing
+ * to list. The apps it sees are those matched by `<queries>` in the manifest.
+ */
+fun canOpenWithExternalApp(context: Context, file: File, mimeType: String, title: String): Boolean = try {
+    context.packageManager
+        .queryIntentActivities(context.viewIntent(file, mimeType, title), PackageManager.MATCH_DEFAULT_ONLY)
+        .isNotEmpty()
+} catch (_: IllegalArgumentException) {
+    false
+}
+
+/** Opens [file], presented as [title], in another app through the system chooser. Returns false if it cannot be started. */
 fun openWithExternalApp(context: Context, file: File, mimeType: String, title: String, chooserTitle: String?): Boolean = try {
-    val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(context.fileProviderUri(file, title), mimeType)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
+    val intent = context.viewIntent(file, mimeType, title)
     context.startActivity(Intent.createChooser(intent, chooserTitle))
     true
 } catch (_: ActivityNotFoundException) {

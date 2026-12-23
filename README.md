@@ -27,7 +27,7 @@ WeBeep Android is a native application designed to make it easier for Politecnic
 
 ### Features
 
-- **Offline Support**: Courses, folders, and already-downloaded files stay on device for offline access.
+- **Offline Support**: Courses, folders, and already-downloaded files (PDFs, images, audio and video included) stay on device for offline access, and PDFs reopen at the last page you read.
 - **Downloads**: they keep going when you close the app, resume after a lost connection, show their progress, can be cancelled and tell you when the teacher has published a new version. You can download a whole section or folder at once. Files stay until you delete them: Settings show the space they take, course by course.
 - **Background Sync**: WorkManager periodically refreshes course contents (Wi-Fi-only by default; interval is in Settings). New files are indexed and notified, not auto-downloaded.
 - **Notifications**: Alerts you only about files that were added or updated since the last sync (one notification per course, grouped). Files are notified even if you already opened the course in the app, and an unread notification accumulates new files instead of being replaced. Settings shows when the last check ran and has a "Check now" button. Tapping the notification opens the course.
@@ -99,7 +99,7 @@ WeBeep Android è un'app nativa che semplifica l'accesso ai corsi di WeBeep per 
 
 ### Funzionalità
 
-- **Supporto Offline**: Corsi, cartelle e file già scaricati restano sul telefono senza rete.
+- **Supporto Offline**: Corsi, cartelle e file già scaricati (PDF, immagini, audio e video compresi) restano sul telefono senza rete, e i PDF si riaprono all'ultima pagina letta.
 - **Download**: continuano anche se chiudi l'app, riprendono dopo una connessione persa, mostrano l'avanzamento, si possono annullare e segnalano quando il docente ha pubblicato una nuova versione. Puoi scaricare un'intera sezione o cartella in una volta. I file restano finché non li elimini: le Impostazioni mostrano quanto spazio occupano, corso per corso.
 - **Sync in Background**: WorkManager aggiorna periodicamente i contenuti dei corsi (di default solo Wi-Fi; frequenza nelle Impostazioni). I file nuovi vengono indicizzati e notificati, non scaricati in automatico.
 - **Notifiche**: Avviso solo per i file aggiunti o aggiornati dall'ultima sincronizzazione (una notifica per corso, raggruppate). I file vengono notificati anche se hai già aperto il corso nell'app, e una notifica non ancora letta accumula i nuovi file invece di essere sostituita. Nelle Impostazioni si vede quando è stato fatto l'ultimo controllo e c'è il pulsante "Controlla ora". Il tap apre il corso.
