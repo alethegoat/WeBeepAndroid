@@ -54,4 +54,27 @@ class DayTextTest {
         Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, "12")
         assertEquals("2:05", context.timeText(time, rome).take(4))
     }
+
+    private fun due(time: String, now: String): String {
+        Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, "24")
+        val (dueAt, reference) = listOf(time, now).map { LocalDateTime.parse(it).atZone(rome).toInstant().toEpochMilli() }
+        return context.dueText(dueAt, reference, rome)
+    }
+
+    @Test
+    @Config(qualifiers = "it")
+    fun `Italian due dates`() {
+        assertEquals("Scade oggi alle 23:59", due("2027-01-02T23:59", now = "2027-01-02T08:00"))
+        assertEquals("Scade domani alle 09:00", due("2027-01-03T09:00", now = "2027-01-02T23:30"))
+        assertEquals("Scade mer 6 gen alle 18:00", due("2027-01-06T18:00", now = "2027-01-02T08:00"))
+        assertEquals("Scade ven 1 gen 2027 alle 18:00", due("2027-01-01T18:00", now = "2026-12-29T08:00"))
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun `English due dates`() {
+        assertEquals("Due today at 23:59", due("2027-01-02T23:59", now = "2027-01-02T08:00"))
+        assertEquals("Due tomorrow at 09:00", due("2027-01-03T09:00", now = "2027-01-02T23:30"))
+        assertEquals("Due Wed, Jan 6 at 18:00", due("2027-01-06T18:00", now = "2027-01-02T08:00"))
+    }
 }

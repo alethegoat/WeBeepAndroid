@@ -15,6 +15,7 @@ import it.polimi.webeep.core.ui.components.WeBeepSearchField
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.util.RefreshProblem
 import it.polimi.webeep.feature.dashboard.presentation.CourseFilter
+import it.polimi.webeep.feature.dashboard.presentation.NextDeadline
 
 /** Search, filters and the highlight card never stretch wider than this. */
 private val DashboardHeaderMaxWidth = 600.dp
@@ -41,6 +42,8 @@ fun DashboardListHeader(
     showNotificationPrompt: Boolean,
     onEnableNotifications: () -> Unit,
     onDismissNotificationPrompt: () -> Unit,
+    nextDeadline: NextDeadline?,
+    onDeadlinesClick: () -> Unit,
     unseenNews: Map<Int, Int>,
     onNewsClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -48,8 +51,11 @@ fun DashboardListHeader(
     Column(modifier = modifier.dashboardHeaderWidth()) {
         RefreshStatus(problem = refreshProblem, lastUpdatedAt = lastUpdatedAt, hasContent = hasCourses, onRetry = onRetry)
 
-        // One card at a time, or the courses would start below the fold: the news go away once they are read.
-        if (unseenNews.isNotEmpty()) {
+        // One card at a time, or the courses would start below the fold: first what cannot wait, then the news, which go away
+        // once they are read and are counted in the bar all the same.
+        if (nextDeadline != null) {
+            DeadlineCard(deadline = nextDeadline, onClick = onDeadlinesClick, modifier = Modifier.padding(vertical = WeBeepSpacing.xxs))
+        } else if (unseenNews.isNotEmpty()) {
             NewsCard(
                 fileCount = unseenNews.values.sum(),
                 courseCount = unseenNews.size,

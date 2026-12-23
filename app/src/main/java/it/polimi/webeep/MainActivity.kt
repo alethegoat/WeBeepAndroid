@@ -16,16 +16,18 @@ import it.polimi.webeep.core.session.SessionExpiryHandler
 import it.polimi.webeep.feature.auth.domain.LoginUseCase
 import it.polimi.webeep.feature.auth.domain.SsoCallbackParser
 import it.polimi.webeep.feature.auth.domain.SsoCallbackRelay
+import it.polimi.webeep.feature.deadlines.domain.DeadlineExtras
 import it.polimi.webeep.feature.sync.domain.SyncExtras
 import it.polimi.webeep.feature.sync.domain.SyncScheduling
 import it.polimi.webeep.navigation.CourseDetail
+import it.polimi.webeep.navigation.Deadlines
 import it.polimi.webeep.navigation.navigateToLoginFor
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 
 /**
  * Single activity hosting the Compose UI. It also receives the SSO callback deep link (handed to the login screen
- * through `SsoCallbackRelay`) and the taps on sync notifications.
+ * through `SsoCallbackRelay`) and the taps on the notifications.
  */
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -46,6 +48,7 @@ class MainActivity : AppCompatActivity() {
 
     private var navController: NavHostController? = null
     private var pendingCourseId: Int? = null
+    private var pendingDeadlines = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Must run before super.onCreate: swaps Theme.WeBeep.Starting for Theme.WeBeep.
@@ -60,7 +63,7 @@ class MainActivity : AppCompatActivity() {
         val isFreshStart = savedInstanceState == null
         if (isFreshStart) {
             consumeSsoDeepLink(intent)
-            checkCourseIntent(intent)
+            checkNotificationIntent(intent)
         }
         val startAtLogin = ssoCallbackRelay.hasPending
 
@@ -76,7 +79,7 @@ class MainActivity : AppCompatActivity() {
                     if (ssoCallbackRelay.hasPending) {
                         controller.navigateToLoginFor(tokenProvider.sessionState.value)
                     }
-                    openPendingCourse(controller)
+                    openPendingScreen(controller)
                 }
             )
         }
@@ -96,7 +99,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val hasSsoCallback = consumeSsoDeepLink(intent)
-        checkCourseIntent(intent)
+        checkNotificationIntent(intent)
         setIntent(intent)
 
         // Without a NavController yet, onNavControllerReady routes to login.
@@ -104,16 +107,18 @@ class MainActivity : AppCompatActivity() {
         if (hasSsoCallback) {
             controller.navigateToLoginFor(tokenProvider.sessionState.value)
         }
-        openPendingCourse(controller)
+        openPendingScreen(controller)
     }
 
-    private fun openPendingCourse(controller: NavHostController) {
-        val courseId = pendingCourseId ?: return
+    private fun openPendingScreen(controller: NavHostController) {
+        val courseId = pendingCourseId
+        val opensDeadlines = pendingDeadlines
         pendingCourseId = null
-        // A cached course is readable with an expired session.
-        if (tokenProvider.sessionState.value != SessionState.LOGGED_OUT) {
-            controller.navigate(CourseDetail(courseId))
-        }
+        pendingDeadlines = false
+        // What is cached is readable with an expired session.
+        if (tokenProvider.sessionState.value == SessionState.LOGGED_OUT) return
+        if (courseId != null) controller.navigate(CourseDetail(courseId))
+        if (opensDeadlines) controller.navigate(Deadlines) { launchSingleTop = true }
     }
 
     /**
@@ -129,11 +134,15 @@ class MainActivity : AppCompatActivity() {
         return token != null
     }
 
-    private fun checkCourseIntent(intent: Intent) {
+    private fun checkNotificationIntent(intent: Intent) {
         val courseId = intent.getIntExtra(SyncExtras.COURSE_ID, -1)
         if (courseId > 0) {
             pendingCourseId = courseId
             intent.removeExtra(SyncExtras.COURSE_ID)
+        }
+        if (intent.getBooleanExtra(DeadlineExtras.OPEN_DEADLINES, false)) {
+            pendingDeadlines = true
+            intent.removeExtra(DeadlineExtras.OPEN_DEADLINES)
         }
     }
 

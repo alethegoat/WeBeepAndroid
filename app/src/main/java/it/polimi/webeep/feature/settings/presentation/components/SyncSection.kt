@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
@@ -24,10 +25,14 @@ import it.polimi.webeep.core.ui.components.GroupedListItem
 import it.polimi.webeep.core.ui.components.SettingsRow
 import it.polimi.webeep.core.ui.components.SettingsSectionTitle
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
+import it.polimi.webeep.feature.settings.domain.model.DeadlineReminder
 import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
 import it.polimi.webeep.feature.sync.domain.SyncRunStatus
 
-/** Wi-Fi only, how often to check, the manual "check now" and whether the results can be notified. */
+/**
+ * Wi-Fi only, how often to check, the manual "check now", when to be reminded of a deadline (no row without [deadlineReminder])
+ * and whether all of this can be notified.
+ */
 @Composable
 fun SyncSection(
     wifiOnlySync: Boolean,
@@ -37,6 +42,8 @@ fun SyncSection(
     onWifiOnlyChange: (Boolean) -> Unit,
     onFrequencySelect: (SyncFrequency) -> Unit,
     onCheckNowClick: () -> Unit,
+    deadlineReminder: DeadlineReminder?,
+    onReminderSelect: (DeadlineReminder) -> Unit,
     notificationsEnabled: Boolean,
     onNotificationsClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -62,6 +69,11 @@ fun SyncSection(
                 onCheckNowClick = onCheckNowClick
             )
         }
+        if (deadlineReminder != null) {
+            GroupedListItem(position = GroupPosition.MIDDLE) {
+                DeadlineReminderItem(selected = deadlineReminder, onSelect = onReminderSelect)
+            }
+        }
         GroupedListItem(position = GroupPosition.BOTTOM) {
             NotificationsItem(enabled = notificationsEnabled, onClick = onNotificationsClick)
         }
@@ -83,6 +95,23 @@ private fun SyncFrequencyItem(selectedFrequency: SyncFrequency, onFrequencySelec
         options = options,
         selected = options.firstOrNull { it.first == selectedFrequency }?.second.orEmpty(),
         onSelect = onFrequencySelect
+    )
+}
+
+@Composable
+private fun DeadlineReminderItem(selected: DeadlineReminder, onSelect: (DeadlineReminder) -> Unit) {
+    val options = listOf(
+        DeadlineReminder.OFF to stringResource(R.string.settings_reminder_off),
+        DeadlineReminder.ONE_DAY to stringResource(R.string.settings_reminder_one_day),
+        DeadlineReminder.THREE_HOURS to stringResource(R.string.settings_reminder_three_hours),
+        DeadlineReminder.ONE_DAY_AND_THREE_HOURS to stringResource(R.string.settings_reminder_both)
+    )
+    SettingsDropdownRow(
+        icon = Icons.Rounded.Alarm,
+        title = stringResource(R.string.settings_reminder_title),
+        options = options,
+        selected = options.first { it.first == selected }.second,
+        onSelect = onSelect
     )
 }
 

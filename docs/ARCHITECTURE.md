@@ -14,7 +14,7 @@ All paths are relative to `app/src/main/java/it/polimi/webeep`.
 | `core/network` | `MoodleApiService` (Ktor over OkHttp), the interceptors, DTOs in `dto/`, `LogRedactor`, `NetworkMonitor`, `MoodleFileUrlBuilder`, `MoodleBinaryDownload`. |
 | `core/database` | `WeBeepDatabase` (Room), `DatabaseMigrations`, `dao/`, `entity/`. |
 | `core/datastore` | `TokenProvider` / `TokenManager`, `SecureStore` (Tink), `LegacySecurePrefsCleanup`. |
-| `core/session` | `SessionExpiryHandler`, the `SessionDataCleaner` interface; `data/SessionDataCleanerImpl`. |
+| `core/session` | `SessionExpiryHandler`, the `SessionDataCleaner` interface; `data/SessionDataCleanerImpl` and `data/SessionCaches`. |
 | `core/storage` | `LocalFileStore` (size-capped private directory), `MimeTypes.kt`. |
 | `core/ui` | `components/` (shared composables), `theme/`, `util/` (`ObserveEffects`, `DataErrorMessages.kt`, motion and window helpers). |
 | `core/di` | Hilt modules for dispatchers, network, database, DataStore and core bindings. |
@@ -23,6 +23,7 @@ All paths are relative to `app/src/main/java/it/polimi/webeep`.
 | `feature/course` | Course sections, modules and files; `CourseContentMapper`. |
 | `feature/download` | Downloads to private storage: `DownloadWorker`, `FileDownloader`, `DownloadStorage`, and the storage screen. |
 | `feature/news` | Files added or updated in every course, and which ones the user has seen. |
+| `feature/deadlines` | What the user still has to do in every course, and the reminders: `DeadlineReminderWorker`. |
 | `feature/fileviewer` | PDF, media, image and code viewers; the last page read of each PDF. |
 | `feature/settings` | Theme, language, sync frequency, Wi-Fi only, logout. |
 | `feature/sync` | `CourseSyncWorker`, scheduling, change detection, notifications, `SyncState`. |
@@ -53,8 +54,8 @@ flowchart LR
 - `presentation` and `data` depend on `domain`. `domain` depends on neither. No `domain` file imports `android.*` or `androidx.*`.
 - `presentation` never imports another feature's `data`. `domain` never imports `core/ui`.
 - `data` talks to `core/network`, `core/database` and `core/datastore`. Repository interfaces live in `domain`; implementations are bound in `feature/<x>/di`.
-- Features may use another feature's `domain` types. Current links: `course` to `download`; `fileviewer` to `course` and `download`; `auth` and `settings` to `sync`; `settings` to `auth` and `download`; `sync` to `course`, `dashboard`, `news` and `settings`; `dashboard` to `news`, `settings` and `sync`; `course` to `news`; `news` to `course` and `sync`. `course` and `dashboard` also use the labels in `feature/news/presentation/NewsLabels.kt`.
-- `core/session` is the exception that points the other way: `SessionExpiryHandler` uses `AuthRepository`, and `SessionDataCleanerImpl` uses the download, sync and reading position repositories, because logout must wipe all of them.
+- Features may use another feature's `domain` types. Current links: `course` to `download`; `fileviewer` to `course` and `download`; `auth` and `settings` to `sync`; `settings` to `auth`, `deadlines` and `download`; `sync` to `course`, `dashboard`, `deadlines`, `news` and `settings`; `dashboard` to `deadlines`, `news`, `settings` and `sync`; `deadlines` to `settings` and `sync`; `course` to `news`; `news` to `course` and `sync`. `course` and `dashboard` also use the labels in `feature/news/presentation/NewsLabels.kt`.
+- `core/session` is the exception that points the other way: `SessionExpiryHandler` uses `AuthRepository`, and `SessionDataCleanerImpl` uses the download, sync and reading position repositories and the reminders, because logout must wipe all of them.
 - `navigation` is the only place that knows every feature's destination.
 
 ## Data flow
@@ -76,7 +77,7 @@ Moodle REST (webservice/rest/server.php)
 
 Details:
 
-- `MoodleApiService` has five calls: `getSiteInfo`, `getEnrolledCourses`, `getCourseContents`, `getUpdatesSince`, which read, and `setFavouriteCourse`, the only one that writes: it is not marked read-only, so it is never repeated by itself. Requests are `POST` forms. `TokenInterceptor` adds `wstoken` to the form body for the trusted host (`MoodleFileUrlBuilder.TRUSTED_HOST`). It ends the session only when the token actually sent is rejected (401, or a 2xx/403 body with `invalidtoken`) and is still the current one. `accessexception` can also be a plain permission denial, so it is first confirmed with one `core_webservice_get_site_info` call: an expired token answers `invalidtoken` to it.
+- `MoodleApiService` has six calls: `getSiteInfo`, `getEnrolledCourses`, `getCourseContents`, `getUpdatesSince`, `getActionEvents`, which read, and `setFavouriteCourse`, the only one that writes: it is not marked read-only, so it is never repeated by itself. Requests are `POST` forms. `TokenInterceptor` adds `wstoken` to the form body for the trusted host (`MoodleFileUrlBuilder.TRUSTED_HOST`). It ends the session only when the token actually sent is rejected (401, or a 2xx/403 body with `invalidtoken`) and is still the current one. `accessexception` can also be a plain permission denial, so it is first confirmed with one `core_webservice_get_site_info` call: an expired token answers `invalidtoken` to it.
 - Module types (`ModuleType`) fall in three groups. `FileBearing` (`resource`, `folder`) holds files: they are counted, downloaded, shown in the viewer and watched by the background sync. `Link` (`url`, `lti`, `webex`) opens an address. `Activity` is every other module with a page, except `label` and `subsection`: it has no files and opens on WeBeep. Activities without a page are left out.
 - A Moodle 4.5 subsection is a `subsection` module in its parent plus a section of its own at the end of the list. `CourseContentMapper` moves that section after its parent; `CourseSectionEntity.section` stores the resulting order.
 - `RetryInterceptor` retries only idempotent methods and POSTs marked read-only by `MoodleApiServiceImpl.READ_ONLY_WS_HEADER`, up to 3 attempts, on network errors, 429 and 5xx. It waits as `Retry-After` asks (beyond 10 s it returns the response), otherwise it backs off with jitter. Protocol and certificate failures are not retried. REST calls have a 60 s overall timeout covering all attempts; file downloads have none.
@@ -89,13 +90,13 @@ Details:
 
 ## Offline-first
 
-`cacheThenRefresh` (`core/common/CacheThenRefresh.kt`) is shared by `GetCoursesUseCase` and `GetCourseContentsUseCase`. It emits `CachedList(items, refresh)`: every cache change, with where the one network refresh stands.
+`cacheThenRefresh` (`core/common/CacheThenRefresh.kt`) is shared by `GetCoursesUseCase`, `GetCourseContentsUseCase` and `GetDeadlinesUseCase`. It emits `CachedList(items, refresh)`: every cache change, with where the one network refresh stands.
 
 1. The first emission is the cache with `RefreshState.Running`.
 2. If `ConnectivityObserver.isOnline` is true, it runs the refresh. If the check itself fails, it assumes online. Offline nothing is requested and the state is `Offline`.
 3. The refresh ends in `Done` or `Failed(DataError)`. A failure never hides the cached items. `Done` waits for Room to report what was just written, so the first load does not flash an empty state.
 
-The ViewModels of the dashboard and of the course map it the same way:
+The ViewModels of the dashboard, of the course and of the deadlines map it the same way:
 
 | Items | Refresh | Screen |
 |---|---|---|
@@ -108,14 +109,14 @@ The ViewModels of the dashboard and of the course map it the same way:
 - **One way to load.** The first load, pull-to-refresh, "retry" and reconnection all call the same function, which cancels the load in flight and keeps the content on screen. Only a refresh the user asked for shows the pull indicator, until any outcome.
 - **Reconnection.** When the device goes back online and the last outcome was `Offline` or `Failed(Network)` (`waitsForNetwork`), the screen refreshes once. Never after `Done`.
 - **Expired session.** The repositories throw before any request when there is no token, and `Failed(Unauthorized)` shows no notice: the session banner already says it.
-- **Notice.** `refreshProblemOf` (`core/ui/util/RefreshProblem.kt`) turns the state and the connectivity into "offline" or "failed". `RefreshStatus` (`core/ui/components`) draws it in the list header of both screens, with the time of the last update.
+- **Notice.** `refreshProblemOf` (`core/ui/util/RefreshProblem.kt`) turns the state and the connectivity into "offline" or "failed". `RefreshStatus` (`core/ui/components`) draws it in the list header of the three screens, with the time of the last update.
 - **Last update.** The dashboard reads `courses.lastSyncTimestamp`, the course reads `course_sync_meta`, written by `CourseContentDao.replaceCourseContent` in the same transaction as the contents (also by the background worker), and moved forward when a background check finds nothing new. Courses cached before database version 7 have no row and show no time. `updateDayOf` chooses between time, "yesterday" and date by calendar day in the device's zone.
 
 Downloaded files and the viewer cache are plain files in app-private storage, so they open without a network.
 
 The file viewer looks for every type of file in the downloads first, then in its cache, and only then on the network, which is the only step that needs a session. Audio and video without a local copy are streamed and not cached. The player holds the audio focus while it plays and never plays in the background, which from Android 17 needs a media service. The cache (80 MB) is trimmed after a successful download, least recently used first. One mutex per cache entry keeps the page and "share" from downloading the same file twice. The last page of each PDF is in its own DataStore file, `reading_positions`, keyed by a hash of the download key. While a PDF is zoomed and still, the visible part of each page is rendered again at screen resolution (`PdfRegionGeometry.kt`, `PdfZoomRegions.kt`). PDFs and images have a floating bar for zoom (and page, in PDFs) that is shown and hidden with the top bar; with TalkBack or Switch Access both stay (`core/ui/util/AssistiveNavigation.kt`, decided in `FileViewerScreen`).
 
-Room is the source of truth. Its schema version is 9 (`WeBeepDatabase`); version 7 added the table `course_sync_meta` (`courseId`, `lastSyncedAt`), whose rows go away with their course, version 8 its column `lastFullSyncAt`, and version 9 the table `course_changes` (see [What's new](#whats-new)). A write that would change nothing is skipped: `replaceCourseContent` and `replaceAllCourses` move only the times, and the list flows are `distinctUntilChanged`. Migrations are in `DatabaseMigrations.ALL`. Release builds fall back to a destructive reset only on downgrade; debug builds also reset on a missing migration (`core/di/DatabaseModule.kt`).
+Room is the source of truth. Its schema version is 10 (`WeBeepDatabase`); version 7 added the table `course_sync_meta` (`courseId`, `lastSyncedAt`), whose rows go away with their course, version 8 its column `lastFullSyncAt`, version 9 the table `course_changes` (see [What's new](#whats-new)), and version 10 the table `deadlines` (see [Deadlines](#deadlines)). A write that would change nothing is skipped: `replaceCourseContent` and `replaceAllCourses` move only the times, and the list flows are `distinctUntilChanged`. Migrations are in `DatabaseMigrations.ALL`. Release builds fall back to a destructive reset only on downgrade; debug builds also reset on a missing migration (`core/di/DatabaseModule.kt`).
 
 ## Error model
 
@@ -141,11 +142,11 @@ Every screen follows the same pattern. `feature/course/presentation` is the full
 
 ## Navigation
 
-- Routes are `@Serializable` types in `navigation/Routes.kt`: `Login`, `Dashboard`, `Settings`, `Storage`, `CourseDetail(courseId)`, `FileViewer(url, title, mimeType, courseId)`.
+- Routes are `@Serializable` types in `navigation/Routes.kt`: `Login`, `Dashboard`, `Settings`, `Storage`, `CourseNews`, `Deadlines`, `CourseDetail(courseId)`, `FileViewer(url, title, mimeType, courseId)`.
 - Routes carry only what a screen cannot look up itself. They never carry tokens. `FileViewer.url` has been through `stripAuthFromUrl`. ViewModels read their arguments with `SavedStateHandle.toRoute<T>()` (covered by `navigation/RoutesTest.kt`).
 - Each feature exposes one `NavGraphBuilder` extension in its `presentation/*Navigation.kt`: `loginDestination`, `dashboardDestination`, `settingsDestination`, `courseDestination`, `fileViewerDestination`. `NavGraph.kt` wires them and supplies the callbacks, so features do not know each other's routes.
 - `NavController.navigateToLogin()` clears the whole back stack and is a no-op if login is already showing. Logout, the loss of the session (`WeBeepApp`) and the SSO deep link call it. `navigateToLoginOnTop()` is what the "session expired" banner uses: it pushes login over the current screen, so back returns to the offline content. The SSO deep link does the same while the session is `EXPIRED` (`navigateToLoginFor`), so a failed login does not hide that content. Back is ignored while a login is being completed. After a login `navigateToDashboard()` clears the stack, because older screens may hold another user's data in memory. The start destination is the dashboard unless the session is `LOGGED_OUT`.
-- **Notification deep link.** `SyncNotifier` builds a `PendingIntent` for `MainActivity` with the int extra `SyncExtras.COURSE_ID` (`"EXTRA_COURSE_ID"`). `MainActivity.checkCourseIntent` moves it into `pendingCourseId` and removes the extra from the intent. Once the `NavController` is ready, `openPendingCourse` navigates to `CourseDetail(courseId)` unless the session is `LOGGED_OUT` (a cached course is readable with an expired session). Intents are consumed only on a fresh start, so rotation does not replay them.
+- **Notification deep link.** `SyncNotifier` builds a `PendingIntent` for `MainActivity` with the int extra `SyncExtras.COURSE_ID` (`"EXTRA_COURSE_ID"`). `DeadlineNotifier` does the same with the boolean extra `DeadlineExtras.OPEN_DEADLINES`. `MainActivity.checkNotificationIntent` notes what to open and removes the extra from the intent. Once the `NavController` is ready, `openPendingScreen` navigates to `CourseDetail(courseId)` or `Deadlines` unless the session is `LOGGED_OUT` (what is cached is readable with an expired session). Intents are consumed only on a fresh start, so rotation does not replay them.
 - **SSO callback.** `MainActivity.consumeSsoDeepLink` hands the callback URL to `SsoCallbackRelay` and clears `intent.data`. The app requests `webeepandroid://`, but the PoliMi server forces the `moodlemobile://` scheme, so in practice the callback arrives on `moodlemobile://`; both schemes are accepted. The login screen collects it from the relay; the token never enters a route.
 
 ## Startup
@@ -210,6 +211,18 @@ A download is WorkManager work, so it survives the death of the process and wait
 - **Seen.** In the list, a file counts as seen when the list stops with it on screen. In a course, all its news count as seen once the contents are on screen. Both screens keep the marks until the visit ends. The dashboard counts what is unseen: on a card, in the top bar and on each course.
 - Notifications do not depend on any of this: they work from `SyncState` alone.
 
+## Deadlines
+
+`feature/deadlines` lists what the user still has to hand in or answer. It asks Moodle's calendar (`core_calendar_get_action_events_by_timesort`) from 14 days ago to 180 days ahead, in pages of 50 and four pages at most. Moodle takes an event off the list once it is done, so `DeadlineDao.replaceAll` replaces the whole table.
+
+- It is refreshed when the list is opened, at the end of each background check, whose result it never changes, and before a reminder. Where the site does not have the function (`ServerFunctions`), the background work skips it, and the button and the setting stay hidden until something is cached.
+- An event that only says when an activity opens is not a deadline and is dropped. The page to open is kept only on the WeBeep host and without a token; it opens in a Custom Tab.
+- The table has no foreign key to `courses`: Moodle can report a course that is not in the list.
+- **Groups.** `groupDeadlines` works with calendar days in the zone of the device. The screen receives the time as a parameter: `rememberCurrentTime` reads it on resume and once a minute.
+- **Reminders.** `DeadlineReminderScheduler` keeps one work in the queue, for the first reminder to come. `DeadlineReminderWorker` tries to refresh for 20 s, reminds of what came due since the time it was planned for, and plans the next one from the moment it looked at the clock, so nothing is lost or repeated when Android runs it late. A work per deadline would take the few places that WorkManager has with Android from the sync and the downloads. No exact alarm is used, because it needs a permission: the settings say "about". `ReminderPlanner` holds the rules, without Android. `it.polimi.webeep.feature.deadlines.DeadlineReminderWorker` **is stored in WorkManager's queue on installed apps. Do not move or rename it.**
+- **Changes.** Every refresh and every change of the setting plan again. A reminder that is due and that Android is holding back stays in the queue, because it will plan the next one.
+- **Notifications.** They have a channel of their own and a tag per event, since the ids are those of the courses in the sync notifications. They give the date, not the time left, and the lock screen shows no names. The wipe at logout cancels the work and the notifications.
+
 ## Session and security
 
 The user-facing summary is in the README [Security model](../README.md#security-model) section, and the data inventory is in [PRIVACY.md](../PRIVACY.md). This section covers how the code does it.
@@ -225,8 +238,9 @@ The user-facing summary is in the README [Security model](../README.md#security-
   2. `DownloadRepository.clearAll()` (cancels the download work, deletes files and records, prunes finished work)
   3. `SyncStateRepository.clear()`
   4. `ReadingPositionRepository.clear()`
-  5. cancel sync notifications and forget the server's functions
-  6. HTTP cache (`Cache.evictAll`), viewer cache directory, Coil memory and disk caches
+  5. `DeadlineReminders.cancelAll()` (planned and shown reminders)
+  6. cancel sync notifications and forget the server's functions
+  7. HTTP cache (`Cache.evictAll`), viewer cache directory, Coil memory and disk caches
 
   Each step is isolated so one failure leaves the others running.
 

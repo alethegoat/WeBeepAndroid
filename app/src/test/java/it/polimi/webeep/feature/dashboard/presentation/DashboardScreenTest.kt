@@ -56,6 +56,7 @@ class DashboardScreenTest {
     private val openedCourses = mutableListOf<Int>()
     private var settingsClicks = 0
     private var newsClicks = 0
+    private var deadlinesClicks = 0
 
     private fun show(state: DashboardUiState) {
         composeRule.setAppContent {
@@ -64,6 +65,7 @@ class DashboardScreenTest {
                 onAction = { actions += it },
                 onCourseClick = { openedCourses += it },
                 onNewsClick = { newsClicks++ },
+                onDeadlinesClick = { deadlinesClicks++ },
                 onSettingsClick = { settingsClicks++ }
             )
         }
@@ -334,13 +336,27 @@ class DashboardScreenTest {
     }
 
     private fun showAtDoubleFontSize(state: DashboardUiState) = composeRule.setAppContentAtFontScale(2f) {
-        DashboardScreen(state = state, onAction = { actions += it }, onCourseClick = {}, onNewsClick = {}, onSettingsClick = {})
+        DashboardScreen(
+            state = state,
+            onAction = { actions += it },
+            onCourseClick = {},
+            onNewsClick = {},
+            onDeadlinesClick = {},
+            onSettingsClick = {}
+        )
     }
 
     private fun assertSkeletonColumnsMatchTheGrid(expected: Int) {
         var state by mutableStateOf(DashboardUiState())
         composeRule.setAppContent {
-            DashboardScreen(state = state, onAction = {}, onCourseClick = {}, onNewsClick = {}, onSettingsClick = {})
+            DashboardScreen(
+                state = state,
+                onAction = {},
+                onCourseClick = {},
+                onNewsClick = {},
+                onDeadlinesClick = {},
+                onSettingsClick = {}
+            )
         }
         val skeleton = columnsOf(hasTestTag(TestTags.SKELETON_CARD))
 
@@ -403,5 +419,39 @@ class DashboardScreenTest {
         show(previewContentState(previewCourses).copy(canOfferNotifications = true, unseenNews = mapOf(1 to 1)))
 
         composeRule.onNodeWithText(string(R.string.notification_prompt_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the deadlines have a button only where they are known`() {
+        var state by mutableStateOf(previewContentState(previewCourses))
+        composeRule.setAppContent {
+            DashboardScreen(
+                state = state,
+                onAction = {},
+                onCourseClick = {},
+                onNewsClick = {},
+                onDeadlinesClick = { deadlinesClicks++ },
+                onSettingsClick = {}
+            )
+        }
+        composeRule.onNodeWithContentDescription(string(R.string.deadlines_title)).assertDoesNotExist()
+
+        state = state.copy(hasDeadlines = true)
+        composeRule.onNodeWithContentDescription(string(R.string.deadlines_title)).performClick()
+
+        assertEquals(1, deadlinesClicks)
+    }
+
+    @Test
+    fun `a close deadline takes the place of the news on top`() {
+        val deadline = NextDeadline("Homework 1", "Analisi", System.currentTimeMillis() + 60_000)
+        show(previewContentState(previewCourses).copy(unseenNews = mapOf(1 to 3), nextDeadline = deadline))
+
+        composeRule.onNodeWithText("Homework 1").assertIsDisplayed()
+        composeRule.onNodeWithText("Analisi", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.news_card_action)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.deadline_card_action)).performClick()
+
+        assertEquals(1, deadlinesClicks)
     }
 }

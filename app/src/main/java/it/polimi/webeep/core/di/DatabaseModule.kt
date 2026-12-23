@@ -12,6 +12,7 @@ import it.polimi.webeep.core.database.WeBeepDatabase
 import it.polimi.webeep.core.database.dao.CourseChangeDao
 import it.polimi.webeep.core.database.dao.CourseContentDao
 import it.polimi.webeep.core.database.dao.CourseDao
+import it.polimi.webeep.core.database.dao.DeadlineDao
 import it.polimi.webeep.core.database.dao.DownloadDao
 import javax.inject.Singleton
 
@@ -59,4 +60,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideCourseChangeDao(database: WeBeepDatabase): CourseChangeDao = database.courseChangeDao()
+
+    @Provides
+    @Singleton
+    fun provideDeadlineDao(database: WeBeepDatabase): DeadlineDao = database.deadlineDao()
 }

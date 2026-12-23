@@ -22,6 +22,8 @@ import it.polimi.webeep.core.ui.components.FileIconContainerSize
 import it.polimi.webeep.core.ui.components.FileTypeIcon
 import it.polimi.webeep.core.ui.components.GroupedListItem
 import it.polimi.webeep.core.ui.components.RowLabels
+import it.polimi.webeep.core.ui.components.activityIconAndColor
+import it.polimi.webeep.core.ui.components.activityNameRes
 import it.polimi.webeep.core.ui.components.fileIconAndColor
 import it.polimi.webeep.core.ui.icons.FileKind
 import it.polimi.webeep.core.ui.theme.WeBeepColors

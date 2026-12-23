@@ -5,12 +5,14 @@ import androidx.room.RoomDatabase
 import it.polimi.webeep.core.database.dao.CourseChangeDao
 import it.polimi.webeep.core.database.dao.CourseContentDao
 import it.polimi.webeep.core.database.dao.CourseDao
+import it.polimi.webeep.core.database.dao.DeadlineDao
 import it.polimi.webeep.core.database.dao.DownloadDao
 import it.polimi.webeep.core.database.entity.CourseChangeEntity
 import it.polimi.webeep.core.database.entity.CourseEntity
 import it.polimi.webeep.core.database.entity.CourseModuleEntity
 import it.polimi.webeep.core.database.entity.CourseSectionEntity
 import it.polimi.webeep.core.database.entity.CourseSyncMetaEntity
+import it.polimi.webeep.core.database.entity.DeadlineEntity
 import it.polimi.webeep.core.database.entity.DownloadEntity
 import it.polimi.webeep.core.database.entity.ModuleContentEntity
 
@@ -28,9 +30,10 @@ import it.polimi.webeep.core.database.entity.ModuleContentEntity
         ModuleContentEntity::class,
         DownloadEntity::class,
         CourseSyncMetaEntity::class,
-        CourseChangeEntity::class
+        CourseChangeEntity::class,
+        DeadlineEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true
 )
 abstract class WeBeepDatabase : RoomDatabase() {
@@ -42,4 +45,6 @@ abstract class WeBeepDatabase : RoomDatabase() {
     abstract fun downloadDao(): DownloadDao
 
     abstract fun courseChangeDao(): CourseChangeDao
+
+    abstract fun deadlineDao(): DeadlineDao
 }

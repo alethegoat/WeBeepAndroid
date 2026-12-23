@@ -32,6 +32,7 @@ import it.polimi.webeep.core.ui.components.GroupedListGap
 import it.polimi.webeep.core.ui.components.LargeBackTopBar
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
+import it.polimi.webeep.feature.settings.domain.model.DeadlineReminder
 import it.polimi.webeep.feature.settings.presentation.components.AboutSection
 import it.polimi.webeep.feature.settings.presentation.components.AccountSection
 import it.polimi.webeep.feature.settings.presentation.components.AppearanceSection
@@ -105,6 +106,8 @@ fun SettingsScreen(
                     onWifiOnlyChange = { onAction(SettingsAction.WifiOnlyChange(it)) },
                     onFrequencySelect = { onAction(SettingsAction.FrequencyChange(it)) },
                     onCheckNowClick = { onAction(SettingsAction.CheckNow) },
+                    deadlineReminder = state.deadlineReminder,
+                    onReminderSelect = { onAction(SettingsAction.ReminderChange(it)) },
                     notificationsEnabled = state.notificationsEnabled,
                     onNotificationsClick = { onAction(SettingsAction.NotificationsClick) }
                 )
@@ -127,7 +130,8 @@ private fun PreviewScreen(state: SettingsUiState) {
 @Preview(name = "Default")
 @Composable
 private fun SettingsScreenPreviewDefault() {
-    PreviewScreen(SettingsUiState(storage = StorageSummary(fileCount = 12, totalBytes = 335_544_320L)))
+    val storage = StorageSummary(fileCount = 12, totalBytes = 335_544_320L)
+    PreviewScreen(SettingsUiState(storage = storage, deadlineReminder = DeadlineReminder.DEFAULT))
 }
 
 @Preview(name = "Check in progress")

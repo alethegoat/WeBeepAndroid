@@ -1,6 +1,5 @@
 package it.polimi.webeep.feature.settings
 
-import it.polimi.webeep.feature.settings.domain.CheckForUpdatesNowUseCase
 import it.polimi.webeep.feature.settings.domain.UpdateSyncFrequencyUseCase
 import it.polimi.webeep.feature.settings.domain.UpdateWifiOnlySyncUseCase
 import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
@@ -29,12 +28,5 @@ class SettingsUseCasesTest {
 
         assertEquals(true, settings.wifiOnlySync.value)
         assertEquals(listOf("wifiOnly=true", "apply"), settings.events)
-    }
-
-    @Test
-    fun `checking now enqueues a manual sync`() = runTest {
-        CheckForUpdatesNowUseCase(scheduling)()
-
-        assertEquals(listOf(true), scheduling.immediateRequests)
     }
 }

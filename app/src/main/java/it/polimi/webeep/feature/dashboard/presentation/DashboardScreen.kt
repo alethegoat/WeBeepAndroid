@@ -57,6 +57,7 @@ fun DashboardScreen(
     onAction: (DashboardAction) -> Unit,
     onCourseClick: (courseId: Int) -> Unit,
     onNewsClick: () -> Unit,
+    onDeadlinesClick: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
@@ -80,6 +81,7 @@ fun DashboardScreen(
                     scrollBehavior = scrollBehavior,
                     newsCount = state.unseenNews.values.sum(),
                     onNewsClick = onNewsClick,
+                    onDeadlinesClick = onDeadlinesClick.takeIf { state.hasDeadlines },
                     onSettingsClick = onSettingsClick
                 )
             },
@@ -109,6 +111,7 @@ fun DashboardScreen(
                         onAction = onAction,
                         onCourseClick = onCourseClick,
                         onNewsClick = onNewsClick,
+                        onDeadlinesClick = onDeadlinesClick,
                         playEntrance = entrancePending
                     )
                     is DashboardContent.Error -> EmptyStateView(
@@ -171,7 +174,14 @@ internal val previewCourses = listOf(
 @Composable
 private fun PreviewScreen(state: DashboardUiState) {
     WeBeepTheme {
-        DashboardScreen(state = state, onAction = {}, onCourseClick = {}, onNewsClick = {}, onSettingsClick = {})
+        DashboardScreen(
+            state = state,
+            onAction = {},
+            onCourseClick = {},
+            onNewsClick = {},
+            onDeadlinesClick = {},
+            onSettingsClick = {}
+        )
     }
 }
 
@@ -221,6 +231,13 @@ private fun DashboardScreenPreviewRefreshFailed() {
 @Composable
 private fun DashboardScreenPreviewNews() {
     PreviewScreen(previewContentState(previewCourses).copy(unseenNews = mapOf(1 to 3)))
+}
+
+@Preview(name = "Deadline")
+@Composable
+private fun DashboardScreenPreviewDeadline() {
+    val deadline = NextDeadline("Homework 1", "Mathematical Analysis 1", dueAt = 1_800_000_000_000L)
+    PreviewScreen(previewContentState(previewCourses).copy(hasDeadlines = true, nextDeadline = deadline))
 }
 
 @Preview(name = "Notification offer")

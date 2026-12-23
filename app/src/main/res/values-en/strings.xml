@@ -274,4 +274,32 @@
         <item quantity="one">What\'s new, %d not seen yet</item>
         <item quantity="other">What\'s new, %d not seen yet</item>
     </plurals>
+    <string name="deadlines_title">Deadlines</string>
+    <string name="deadlines_overdue">Overdue</string>
+    <string name="deadlines_tomorrow">Tomorrow</string>
+    <string name="deadlines_next_days">In the next 7 days</string>
+    <string name="deadlines_later">Later</string>
+    <string name="deadlines_empty_title">No deadlines</string>
+    <string name="deadlines_empty_subtitle">The assignments and quizzes you still have to do appear here, the most urgent first.</string>
+    <string name="deadlines_error_title">Unable to load the deadlines</string>
+    <string name="deadline_due_today">Due today at %1$s</string>
+    <string name="deadline_due_tomorrow">Due tomorrow at %1$s</string>
+    <string name="deadline_due_at">Due %1$s at %2$s</string>
+    <string name="deadline_card_action">See the deadlines</string>
+    <string name="deadline_notification_title">Upcoming deadline</string>
+    <string name="deadline_channel_name">Deadline reminders</string>
+    <string name="deadline_channel_desc">Alerts before assignments and quizzes are due</string>
+    <string name="settings_reminder_title">Deadline reminders</string>
+    <string name="settings_reminder_off">Off</string>
+    <string name="settings_reminder_one_day">About 1 day before</string>
+    <string name="settings_reminder_three_hours">About 3 hours before</string>
+    <string name="settings_reminder_both">About 1 day and 3 hours before</string>
+    <plurals name="deadline_in_hours">
+        <item quantity="one">In %d hour</item>
+        <item quantity="other">In %d hours</item>
+    </plurals>
+    <plurals name="deadline_in_minutes">
+        <item quantity="one">In %d minute</item>
+        <item quantity="other">In %d minutes</item>
+    </plurals>
 </resources>

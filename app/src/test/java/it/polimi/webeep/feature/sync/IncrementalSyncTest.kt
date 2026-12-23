@@ -26,10 +26,13 @@ import it.polimi.webeep.core.network.dto.UpdatedInstanceDto
 import it.polimi.webeep.core.network.dto.UpdatesSinceDto
 import it.polimi.webeep.feature.course.data.CourseRepositoryImpl
 import it.polimi.webeep.feature.dashboard.data.DashboardRepositoryImpl
+import it.polimi.webeep.feature.deadlines.domain.RefreshDeadlinesUseCase
 import it.polimi.webeep.feature.news.data.CourseNewsRepositoryImpl
 import it.polimi.webeep.feature.sync.data.CourseChecker
 import it.polimi.webeep.feature.sync.data.SyncStateStore
 import it.polimi.webeep.feature.sync.domain.model.SyncState
+import it.polimi.webeep.util.fakes.FakeDeadlineReminders
+import it.polimi.webeep.util.fakes.FakeDeadlinesRepository
 import it.polimi.webeep.util.fakes.FakeSyncNotifications
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
@@ -99,6 +102,8 @@ class IncrementalSyncTest : DaoTestBase() {
             whileAnswering(courseId)
             return UpdatesSinceDto(instances = if (changed) listOf(UpdatedInstanceDto(id = courseId * 10)) else emptyList())
         }
+
+        override suspend fun getActionEvents(from: Long, to: Long, limit: Int, afterEventId: Long?) = error("unused")
 
         override suspend fun setFavouriteCourse(courseId: Int, favourite: Boolean) = error("unused")
 
@@ -369,7 +374,17 @@ class IncrementalSyncTest : DaoTestBase() {
                     appContext: Context,
                     workerClassName: String,
                     workerParameters: WorkerParameters
-                ): ListenableWorker = CourseSyncWorker(appContext, workerParameters, checker, dashboard, tokens, store, news, notifications)
+                ): ListenableWorker = CourseSyncWorker(
+                    appContext,
+                    workerParameters,
+                    checker,
+                    dashboard,
+                    tokens,
+                    store,
+                    news,
+                    RefreshDeadlinesUseCase(FakeDeadlinesRepository().apply { supported = false }, FakeDeadlineReminders()),
+                    notifications
+                )
             })
             .build()
             .doWork()

@@ -9,10 +9,12 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import it.polimi.webeep.core.common.Resource
 import it.polimi.webeep.core.common.resourceOf
+import it.polimi.webeep.core.common.runCatchingCancellable
 import it.polimi.webeep.core.datastore.SessionState
 import it.polimi.webeep.core.datastore.TokenProvider
 import it.polimi.webeep.feature.dashboard.domain.DashboardRepository
 import it.polimi.webeep.feature.dashboard.domain.model.Course
+import it.polimi.webeep.feature.deadlines.domain.RefreshDeadlinesUseCase
 import it.polimi.webeep.feature.news.domain.CourseNewsRepository
 import it.polimi.webeep.feature.sync.data.CourseChecker
 import it.polimi.webeep.feature.sync.domain.CourseSyncOrder
@@ -40,7 +42,7 @@ import kotlinx.coroutines.withContext
 /**
  * Background sync: refreshes the course list, checks the courses that are due, diffs what had to be downloaded against the
  * stored snapshot and records the changes for [CourseNewsRepository] to list and [SyncNotifications] to deliver.
- * [CourseChecker] decides what each course costs.
+ * [CourseChecker] decides what each course costs. The deadlines are refreshed at the end of each run.
  *
  * A check marked [INPUT_LAUNCH_CHECK] does nothing when every course was checked a moment ago; one marked
  * [INPUT_MANUAL_CHECK] was asked for by the user.
@@ -59,6 +61,7 @@ class CourseSyncWorker @AssistedInject constructor(
     private val tokenProvider: TokenProvider,
     private val syncState: SyncStateRepository,
     private val courseNews: CourseNewsRepository,
+    private val refreshDeadlines: RefreshDeadlinesUseCase,
     private val notifications: SyncNotifications
 ) : CoroutineWorker(appContext, workerParams) {
 
@@ -133,10 +136,17 @@ class CourseSyncWorker @AssistedInject constructor(
             withContext(NonCancellable) { recordRun(courses, tally) }
         }
         notifications.deliverPending()
+        updateDeadlines()
 
         // Avoid retry loops: partial success is enough since the next
         // periodic run will pick up the rest. Retry only when nothing synced.
         return if (tally.hasErrors.get() && !tally.checkedAny) retryOrFail() else Result.success()
+    }
+
+    // Last, and only logged: the deadlines neither hold back the news nor make the check fail.
+    private suspend fun updateDeadlines() {
+        val failure = runCatchingCancellable { refreshDeadlines.ifSupported() }.fold({ (it as? Resource.Error)?.throwable }, { it })
+        if (failure != null) Log.e(TAG, "Deadlines not refreshed type=${failure::class.simpleName}")
     }
 
     private suspend fun cachedCourses(): List<Course> {
