@@ -189,13 +189,17 @@ The user-facing summary is in the README [Security model](../README.md#security-
 
   Each step is isolated so one failure leaves the others running.
 
+## Dependencies
+
+Each dependency group resolves from one repository only (`settings.gradle.kts`). There is no `gradle/verification-metadata.xml`: Dependabot does not update it, so each of its pull requests would fail until someone regenerated it by hand.
+
 ## Testing strategy
 
 Unit tests run on the JVM with `./gradlew test`. Details and conventions: [ADR 0006](adr/0006-jvm-first-testing.md) and [CONTRIBUTING.md](../CONTRIBUTING.md#tests).
 
 - Plain JUnit for domain logic, mappers, interceptors (MockWebServer), use cases and ViewModels (`MainDispatcherRule`, Turbine, hand-written fakes in `app/src/test/java/it/polimi/webeep/util/fakes`).
 - Robolectric for Room DAOs and migrations (`core/database`), `SavedStateHandle` routes, and Compose UI tests of each stateless screen (`util/ComposeTestSupport.kt`).
-- `TokenManager` logic is tested on the JVM against an in-memory `CredentialStore`; `app/src/androidTest` runs it once more on the real Keystore, which Robolectric cannot provide. `SecureStore` itself (Tink + Keystore) is only exercised there.
+- `TokenManager` logic is tested on the JVM against an in-memory `CredentialStore`; `app/src/androidTest` runs it once more on the real Keystore, which Robolectric cannot provide. `SecureStore` itself (Tink + Keystore) is only exercised there. CI runs these tests on an emulator, in their own job.
 - Kover enforces a minimum of 75% line coverage on the debug variant (`app/build.gradle.kts`). It is a ratchet: raise it when coverage rises.
 
 ## Where to put new code

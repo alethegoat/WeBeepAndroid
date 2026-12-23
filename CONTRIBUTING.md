@@ -27,6 +27,16 @@ Run this before every push. CI runs the same checks (`.github/workflows/ci.yml`)
 - `test`: JVM unit tests, including Robolectric.
 - Kover: `koverVerifyDebug` fails below 75% line coverage. Raise the bound in `app/build.gradle.kts` when coverage rises; never lower it without saying why in the PR.
 
+### Instrumented tests
+
+`app/src/androidTest` needs a device or an emulator. CI runs it on an API 34 emulator that Gradle manages (job `instrumented-tests`, task `:app:ciPhoneDebugAndroidTest`). To run it locally, start an emulator or connect a device with USB debugging, then:
+
+```bash
+./gradlew :app:connectedDebugAndroidTest
+```
+
+The report is in `app/build/reports/androidTests/`.
+
 ### Optional pre-commit hook
 
 `scripts/pre-commit` runs `:app:ktlintCheck :app:detekt` when staged files include `.kt` or `.kts`. It prints a hint to run `ktlintFormat` on failure. Install it from the repo root:
@@ -36,6 +46,21 @@ ln -s ../../scripts/pre-commit .git/hooks/pre-commit
 ```
 
 The hook calls `./gradlew`, so set `JAVA_HOME` as above in the shell you commit from.
+
+## Debug builds
+
+The debug build installs as `io.github.alethegoat.webeep.debug`, shown as "WeBeep Debug", beside the released app. A debug build from before this change has the release's id: uninstall it to install a release.
+
+Both apps answer the `moodlemobile://` scheme that the sign-in uses, so with both installed Android asks which one to open at the end of the login: choose the one you started from.
+
+## Dependencies and the Gradle wrapper
+
+- `settings.gradle.kts` takes each group from one repository only. A new dependency that is not found may belong to a group that needs adding to a filter.
+- The wrapper checks the Gradle download against `distributionSha256Sum`. To change version, pass the checksum from `https://services.gradle.org/distributions/gradle-<version>-bin.zip.sha256`:
+
+  ```bash
+  ./gradlew wrapper --gradle-version <version> --gradle-distribution-sha256-sum <checksum>
+  ```
 
 ## Code style
 
@@ -61,7 +86,7 @@ Summary; the full version is in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 See [ADR 0006](docs/adr/0006-jvm-first-testing.md) for the reasoning.
 
 - Sources: `app/src/test/java/it/polimi/webeep`, mirroring the main package tree. Instrumented tests: `app/src/androidTest` (only `TokenManager` on the real Keystore; its logic is also tested on the JVM against an in-memory `CredentialStore`).
-- Test names are backtick sentences: ``fun `expired token maps to session expired`()``.
+- Test names are backtick sentences: ``fun `expired token maps to session expired`()``. Instrumented tests are named `subject_whatItDoes` instead: an APK for Android 10 or older cannot hold names with spaces, and the build fails.
 - Use hand-written fakes from `app/src/test/java/it/polimi/webeep/util/fakes` (add new ones there) rather than mocks for domain interfaces.
 - Coroutine tests use `MainDispatcherRule` (`util/MainDispatcherRule.kt`). Flows are asserted with Turbine.
 - Robolectric tests use `@RunWith(RobolectricTestRunner::class)`. `app/src/test/resources/robolectric.properties` pins the SDK to 34.
@@ -84,5 +109,5 @@ Release builds need a keystore and fail without one. Set `KEYSTORE_FILE`, `KEYST
 ## Releases
 
 1. Bump `versionName` and `versionCode` in `app/build.gradle.kts` (Android refuses an update whose code is not higher), update both in the README and move the `## [Unreleased]` entries of [CHANGELOG.md](CHANGELOG.md) under a `## [x.y.z]` heading.
-2. Push a tag `vX.Y.Z` that matches `versionName`. The Release workflow builds the signed APK and AAB and publishes them with the changelog section as notes. To rebuild an existing tag, run the workflow manually with that tag.
+2. Push a tag `vX.Y.Z` that matches `versionName`. The Release workflow builds the signed APK and AAB, attests their build provenance and publishes them with the changelog section as notes. To rebuild an existing tag, run the workflow manually with that tag.
 3. The repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` must be set. The workflow fails if any is empty or if the APK is debug-signed.

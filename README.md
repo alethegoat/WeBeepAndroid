@@ -43,6 +43,12 @@ WeBeep Android is a native application designed to make it easier for Politecnic
 
 Download `WeBeep-vX.Y.Z.apk` from the [latest Release](https://github.com/alethegoat/WeBeepAndroid/releases/latest). It is signed with the project's release key. Do not use `debug-latest`: it is a developer build signed with a publicly known debug key. The notes of each release include the signing certificate SHA-256, so you can check it before installing.
 
+Releases after 1.2.0 also carry a signed proof of where they were built. With the [GitHub CLI](https://cli.github.com) you can check that the Release workflow of this repository produced the file you downloaded:
+
+```bash
+gh attestation verify WeBeep-vX.Y.Z.apk --repo alethegoat/WeBeepAndroid
+```
+
 Maintainers publish a release by pushing a tag `vX.Y.Z` that matches `versionName`, or by running the Release workflow manually for an existing tag. The workflow needs these repository secrets: `KEYSTORE_BASE64` (the keystore, base64-encoded), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`.
 
 ### Build it yourself
@@ -53,6 +59,8 @@ Maintainers publish a release by pushing a tag `vX.Y.Z` that matches `versionNam
    ```
 2. Open the project in Android Studio.
 3. Sync the project and run it on an emulator or device.
+
+The debug build is called "WeBeep Debug" and installs beside the released app (`io.github.alethegoat.webeep.debug`).
 
 Release builds minify with R8 and fail fast if the release keystore is missing. This applies to every task that packages or signs the release (`assemble`, `build`, `bundle` included). If `KEYSTORE_FILE` is unset, set `ALLOW_DEBUG_RELEASE_SIGNING=true` for a debug-signed CI smoke build only. For Play, export:
 
@@ -115,6 +123,12 @@ WeBeep Android è un'app nativa che semplifica l'accesso ai corsi di WeBeep per 
 
 Scarica `WeBeep-vX.Y.Z.apk` dall'[ultima Release](https://github.com/alethegoat/WeBeepAndroid/releases/latest). È firmato con la chiave di release del progetto. Non usare `debug-latest`: è una build per sviluppatori firmata con una chiave debug pubblicamente nota. Le note di ogni release riportano lo SHA-256 del certificato di firma, da controllare prima di installare.
 
+Le release successive alla 1.2.0 hanno anche una prova firmata di dove sono state compilate. Con la [GitHub CLI](https://cli.github.com) puoi verificare che il file scaricato sia stato prodotto dal workflow Release di questa repository:
+
+```bash
+gh attestation verify WeBeep-vX.Y.Z.apk --repo alethegoat/WeBeepAndroid
+```
+
 I maintainer pubblicano una release facendo il push di un tag `vX.Y.Z` uguale a `versionName`, oppure lanciando a mano il workflow Release per un tag esistente. Il workflow richiede questi secret del repository: `KEYSTORE_BASE64` (il keystore codificato in base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS` e `KEY_PASSWORD`.
 
 ### Compilazione manuale
@@ -125,6 +139,8 @@ I maintainer pubblicano una release facendo il push di un tag `vX.Y.Z` uguale a 
    ```
 2. Apri il progetto in Android Studio.
 3. Fai la sync di Gradle e avvia l'app su un emulatore o un telefono fisico.
+
+La build debug si chiama "WeBeep Debug" e si installa accanto all'app rilasciata (`io.github.alethegoat.webeep.debug`).
 
 Le build release usano R8 e falliscono se il keystore release manca, con qualunque task che impacchetta o firma la release (anche `assemble`, `build`, `bundle`). Per uno smoke test CI firmato debug usa `ALLOW_DEBUG_RELEASE_SIGNING=true`. Per Play:
 
