@@ -1,6 +1,7 @@
 package it.polimi.webeep.feature.settings.presentation
 
 import android.text.format.DateUtils
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -23,8 +25,10 @@ import it.polimi.webeep.feature.settings.domain.model.ThemePreference
 import it.polimi.webeep.feature.sync.domain.SyncRunStatus
 import it.polimi.webeep.util.plural
 import it.polimi.webeep.util.setAppContent
+import it.polimi.webeep.util.setAppContentAtFontScale
 import it.polimi.webeep.util.string
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,16 +46,19 @@ class SettingsScreenTest {
     private var backClicks = 0
     private var storageClicks = 0
 
-    private fun show(state: SettingsUiState = SettingsUiState()) {
-        composeRule.setAppContent {
-            SettingsScreen(
-                state = state,
-                onAction = { actions += it },
-                onBackClick = { backClicks++ },
-                onStorageClick = { storageClicks++ },
-                versionName = "9.9.9"
-            )
-        }
+    private fun show(state: SettingsUiState = SettingsUiState()) = composeRule.setAppContent { Settings(state) }
+
+    private fun showAtFontScale(fontScale: Float) = composeRule.setAppContentAtFontScale(fontScale) { Settings(SettingsUiState()) }
+
+    @Composable
+    private fun Settings(state: SettingsUiState) {
+        SettingsScreen(
+            state = state,
+            onAction = { actions += it },
+            onBackClick = { backClicks++ },
+            onStorageClick = { storageClicks++ },
+            versionName = "9.9.9"
+        )
     }
 
     private fun confirmButton() = composeRule.onNode(
@@ -101,6 +108,29 @@ class SettingsScreenTest {
         composeRule.onNodeWithText(string(R.string.settings_theme_dark)).performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.ThemeChange(ThemePreference.DARK)), actions)
+    }
+
+    @Test
+    fun `with large text the theme is chosen from a menu`() {
+        showAtFontScale(2f)
+
+        composeRule.onNodeWithText(string(R.string.settings_theme_dark)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.app_theme)).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_theme_dark)).performClick()
+
+        assertEquals(listOf<SettingsAction>(SettingsAction.ThemeChange(ThemePreference.DARK)), actions)
+    }
+
+    @Test
+    fun `with large text the check button goes below its row`() {
+        showAtFontScale(2f)
+
+        val status = composeRule.onNodeWithText(string(R.string.settings_last_check_never)).getUnclippedBoundsInRoot()
+        val button = composeRule.onNodeWithText(string(R.string.settings_check_now)).assertIsEnabled()
+        assertTrue(button.getUnclippedBoundsInRoot().top >= status.bottom)
+
+        button.performClick()
+        assertEquals(listOf<SettingsAction>(SettingsAction.CheckNow), actions)
     }
 
     @Test

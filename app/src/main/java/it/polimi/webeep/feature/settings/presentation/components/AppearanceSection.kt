@@ -27,6 +27,7 @@ import it.polimi.webeep.core.ui.components.GroupedListItem
 import it.polimi.webeep.core.ui.components.SettingsRow
 import it.polimi.webeep.core.ui.components.SettingsSectionTitle
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
+import it.polimi.webeep.core.ui.util.isLargeText
 import it.polimi.webeep.feature.settings.domain.model.ThemePreference
 
 /** Theme, dynamic colors and app language. */
@@ -58,17 +59,37 @@ fun AppearanceSection(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Three buttons side by side or, where large text would be cut in them, a dropdown. */
 @Composable
 private fun ThemeSelectionRow(selectedTheme: ThemePreference, onThemeSelect: (ThemePreference) -> Unit) {
+    val options = listOf(
+        ThemePreference.SYSTEM_DEFAULT to stringResource(R.string.settings_theme_system),
+        ThemePreference.LIGHT to stringResource(R.string.settings_theme_light),
+        ThemePreference.DARK to stringResource(R.string.settings_theme_dark)
+    )
+    if (isLargeText()) {
+        SettingsDropdownRow(
+            icon = Icons.Rounded.DarkMode,
+            title = stringResource(R.string.app_theme),
+            options = options,
+            selected = options.first { it.first == selectedTheme }.second,
+            onSelect = { theme -> if (theme != selectedTheme) onThemeSelect(theme) }
+        )
+    } else {
+        ThemeButtons(options = options, selectedTheme = selectedTheme, onThemeSelect = onThemeSelect)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemeButtons(
+    options: List<Pair<ThemePreference, String>>,
+    selectedTheme: ThemePreference,
+    onThemeSelect: (ThemePreference) -> Unit
+) {
     val haptics = LocalHapticFeedback.current
     Column(modifier = Modifier.padding(bottom = WeBeepSpacing.md)) {
         SettingsRow(icon = Icons.Rounded.DarkMode, title = stringResource(R.string.app_theme))
-        val options = listOf(
-            ThemePreference.SYSTEM_DEFAULT to stringResource(R.string.settings_theme_system),
-            ThemePreference.LIGHT to stringResource(R.string.settings_theme_light),
-            ThemePreference.DARK to stringResource(R.string.settings_theme_dark)
-        )
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier
                 .fillMaxWidth()

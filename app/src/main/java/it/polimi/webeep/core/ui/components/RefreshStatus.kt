@@ -31,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -45,11 +44,11 @@ import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
 import it.polimi.webeep.core.ui.util.RefreshProblem
+import it.polimi.webeep.core.ui.util.isLargeText
 import it.polimi.webeep.core.ui.util.lastUpdateText
 import java.time.ZoneId
 
 private val NoticeIconSize = 20.dp
-private const val LARGE_FONT_SCALE = 1.3f
 
 /**
  * The part of a list header that says how fresh the list is: a [RefreshNotice] when there is a [problem], and the time
@@ -100,7 +99,7 @@ fun RefreshNotice(problem: RefreshProblem, lastUpdatedAt: Long?, hasContent: Boo
     }
     val colors = MaterialTheme.colorScheme
     // Beside a button, large text would be left with a column too narrow for its words.
-    val largeText = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
+    val largeText = isLargeText()
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = if (failed) colors.errorContainer else colors.surfaceContainerHigh,

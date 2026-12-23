@@ -64,6 +64,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Tapping a downloaded file that no installed app can open shows a message instead of an empty list of apps.
 - Screen readers say whether a section or folder of a course is open or closed.
 - With large text the name of a course is no longer cut.
+- With large text the theme can be read and chosen in the settings, and "Check now" no longer squeezes its row.
 - Course materials are listed in the order set by the teacher instead of by internal id; courses already cached are reordered the next time they are refreshed.
 - A permission denied by WeBeep on a single request no longer signs the user out and deletes the local data; only a rejected token does.
 - A late answer to a request made with an older token no longer ends the current session.
