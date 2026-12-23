@@ -2,6 +2,7 @@ package it.polimi.webeep.feature.fileviewer.presentation.components.pdf
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.util.LruCache
@@ -74,6 +75,21 @@ class PdfRendererSession(private val ioDispatcher: CoroutineDispatcher = Dispatc
         }
     }
 
+    /**
+     * Renders the part [rect] of [pageIndex] into a bitmap of [width] x [height] px, outside the cache. Null if it
+     * failed, ran out of memory or was cancelled: the page rendered before stays on screen.
+     */
+    internal suspend fun region(pageIndex: Int, rect: PageRect, width: Int, height: Int): Bitmap? = withContext(ioDispatcher) {
+        mutex.withLock {
+            currentCoroutineContext().ensureActive()
+            try {
+                runCatchingCancellable { renderRegion(pageIndex, rect, width, height) }.getOrNull()
+            } catch (_: OutOfMemoryError) {
+                null
+            }
+        }
+    }
+
     /** Warms the cache with the low-resolution neighbours of [page]. */
     suspend fun prefetchAround(page: Int, pageCount: Int) = coroutineScope {
         listOf(page + 1, page - 1).filter { it in 0 until pageCount }.forEach { pageIndex ->
@@ -135,6 +151,24 @@ class PdfRendererSession(private val ioDispatcher: CoroutineDispatcher = Dispatc
             bitmap.eraseColor(Color.WHITE)
             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
             return PdfPageRender(bitmap, ratio)
+        } finally {
+            page.close()
+        }
+    }
+
+    /** Blocking: call while holding [mutex]. */
+    private fun renderRegion(pageIndex: Int, rect: PageRect, width: Int, height: Int): Bitmap {
+        val pdf = checkNotNull(renderer) { "PDF is not open" }
+        val page = pdf.openPage(pageIndex)
+        try {
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.WHITE)
+            // Page points to bitmap pixels: the region's corner to the origin, then its size to the bitmap's.
+            val matrix = Matrix()
+            matrix.setTranslate(-rect.left * page.width, -rect.top * page.height)
+            matrix.postScale(width / ((rect.right - rect.left) * page.width), height / ((rect.bottom - rect.top) * page.height))
+            page.render(bitmap, null, matrix, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            return bitmap
         } finally {
             page.close()
         }

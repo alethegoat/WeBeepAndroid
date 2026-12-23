@@ -19,11 +19,14 @@ import it.polimi.webeep.feature.download.domain.DownloadRepository
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.feature.fileviewer.domain.FileContentRepository
 import it.polimi.webeep.feature.fileviewer.domain.LoadedContent
+import it.polimi.webeep.feature.fileviewer.domain.MediaSource
+import it.polimi.webeep.feature.fileviewer.domain.ReadingPositionRepository
 import it.polimi.webeep.feature.fileviewer.domain.ViewerFile
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
@@ -32,6 +35,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -42,16 +47,26 @@ import okhttp3.Request
  * the bounded `viewer/` cache are reused without hitting the network.
  * Downloads are written to `.part` files and committed atomically, and cancelling the collector cancels the HTTP call.
  */
+@Singleton
 class FileContentRepositoryImpl @Inject constructor(
     private val tokenProvider: TokenProvider,
     private val okHttpClient: OkHttpClient,
     private val application: Application,
     private val downloadRepository: DownloadRepository,
+    private val readingPositions: ReadingPositionRepository,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : FileContentRepository {
 
     private val viewerCache by lazy {
         LocalFileStore(File(application.cacheDir, AppDirectories.VIEWER_CACHE), MAX_CACHE_BYTES)
+    }
+
+    /** Keyed by cache name, so that the page and "share" never write the same partial file at once. */
+    private val cacheLocks = HashMap<String, CacheLock>()
+
+    private class CacheLock {
+        val mutex = Mutex()
+        var users = 0
     }
 
     override fun load(file: ViewerFile): Flow<LoadedContent> = channelFlow {
@@ -66,7 +81,14 @@ class FileContentRepositoryImpl @Inject constructor(
     }.flowOn(ioDispatcher)
 
     override suspend fun localCopy(file: ViewerFile): File = withContext(ioDispatcher) {
-        download(file, MoodleFileUrlBuilder.extractExtension(file.title) ?: "tmp", onProgress = null)
+        fetch(file, onProgress = null)
+    }
+
+    override suspend fun discardCached(file: ViewerFile) {
+        withContext(ioDispatcher) {
+            val name = cacheName(file)
+            withCacheLock(name) { cacheTarget(name).delete() }
+        }
     }
 
     override fun resolveMimeType(file: ViewerFile): String {
@@ -84,63 +106,94 @@ class FileContentRepositoryImpl @Inject constructor(
         // Progress is best effort: dropped rather than slowing the download down.
         val onProgress: (LoadedContent.Downloading) -> Unit = { trySend(it) }
         return when {
-            mimeType.startsWith("image/") -> {
-                requireSession()
-                LoadedContent.Image(file.url)
-            }
-            mimeType == "application/pdf" || title.endsWith(".pdf", ignoreCase = true) -> {
-                val local = download(file, "pdf", onProgress)
+            mimeType.startsWith("image/") -> LoadedContent.Image(fetch(file, onProgress))
+            isPdf(file) -> {
+                val local = fetch(file, onProgress)
                 readPdfPageCount(local)
-                    ?.let { LoadedContent.Pdf(file = local, pageCount = it) }
+                    ?.let { pages ->
+                        val initialPage = clampPage(readingPositions.lastPage(file.url), pages)
+                        LoadedContent.Pdf(file = local, pageCount = pages, initialPage = initialPage)
+                    }
                     ?: LoadedContent.CorruptPdf
             }
             mimeType.startsWith("video/") ||
                 mimeType.startsWith("audio/") ||
-                title.endsWith(".mp4", ignoreCase = true) -> {
-                requireSession()
-                LoadedContent.Media(file.url)
-            }
+                title.endsWith(".mp4", ignoreCase = true) -> LoadedContent.Media(mediaSource(file))
             isCodeFile(title, mimeType) -> {
-                val local = download(file, MoodleFileUrlBuilder.extractExtension(title) ?: "txt", onProgress)
+                val local = fetch(file, onProgress)
                 if (local.length() > MAX_CODE_VIEW_BYTES) {
                     LoadedContent.External(local, mimeType.ifBlank { "text/plain" })
                 } else {
                     LoadedContent.Code(file = local, content = local.readText())
                 }
             }
-            else -> {
-                val ext = MoodleFileUrlBuilder.extractExtension(title) ?: "tmp"
-                val local = download(file, ext, onProgress)
-                LoadedContent.External(local, resolveMimeType(file))
-            }
+            else -> LoadedContent.External(fetch(file, onProgress), resolveMimeType(file))
         }
+    }
+
+    /** Audio and video play from the device when they are there, and are otherwise streamed without keeping a copy. */
+    private suspend fun mediaSource(file: ViewerFile): MediaSource {
+        // No lock: a copy still being made must not delay playback, and one that exists is complete.
+        val local = downloadedCopy(file) ?: cachedCopy(cacheTarget(cacheName(file)))
+        if (local != null) return MediaSource.Local(local)
+        requireSession()
+        return MediaSource.Remote(file.url)
     }
 
     private suspend fun requireSession() {
         tokenProvider.getToken() ?: throw MissingTokenException()
     }
 
-    private suspend fun download(file: ViewerFile, extension: String, onProgress: ((LoadedContent.Downloading) -> Unit)?): File {
+    private suspend fun downloadedCopy(file: ViewerFile): File? {
         // By the record first: a new revision changes the URL, and so the name, of a file that is still the same.
         val downloadable = DownloadableFile.of(file.url, file.title, file.size, file.timeModified)
         downloadRepository.currentCopy(downloadable)?.let { return it }
         val localName = FileUtils.buildLocalFileName(file.title, file.url)
-        val alreadyDownloaded = File(File(application.filesDir, AppDirectories.DOWNLOADS), localName)
-        if (alreadyDownloaded.exists() && alreadyDownloaded.length() > 0) {
-            return alreadyDownloaded
-        }
+        return File(File(application.filesDir, AppDirectories.DOWNLOADS), localName).takeIf { it.exists() && it.length() > 0 }
+    }
 
-        val cacheStore = viewerCache
-        cacheStore.ensureDirectory()
-        val cacheKey = FileUtils.stableUrlHash(file.url)
-        val target = checkNotNull(cacheStore.containedFile("$cacheKey.$extension")) { "Viewer cache name escaped its directory" }
-        if (target.exists() && target.length() > 0) {
-            return target
+    /** One name for every way of asking for [file], so they share the cached copy and its lock. */
+    private fun cacheName(file: ViewerFile): String {
+        val extension = if (isPdf(file)) {
+            "pdf"
+        } else {
+            MoodleFileUrlBuilder.extractExtension(file.title) ?: if (isCodeFile(file.title, file.mimeType)) "txt" else "tmp"
         }
+        return "${FileUtils.stableUrlHash(file.url)}.$extension"
+    }
 
+    private fun cacheTarget(name: String): File =
+        checkNotNull(viewerCache.containedFile(name)) { "Viewer cache name escaped its directory" }
+
+    private fun cachedCopy(target: File): File? = target.takeIf { it.exists() && it.length() > 0 }?.also { viewerCache.touch(it) }
+
+    /** [block] with exclusive use of the cache entry [name]; the lock is forgotten once nobody waits for it. */
+    private suspend fun <T> withCacheLock(name: String, block: suspend () -> T): T {
+        val lock = synchronized(cacheLocks) { cacheLocks.getOrPut(name) { CacheLock() }.also { it.users++ } }
+        try {
+            return lock.mutex.withLock { block() }
+        } finally {
+            synchronized(cacheLocks) {
+                if (--lock.users == 0) cacheLocks.remove(name)
+            }
+        }
+    }
+
+    /** The copy of [file] on the device, downloading it into the viewer cache when there is none. */
+    private suspend fun fetch(file: ViewerFile, onProgress: ((LoadedContent.Downloading) -> Unit)?): File {
+        downloadedCopy(file)?.let { return it }
+        val name = cacheName(file)
+        return withCacheLock(name) {
+            val target = cacheTarget(name)
+            cachedCopy(target) ?: downloadToCache(file, target, onProgress)
+        }
+    }
+
+    private suspend fun downloadToCache(file: ViewerFile, target: File, onProgress: ((LoadedContent.Downloading) -> Unit)?): File {
         // Only now: a file that is already on the device opens without a session.
         requireSession()
-        cacheStore.evict()
+        val cacheStore = viewerCache
+        cacheStore.ensureDirectory()
         val part = cacheStore.partFileFor(target)
         if (part.exists()) {
             part.delete()
@@ -159,6 +212,9 @@ class FileContentRepositoryImpl @Inject constructor(
             throw e
         }
         cacheStore.commit(part, target)
+        // Only after success: a download that fails must not cost the files already cached.
+        cacheStore.evict(keep = target)
+        cacheStore.deleteStaleParts()
         return target
     }
 
@@ -212,6 +268,8 @@ class FileContentRepositoryImpl @Inject constructor(
         null
     }
 
+    private fun isPdf(file: ViewerFile): Boolean = file.mimeType == "application/pdf" || file.title.endsWith(".pdf", ignoreCase = true)
+
     private fun isCodeFile(title: String, mimeType: String): Boolean {
         if (mimeType.startsWith("text/")) return true
         val ext = MoodleFileUrlBuilder.extractExtension(title) ?: return false
@@ -229,3 +287,6 @@ class FileContentRepositoryImpl @Inject constructor(
         )
     }
 }
+
+/** The page to open at: the [saved] one while the document still has it, since a new revision may be shorter. */
+internal fun clampPage(saved: Int?, pageCount: Int): Int = (saved ?: 0).coerceIn(0, (pageCount - 1).coerceAtLeast(0))

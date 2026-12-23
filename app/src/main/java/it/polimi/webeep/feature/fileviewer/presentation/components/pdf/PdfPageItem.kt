@@ -16,9 +16,13 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -48,7 +52,8 @@ internal fun PdfPageItem(
     pageIndex: Int,
     defaultAspectRatio: Float,
     highResWidth: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    zoomRegion: RenderedRegion<Bitmap>? = null
 ) {
     val pageResult by rememberPageRender(session, pageIndex, defaultAspectRatio, highResWidth)
     val reduceMotion = LocalReduceMotion.current
@@ -61,6 +66,10 @@ internal fun PdfPageItem(
             .aspectRatio(pageResult.aspectRatio)
             .shadow(PageElevation, pageShape)
             .background(Color.White, pageShape)
+            .drawWithContent {
+                drawContent()
+                zoomRegion?.let { drawRegion(it) }
+            }
     ) {
         // Blank page -> fast render -> HD: each step fades in instead of popping.
         Crossfade(
@@ -79,6 +88,22 @@ internal fun PdfPageItem(
                 Box(Modifier.fillMaxSize())
             }
         }
+    }
+}
+
+/** Draws the sharp region over the page it was rendered from, at sub-pixel precision so that the two line up. */
+private fun DrawScope.drawRegion(rendered: RenderedRegion<Bitmap>) {
+    val rect = rendered.region.rect
+    val image = rendered.bitmap.asImageBitmap()
+    withTransform({
+        translate(left = rect.left * size.width, top = rect.top * size.height)
+        scale(
+            scaleX = (rect.right - rect.left) * size.width / image.width,
+            scaleY = (rect.bottom - rect.top) * size.height / image.height,
+            pivot = Offset.Zero
+        )
+    }) {
+        drawImage(image)
     }
 }
 

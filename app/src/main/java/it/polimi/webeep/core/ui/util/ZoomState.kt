@@ -36,6 +36,10 @@ class ZoomState(private val maxScale: Float = 5f) {
     var offset by mutableStateOf(Offset.Zero)
         private set
 
+    /** Whether fingers are on the zoomable content, moving or not. */
+    var isGestureActive by mutableStateOf(false)
+        internal set
+
     private var containerSize = IntSize.Zero
 
     val isZoomed: Boolean get() = scale > 1.01f
@@ -122,25 +126,30 @@ fun Modifier.zoomable(
             val velocity = VelocityTracker()
             velocity.addPosition(down.uptimeMillis, down.position)
             var panning = false
-            do {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                val pressed = event.changes.count { it.pressed }
-                if (pressed >= 2 || (pressed == 1 && state.isZoomed)) {
-                    val overflow = state.applyGesture(
-                        centroid = event.calculateCentroid(useCurrent = false),
-                        zoom = event.calculateZoom(),
-                        pan = event.calculatePan()
-                    )
-                    if (overflow != 0f) onVerticalOverflow?.invoke(overflow / state.scale)
-                    event.changes.forEach { change ->
-                        if (change.positionChanged()) change.consume()
+            state.isGestureActive = true
+            try {
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val pressed = event.changes.count { it.pressed }
+                    if (pressed >= 2 || (pressed == 1 && state.isZoomed)) {
+                        val overflow = state.applyGesture(
+                            centroid = event.calculateCentroid(useCurrent = false),
+                            zoom = event.calculateZoom(),
+                            pan = event.calculatePan()
+                        )
+                        if (overflow != 0f) onVerticalOverflow?.invoke(overflow / state.scale)
+                        event.changes.forEach { change ->
+                            if (change.positionChanged()) change.consume()
+                        }
+                        panning = pressed == 1
+                        event.changes.firstOrNull()?.let { velocity.addPosition(it.uptimeMillis, it.position) }
+                    } else {
+                        panning = false
                     }
-                    panning = pressed == 1
-                    event.changes.firstOrNull()?.let { velocity.addPosition(it.uptimeMillis, it.position) }
-                } else {
-                    panning = false
-                }
-            } while (event.changes.any { it.pressed })
+                } while (event.changes.any { it.pressed })
+            } finally {
+                state.isGestureActive = false
+            }
             if (panning && state.isZoomed) {
                 onVerticalFling?.invoke(velocity.calculateVelocity().y / state.scale)
             }

@@ -38,6 +38,7 @@ import it.polimi.webeep.core.ui.theme.WeBeepTheme
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
 import it.polimi.webeep.core.ui.util.rememberZoomState
 import it.polimi.webeep.core.ui.util.zoomable
+import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -47,8 +48,9 @@ private const val HINT_SCRIM_ALPHA = 0.65f
 /** Pinch-to-zoom image. Tap toggles full screen, double tap zooms. */
 @Composable
 fun ImagePreviewContent(
-    url: String,
+    file: File,
     title: String,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onToggleFullScreen: () -> Unit = {},
     onZoomedChange: (Boolean) -> Unit = {}
@@ -80,7 +82,7 @@ fun ImagePreviewContent(
             }
     ) {
         SubcomposeAsyncImage(
-            model = url,
+            model = file,
             contentDescription = title,
             modifier = Modifier
                 .fillMaxSize()
@@ -96,6 +98,8 @@ fun ImagePreviewContent(
                     icon = Icons.Outlined.BrokenImage,
                     title = stringResource(R.string.file_viewer_error_title),
                     subtitle = stringResource(R.string.file_viewer_image_error),
+                    actionLabel = stringResource(R.string.retry),
+                    onAction = onRetry,
                     modifier = Modifier.fillMaxSize()
                 )
             },

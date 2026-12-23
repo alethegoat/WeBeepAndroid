@@ -14,6 +14,9 @@ sealed interface FileViewerAction {
     /** Reload a file that failed to load. */
     data class Retry(val file: ViewerFile) : FileViewerAction
 
+    /** The PDF [file] is being read at [page] (zero-based). */
+    data class PageRead(val file: ViewerFile, val page: Int) : FileViewerAction
+
     /** Save the file into the app's downloads. */
     data class Download(val file: ViewerFile) : FileViewerAction
 

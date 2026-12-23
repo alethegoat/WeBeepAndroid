@@ -22,6 +22,7 @@ WeBeep Android is an **unofficial**, open-source client for the WeBeep (Moodle) 
 | Course list, sections, file names and metadata | Offline access and change detection | Local Room database (app-private) |
 | Files you open or download | Offline viewing | App-private internal storage (`files/downloads`) |
 | Record of downloaded and queued files (name, course, size, dates, address without token) | Resuming downloads and telling when a new version exists | Local Room database and WorkManager queue (app-private) |
+| Last page read in each PDF (a hash of the file address, and the page number; at most 100 files) | Reopening a PDF where you left it | App-private storage (`reading_positions`); erased on logout |
 | Settings (theme, language, sync frequency, whether you answered the notification offer) | Your preferences | Local DataStore |
 
 - **Login**: the Politecnico SSO page opens in your browser (Custom Tabs). The app never sees your password. The Moodle "private token" returned by SSO is discarded, not stored.
@@ -57,6 +58,7 @@ WeBeep Android è un client **non ufficiale** e open source per la piattaforma W
 | Elenco corsi, sezioni, nomi e metadati dei file | Accesso offline e rilevamento delle novità | Database Room locale (privato dell'app) |
 | File che apri o scarichi | Visualizzazione offline | Storage interno privato dell'app (`files/downloads`) |
 | Registro dei file scaricati e in coda (nome, corso, dimensione, date, indirizzo senza token) | Riprendere i download e segnalare le nuove versioni | Database Room locale e coda di WorkManager (privati dell'app) |
+| Ultima pagina letta di ogni PDF (un hash dell'indirizzo del file e il numero di pagina; al massimo 100 file) | Riaprire un PDF dove eri arrivato | Storage privato dell'app (`reading_positions`); cancellata al logout |
 | Impostazioni (tema, lingua, frequenza di sync, se hai risposto alla proposta di notifiche) | Le tue preferenze | DataStore locale |
 
 - **Login**: la pagina SSO del Politecnico si apre nel browser (Custom Tabs). L'app non vede mai la tua password. Il "private token" Moodle restituito dall'SSO viene scartato, non salvato.

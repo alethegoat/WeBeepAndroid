@@ -26,6 +26,15 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="cieid" />
         </intent>
+        <!-- Apps that open files: the viewer checks there is one before showing the chooser. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="*/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="content" android:mimeType="*/*" />
+        </intent>
     </queries>
 
     <application

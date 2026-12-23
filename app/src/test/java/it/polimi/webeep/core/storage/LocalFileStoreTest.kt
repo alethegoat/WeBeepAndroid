@@ -138,4 +138,35 @@ class LocalFileStoreTest {
 
         assertEquals(listOf("b.pdf.part", "b.pdf.part.etag"), directory.list()!!.sorted())
     }
+
+    @Test
+    fun `touch makes a file the last to be evicted`() {
+        val store = store(maxBytes = 100L)
+        val used = File(directory, "used").write(60, modified = 1_000L)
+        val other = File(directory, "other").write(60, modified = 2_000L)
+
+        store.touch(used)
+        store.evict()
+
+        assertTrue(used.exists())
+        assertFalse(other.exists())
+    }
+
+    @Test
+    fun `stale partial files go and recent or finished ones stay`() {
+        val store = store()
+        val now = System.currentTimeMillis()
+        val twoDaysAgo = now - 2L * 24L * 60L * 60L * 1000L
+        val abandoned = File(directory, "a.pdf.part").write(5, modified = twoDaysAgo)
+        val validator = File(directory, "a.pdf.part.etag").write(5, modified = twoDaysAgo)
+        val running = File(directory, "b.pdf.part").write(5, modified = now)
+        val finished = File(directory, "c.pdf").write(5, modified = twoDaysAgo)
+
+        store.deleteStaleParts()
+
+        assertFalse(abandoned.exists())
+        assertFalse(validator.exists())
+        assertTrue(running.exists())
+        assertTrue(finished.exists())
+    }
 }

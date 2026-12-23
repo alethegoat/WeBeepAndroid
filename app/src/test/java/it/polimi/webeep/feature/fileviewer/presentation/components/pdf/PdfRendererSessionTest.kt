@@ -29,6 +29,7 @@ class PdfRendererSessionTest {
 
         assertNull(session.fastPage(0))
         assertNull(session.highResPage(0, 1000))
+        assertNull(session.region(0, PageRect(0f, 0f, 1f, 1f), 100, 100))
         assertNull(session.cachedFast(0))
         assertNull(session.cachedHighRes(0))
     }

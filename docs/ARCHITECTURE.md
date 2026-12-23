@@ -22,7 +22,7 @@ All paths are relative to `app/src/main/java/it/polimi/webeep`.
 | `feature/dashboard` | Course list, search and filters, profile header. |
 | `feature/course` | Course sections, modules and files; `CourseContentMapper`. |
 | `feature/download` | Downloads to private storage: `DownloadWorker`, `FileDownloader`, `DownloadStorage`, and the storage screen. |
-| `feature/fileviewer` | PDF, media, image and code viewers. |
+| `feature/fileviewer` | PDF, media, image and code viewers; the last page read of each PDF. |
 | `feature/settings` | Theme, language, sync frequency, Wi-Fi only, logout. |
 | `feature/sync` | `CourseSyncWorker`, scheduling, change detection, notifications, `SyncState`. |
 | `navigation` | `Routes.kt`, `NavGraph.kt`, `NavTransitions.kt`, `NavigationCallbacks.kt`. |
@@ -53,7 +53,7 @@ flowchart LR
 - `presentation` never imports another feature's `data`. `domain` never imports `core/ui`.
 - `data` talks to `core/network`, `core/database` and `core/datastore`. Repository interfaces live in `domain`; implementations are bound in `feature/<x>/di`.
 - Features may use another feature's `domain` types. Current links: `course` to `download`; `fileviewer` to `course` and `download`; `auth` and `settings` to `sync`; `settings` to `auth` and `download`; `sync` to `course`, `dashboard` and `settings`; `dashboard` to `settings` and `sync`.
-- `core/session` is the exception that points the other way: `SessionExpiryHandler` uses `AuthRepository`, and `SessionDataCleanerImpl` uses the download and sync repositories, because logout must wipe all of them.
+- `core/session` is the exception that points the other way: `SessionExpiryHandler` uses `AuthRepository`, and `SessionDataCleanerImpl` uses the download, sync and reading position repositories, because logout must wipe all of them.
 - `navigation` is the only place that knows every feature's destination.
 
 ## Data flow
@@ -94,6 +94,8 @@ Details:
 5. After the refresh, an empty cache is reported as an empty list. `emitEmptyAfterError` controls whether that also follows an error (the course detail needs a final "loaded" state; the dashboard does not).
 
 Offline, the refresh is skipped. The cache is shown as is. `SyncCoursesUseCase` (pull-to-refresh) is the opposite: it fails fast with `DataError.Network` when offline. Downloaded files and the viewer cache are plain files in app-private storage, so they open without a network.
+
+The file viewer looks for every type of file in the downloads first, then in its cache, and only then on the network, which is the only step that needs a session. Audio and video without a local copy are streamed and not cached. The cache (80 MB) is trimmed after a successful download, least recently used first. One mutex per cache entry keeps the page and "share" from downloading the same file twice. The last page of each PDF is in its own DataStore file, `reading_positions`, keyed by a hash of the download key. While a PDF is zoomed and still, the visible part of each page is rendered again at screen resolution (`PdfRegionGeometry.kt`, `PdfZoomRegions.kt`).
 
 Room is the source of truth. Its schema version is 6 (`WeBeepDatabase`). Migrations are in `DatabaseMigrations.ALL`. Release builds fall back to a destructive reset only on downgrade; debug builds also reset on a missing migration (`core/di/DatabaseModule.kt`).
 
@@ -167,8 +169,9 @@ The user-facing summary is in the README [Security model](../README.md#security-
   1. `clearAllTables()` (Room)
   2. `DownloadRepository.clearAll()` (cancels the download work, deletes files and records, prunes finished work)
   3. `SyncStateRepository.clear()`
-  4. cancel sync notifications
-  5. HTTP cache (`Cache.evictAll`), viewer cache directory, Coil memory and disk caches
+  4. `ReadingPositionRepository.clear()`
+  5. cancel sync notifications
+  6. HTTP cache (`Cache.evictAll`), viewer cache directory, Coil memory and disk caches
 
   Each step is isolated so one failure leaves the others running.
 

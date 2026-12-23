@@ -50,6 +50,22 @@ class LocalFileStore(val directory: File, private val maxBytes: Long = Long.MAX_
         }
     }
 
+    /** Marks [file] as just used, which makes it the last one [evict] would delete. */
+    fun touch(file: File) {
+        file.setLastModified(System.currentTimeMillis())
+    }
+
+    /**
+     * Deletes the unfinished files nothing has written to for a day, which is what a killed process leaves behind. A
+     * running transfer keeps its file recent. Only for stores whose transfers are not resumed later.
+     */
+    fun deleteStaleParts() {
+        val oldest = System.currentTimeMillis() - STALE_PART_MILLIS
+        directory.listFiles().orEmpty()
+            .filter { isUnfinished(it) && it.lastModified() < oldest }
+            .forEach { it.delete() }
+    }
+
     /**
      * Deletes the oldest files until the directory fits the budget; never touches [keep], unfinished parts or their
      * validators. Returns the deleted files.
@@ -79,6 +95,7 @@ class LocalFileStore(val directory: File, private val maxBytes: Long = Long.MAX_
     /** Names of the files that sit next to a finished one. */
     companion object {
         private const val PART_SUFFIX = ".part"
+        private const val STALE_PART_MILLIS = 24L * 60L * 60L * 1000L
 
         /** Suffix of the validator kept next to a partial file. */
         const val ETAG_SUFFIX = "$PART_SUFFIX.etag"

@@ -11,19 +11,31 @@ import it.polimi.webeep.core.common.MoodleException
 import it.polimi.webeep.core.datastore.TokenProvider
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.feature.fileviewer.data.FileContentRepositoryImpl
+import it.polimi.webeep.feature.fileviewer.data.clampPage
 import it.polimi.webeep.feature.fileviewer.domain.LoadedContent
+import it.polimi.webeep.feature.fileviewer.domain.MediaSource
 import it.polimi.webeep.feature.fileviewer.domain.ViewerFile
 import it.polimi.webeep.util.fakes.FakeDownloadRepository
+import it.polimi.webeep.util.fakes.FakeReadingPositionRepository
 import java.io.File
+import java.io.RandomAccessFile
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -40,6 +52,8 @@ class FileContentRepositoryImplTest {
     private lateinit var filesDir: File
     private val tokenProvider = mockk<TokenProvider>()
     private val downloads = FakeDownloadRepository()
+    private val positions = FakeReadingPositionRepository()
+    private lateinit var viewerCache: File
 
     @Before
     fun setup() {
@@ -51,7 +65,8 @@ class FileContentRepositoryImplTest {
         val cache = tmp.newFolder("cache")
         every { application.filesDir } returns filesDir
         every { application.cacheDir } returns cache
-        loader = FileContentRepositoryImpl(tokenProvider, OkHttpClient(), application, downloads, UnconfinedTestDispatcher())
+        viewerCache = File(cache, AppDirectories.VIEWER_CACHE)
+        loader = FileContentRepositoryImpl(tokenProvider, OkHttpClient(), application, downloads, positions, UnconfinedTestDispatcher())
     }
 
     @After
@@ -105,7 +120,8 @@ class FileContentRepositoryImplTest {
         val application = mockk<Application>()
         every { application.filesDir } returns tmp.newFolder("files2")
         every { application.cacheDir } returns tmp.newFolder("cache2")
-        val noSession = FileContentRepositoryImpl(tokenProvider, OkHttpClient(), application, downloads, UnconfinedTestDispatcher())
+        val noSession =
+            FileContentRepositoryImpl(tokenProvider, OkHttpClient(), application, downloads, positions, UnconfinedTestDispatcher())
 
         val last = noSession.load(file("notes.txt", "text/plain")).toList().last()
 
@@ -156,7 +172,8 @@ class FileContentRepositoryImplTest {
         val application = mockk<Application>()
         every { application.filesDir } returns tmp.newFolder("files3")
         every { application.cacheDir } returns tmp.newFolder("cache3")
-        val expired = FileContentRepositoryImpl(tokenProvider, OkHttpClient(), application, downloads, UnconfinedTestDispatcher())
+        val expired =
+            FileContentRepositoryImpl(tokenProvider, OkHttpClient(), application, downloads, positions, UnconfinedTestDispatcher())
 
         val last = expired.load(file("notes.txt", "text/plain")).toList().last()
 
@@ -177,4 +194,177 @@ class FileContentRepositoryImplTest {
         title = name,
         mimeType = mime
     )
+
+    @Test
+    fun `every type opens from the downloaded copy with no session and no network`() = runTest {
+        coEvery { tokenProvider.getToken() } returns null
+        val cases = listOf("photo.png" to "image/png", "clip.mp4" to "video/mp4", "talk.mp3" to "audio/mpeg")
+        val saved = cases.map { (name, mime) -> download(file(name, mime), "bytes of $name") to file(name, mime) }
+        server.shutdown()
+
+        val states = saved.map { (_, file) -> loader.load(file).toList().last() }
+
+        assertEquals(LoadedContent.Image(saved[0].first), states[0])
+        assertEquals(LoadedContent.Media(MediaSource.Local(saved[1].first)), states[1])
+        assertEquals(LoadedContent.Media(MediaSource.Local(saved[2].first)), states[2])
+        val zip = file("notes.zip", "application/zip")
+        val copy = download(zip, "zip")
+        assertEquals(LoadedContent.External(copy, "application/zip"), loader.load(zip).toList().last())
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `an image is cached and then reused without network or session`() = runTest {
+        server.enqueue(MockResponse().setHeader("Content-Type", "image/png").setBody("pixels"))
+        val image = file("photo.png", "image/png")
+
+        val first = loader.load(image).toList().last() as LoadedContent.Image
+        coEvery { tokenProvider.getToken() } returns null
+        val second = loader.load(image).toList().last()
+
+        assertEquals("pixels", first.file.readText())
+        assertEquals(first, second)
+        assertEquals(first.file, loader.localCopy(image))
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `media without a copy is streamed and nothing is cached`() = runTest {
+        val video = file("lesson.mp4", "video/mp4")
+
+        val last = loader.load(video).toList().last()
+
+        assertEquals(LoadedContent.Media(MediaSource.Remote(video.url)), last)
+        assertEquals(0, server.requestCount)
+        assertTrue(viewerCache.listFiles().isNullOrEmpty())
+    }
+
+    @Test
+    fun `discarding the cached copy makes the next load fetch it again`() = runTest {
+        server.enqueue(MockResponse().setHeader("Content-Type", "image/png").setBody("broken"))
+        server.enqueue(MockResponse().setHeader("Content-Type", "image/png").setBody("fixed"))
+        val image = file("photo.png", "image/png")
+        loader.load(image).toList()
+
+        loader.discardCached(image)
+        val again = loader.load(image).toList().last() as LoadedContent.Image
+
+        assertEquals("fixed", again.file.readText())
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun `discarding never removes a download`() = runTest {
+        val image = file("photo.png", "image/png")
+        val saved = download(image, "mine")
+
+        loader.discardCached(image)
+
+        assertEquals("mine", saved.readText())
+    }
+
+    @Test
+    fun `asking twice at once for a file makes one request`() = runTest {
+        val gate = CountDownLatch(1)
+        server.dispatcher = gated(gate)
+        val zip = file("archive.zip", "application/zip")
+
+        val page = async { loader.load(zip).toList().last() as LoadedContent.External }
+        val share = async { loader.localCopy(zip) }
+        runCurrent()
+        gate.countDown()
+
+        assertEquals(page.await().file, share.await())
+        assertEquals("body 1", share.await().readText())
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `cancelling one of two callers does not break the other`() = runTest {
+        val gate = CountDownLatch(1)
+        server.dispatcher = gated(gate)
+        val zip = file("archive.zip", "application/zip")
+
+        val first = async { loader.localCopy(zip) }
+        val second = async { loader.localCopy(zip) }
+        runCurrent()
+        server.takeRequest()
+        first.cancel()
+        gate.countDown()
+
+        assertTrue(second.await().readText().startsWith("body"))
+        assertTrue(first.isCancelled)
+        assertTrue(viewerCache.listFiles()!!.none { it.name.endsWith(".part") })
+    }
+
+    @Test
+    fun `eviction runs after the download and spares what was used last`() = runTest {
+        server.enqueue(MockResponse().setHeader("Content-Type", "application/zip").setBody("a"))
+        server.enqueue(MockResponse().setHeader("Content-Type", "application/zip").setBody("d"))
+        val old = file("a.zip", "application/zip")
+        val first = loader.localCopy(old)
+        first.setLastModified(1_000L)
+        val unused = sparse("unused", megabytes = 50, modified = 2_000L)
+        val other = sparse("other", megabytes = 40, modified = 3_000L)
+
+        loader.localCopy(old)
+        val added = loader.localCopy(file("d.zip", "application/zip"))
+
+        assertFalse(unused.exists())
+        assertTrue(first.exists() && other.exists() && added.exists())
+    }
+
+    @Test
+    fun `a failed download evicts nothing`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(500))
+        viewerCache.mkdirs()
+        val big = sparse("big", megabytes = 90, modified = 1_000L)
+
+        val last = loader.load(file("notes.txt", "text/plain")).toList().last()
+
+        assertTrue(last is LoadedContent.Failed)
+        assertTrue(big.exists())
+    }
+
+    @Test
+    fun `old partial files are removed after a download`() = runTest {
+        server.enqueue(MockResponse().setHeader("Content-Type", "application/zip").setBody("a"))
+        viewerCache.mkdirs()
+        val abandoned = sparse("gone.zip.part", megabytes = 1, modified = 1_000L)
+        val running = sparse("busy.zip.part", megabytes = 1, modified = System.currentTimeMillis())
+
+        loader.localCopy(file("a.zip", "application/zip"))
+
+        assertFalse(abandoned.exists())
+        assertTrue(running.exists())
+    }
+
+    @Test
+    fun `the saved page is kept inside the document`() {
+        assertEquals(0, clampPage(null, 10))
+        assertEquals(4, clampPage(4, 10))
+        assertEquals(2, clampPage(7, 3))
+        assertEquals(0, clampPage(7, 0))
+    }
+
+    private fun download(file: ViewerFile, content: String): File = tmp.newFile("saved-${file.title}").apply {
+        writeText(content)
+        downloads.files[DownloadableFile.of(file.url, file.title).key] = this
+    }
+
+    /** Holds every answer until [gate] opens, so that callers overlap. */
+    private fun gated(gate: CountDownLatch) = object : Dispatcher() {
+        private val served = AtomicInteger()
+
+        override fun dispatch(request: RecordedRequest): MockResponse {
+            val number = served.incrementAndGet()
+            gate.await(10, TimeUnit.SECONDS)
+            return MockResponse().setHeader("Content-Type", "application/zip").setBody("body $number")
+        }
+    }
+
+    private fun sparse(name: String, megabytes: Int, modified: Long): File = File(viewerCache, name).apply {
+        RandomAccessFile(this, "rw").use { it.setLength(megabytes * 1024L * 1024L) }
+        setLastModified(modified)
+    }
 }

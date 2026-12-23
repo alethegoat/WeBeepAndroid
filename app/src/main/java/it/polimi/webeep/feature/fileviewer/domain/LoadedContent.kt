@@ -8,14 +8,14 @@ sealed interface LoadedContent {
     /** Download in progress; [totalBytes] is `null` when the size is unknown. */
     data class Downloading(val bytesRead: Long, val totalBytes: Long?) : LoadedContent
 
-    /** Image streamed from [url]. */
-    data class Image(val url: String) : LoadedContent
+    /** Image saved in [file]. */
+    data class Image(val file: File) : LoadedContent
 
-    /** PDF saved in [file] and verified readable, with [pageCount] pages. */
-    data class Pdf(val file: File, val pageCount: Int) : LoadedContent
+    /** PDF saved in [file] and verified readable, with [pageCount] pages, to be opened at [initialPage] (zero-based). */
+    data class Pdf(val file: File, val pageCount: Int, val initialPage: Int = 0) : LoadedContent
 
-    /** Audio or video streamed from [url]. */
-    data class Media(val url: String) : LoadedContent
+    /** Audio or video played from [source]. */
+    data class Media(val source: MediaSource) : LoadedContent
 
     /** Text file small enough to show inline as [content]. */
     data class Code(val file: File, val content: String) : LoadedContent

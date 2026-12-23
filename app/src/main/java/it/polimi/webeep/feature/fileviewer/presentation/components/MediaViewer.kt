@@ -41,11 +41,13 @@ import it.polimi.webeep.R
 import it.polimi.webeep.core.network.MoodleFileUrlBuilder
 import it.polimi.webeep.core.ui.components.EmptyStateView
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
+import it.polimi.webeep.feature.fileviewer.domain.MediaSource
 import okhttp3.Call
 
+/** Plays [source]. [url] is the file's Moodle address, which identifies it wherever it is played from. */
 @OptIn(UnstableApi::class)
 @Composable
-fun MediaViewer(url: String, callFactory: Call.Factory, modifier: Modifier = Modifier, isCurrentPage: Boolean = true) {
+fun MediaViewer(url: String, source: MediaSource, callFactory: Call.Factory, modifier: Modifier = Modifier, isCurrentPage: Boolean = true) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -62,7 +64,7 @@ fun MediaViewer(url: String, callFactory: Call.Factory, modifier: Modifier = Mod
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .build()
             .apply {
-                setMediaItem(MediaItem.fromUri(Uri.parse(MoodleFileUrlBuilder.stripAuthFromUrl(url))), resume.positionMs)
+                setMediaItem(MediaItem.fromUri(source.toUri()), resume.positionMs)
                 addListener(object : Player.Listener {
                     override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                         hasError = true
@@ -143,6 +145,11 @@ fun MediaViewer(url: String, callFactory: Call.Factory, modifier: Modifier = Mod
             MediaErrorState(url = url, modifier = Modifier.fillMaxSize())
         }
     }
+}
+
+private fun MediaSource.toUri(): Uri = when (this) {
+    is MediaSource.Local -> Uri.fromFile(file)
+    is MediaSource.Remote -> Uri.parse(MoodleFileUrlBuilder.stripAuthFromUrl(url))
 }
 
 private fun isForeground(lifecycleOwner: LifecycleOwner) = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
