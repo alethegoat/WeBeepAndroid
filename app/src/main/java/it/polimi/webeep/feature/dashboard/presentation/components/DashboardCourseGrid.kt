@@ -74,7 +74,10 @@ fun DashboardCourseGrid(
                     searchQuery = state.searchQuery,
                     onSearchQueryChange = { onAction(DashboardAction.SearchQueryChange(it)) },
                     courseFilter = state.filter,
-                    onFilterChange = { onAction(DashboardAction.FilterChange(it)) }
+                    onFilterChange = { onAction(DashboardAction.FilterChange(it)) },
+                    showNotificationPrompt = state.showNotificationPrompt,
+                    onEnableNotifications = { onAction(DashboardAction.EnableNotifications) },
+                    onDismissNotificationPrompt = { onAction(DashboardAction.DismissNotificationPrompt) }
                 )
             }
             if (content.visibleCourses.isEmpty()) {

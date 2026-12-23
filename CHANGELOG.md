@@ -23,10 +23,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Colours are easier to read, especially in the light theme, the dark theme stays in the same blue family, and the system's high-contrast setting is honoured (Android 14+).
 - Larger, bolder headings and a background glow that looks the same on every screen size.
 - When WeBeep rejects the token you stay in the app with cached courses and downloads and can sign in again from a banner; data is erased only on logout or when a different user signs in.
+- Notifications are asked for after signing in, with an explanation; the settings show whether they are on.
+- "Check now" starts at once, on any network and with a low battery.
 
 ### Fixed
 
 - A download interrupted by closing the app or losing the connection is no longer lost.
+- A background check that cannot refresh the course list tries again instead of ending as done.
 - Downloaded images, audio and video open without a connection.
 - A failed share or "open with" shows a message instead of doing nothing.
 - Course materials are listed in the order set by the teacher instead of by internal id; courses already cached are reordered the next time they are refreshed.

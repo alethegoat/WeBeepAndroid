@@ -25,6 +25,7 @@ class SettingsRepositoryImpl @Inject constructor(private val dataStore: DataStor
     private val dynamicColorKey = booleanPreferencesKey("dynamic_color_preference")
     private val wifiOnlySyncKey = booleanPreferencesKey("wifi_only_sync")
     private val syncFrequencyKey = stringPreferencesKey("sync_frequency")
+    private val notificationPromptAnsweredKey = booleanPreferencesKey("notification_prompt_answered")
 
     override val themePreference: Flow<ThemePreference> = dataStore.data.map { preferences ->
         val raw = preferences[themeKey]
@@ -42,6 +43,10 @@ class SettingsRepositoryImpl @Inject constructor(private val dataStore: DataStor
     override val syncFrequency: Flow<SyncFrequency> = dataStore.data.map { preferences ->
         val raw = preferences[syncFrequencyKey]
         SyncFrequency.entries.firstOrNull { it.name == raw } ?: SyncFrequency.DEFAULT
+    }
+
+    override val notificationPromptAnswered: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[notificationPromptAnsweredKey] ?: false
     }
 
     override suspend fun setThemePreference(theme: ThemePreference) {
@@ -65,6 +70,12 @@ class SettingsRepositoryImpl @Inject constructor(private val dataStore: DataStor
     override suspend fun setSyncFrequency(frequency: SyncFrequency) {
         dataStore.edit { preferences ->
             preferences[syncFrequencyKey] = frequency.name
+        }
+    }
+
+    override suspend fun setNotificationPromptAnswered() {
+        dataStore.edit { preferences ->
+            preferences[notificationPromptAnsweredKey] = true
         }
     }
 }

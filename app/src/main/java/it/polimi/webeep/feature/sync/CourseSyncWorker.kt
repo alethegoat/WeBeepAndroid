@@ -13,7 +13,6 @@ import it.polimi.webeep.core.common.resourceOf
 import it.polimi.webeep.core.datastore.SessionState
 import it.polimi.webeep.core.datastore.TokenProvider
 import it.polimi.webeep.feature.course.domain.CourseRepository
-import it.polimi.webeep.feature.course.domain.model.Section
 import it.polimi.webeep.feature.dashboard.domain.DashboardRepository
 import it.polimi.webeep.feature.dashboard.domain.model.Course
 import it.polimi.webeep.feature.sync.domain.CourseSyncOrder
@@ -22,22 +21,31 @@ import it.polimi.webeep.feature.sync.domain.PendingChanges
 import it.polimi.webeep.feature.sync.domain.SyncNotifications
 import it.polimi.webeep.feature.sync.domain.SyncStateRepository
 import it.polimi.webeep.feature.sync.domain.model.CourseChanges
+import it.polimi.webeep.feature.sync.domain.model.FileEntry
+import java.util.Queue
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 
 // The FQN is persisted in WorkManager's queue: moving or renaming this class breaks jobs already enqueued on installed apps.
 /**
  * Background sync: refreshes the course list and every course's content, diffs it against the stored snapshot and
  * records the changes for [SyncNotifications] to deliver.
  *
- * Stops with a failure when logged out; retries only when nothing could be synced, since a partial run is picked up by the next one.
+ * What a run fetched is written once, at its end, also when the run is stopped halfway.
+ *
+ * Stops with a failure when logged out. Retries, up to [MAX_ATTEMPTS] attempts, when the course list cannot be refreshed or
+ * no course could be synced; a partial run is picked up by the next one.
  */
 @HiltWorker
 class CourseSyncWorker @AssistedInject constructor(
@@ -50,11 +58,8 @@ class CourseSyncWorker @AssistedInject constructor(
     private val notifications: SyncNotifications
 ) : CoroutineWorker(appContext, workerParams) {
 
-    /** Outcome of fetching every course: how many succeeded and whether any failed. */
-    private class RunStats {
-        val synced = AtomicInteger(0)
-        val hasErrors = AtomicBoolean(false)
-    }
+    /** A course as this run fetched it; [fallback] stands in for courses synced before snapshots existed. */
+    private class FetchedCourse(val id: Int, val name: String, val fallback: List<FileEntry>?, val snapshot: List<FileEntry>)
 
     override suspend fun doWork(): Result {
         Log.d(TAG, "Worker started")
@@ -63,7 +68,7 @@ class CourseSyncWorker @AssistedInject constructor(
             return Result.failure()
         }
 
-        val outcome = resourceOf { syncAllCourses() }
+        val outcome = resourceOf { runLock.withLock { syncAllCourses() } }
         // Retrying cannot help without a new login. Later runs find no token above, so this is said once.
         if (tokenProvider.sessionState.value == SessionState.EXPIRED) {
             notifications.notifySessionExpired()
@@ -74,88 +79,103 @@ class CourseSyncWorker @AssistedInject constructor(
             is Resource.Success -> outcome.data
             is Resource.Error -> {
                 Log.e(TAG, "Fatal worker error type=${outcome.throwable?.let { it::class.simpleName }}")
-                Result.retry()
+                retryOrFail()
             }
         }
     }
+
+    // Capped: a one-off check that keeps failing would otherwise look queued for hours. For the periodic work a failure
+    // only ends the current period.
+    private fun retryOrFail(): Result = if (runAttemptCount + 1 < MAX_ATTEMPTS) Result.retry() else Result.failure()
 
     // Unexpected failures bubble up to doWork, which turns them into a retry.
     private suspend fun syncAllCourses(): Result {
         // Changes found by a run that was stopped before notifying.
         notifications.deliverPending()
 
-        val courses = refreshCourseList()
+        // Going on with the old list would miss new courses and still look like a successful check.
+        val refreshed = dashboardRepository.syncCourses()
+        if (refreshed is Resource.Error) {
+            Log.e(TAG, "Course list refresh failed type=${refreshed.throwable?.let { it::class.simpleName }}")
+            return retryOrFail()
+        }
+
+        val courses = cachedCourses()
         if (courses.isEmpty()) {
             Log.d(TAG, "No local courses. Stopping worker.")
             return Result.success()
         }
 
-        val stats = syncCourses(courses)
-        recordRun(courses, stats)
+        val fetched = ConcurrentLinkedQueue<FetchedCourse>()
+        val hasErrors = AtomicBoolean(false)
+        try {
+            fetchCourses(courses, fetched, hasErrors)
+        } finally {
+            // A stopped run keeps what it already fetched.
+            withContext(NonCancellable) { recordRun(courses, fetched.toList()) }
+        }
         notifications.deliverPending()
 
         // Avoid retry loops: partial success is enough since the next
         // periodic run will pick up the rest. Retry only when nothing synced.
-        return if (stats.hasErrors.get() && stats.synced.get() == 0) Result.retry() else Result.success()
+        return if (hasErrors.get() && fetched.isEmpty()) retryOrFail() else Result.success()
     }
 
-    private suspend fun refreshCourseList(): List<Course> {
-        dashboardRepository.syncCourses()
+    private suspend fun cachedCourses(): List<Course> {
         val cached = dashboardRepository.getCoursesFromCache().firstOrNull().orEmpty()
         return cached.sortedWith(CourseSyncOrder.currentFirst(System.currentTimeMillis() / MILLIS_PER_SECOND))
     }
 
-    private suspend fun syncCourses(courses: List<Course>): RunStats {
-        val stats = RunStats()
+    private suspend fun fetchCourses(courses: List<Course>, fetched: Queue<FetchedCourse>, hasErrors: AtomicBoolean) {
         val semaphore = Semaphore(MAX_CONCURRENT_COURSE_SYNCS)
         supervisorScope {
             courses.map { course ->
-                async { semaphore.withPermit { syncCourse(course, stats) } }
+                async { semaphore.withPermit { fetchCourse(course, fetched, hasErrors) } }
             }.awaitAll()
         }
-        return stats
     }
 
-    private suspend fun syncCourse(course: Course, stats: RunStats) {
-        val synced = resourceOf {
+    private suspend fun fetchCourse(course: Course, fetched: Queue<FetchedCourse>, hasErrors: AtomicBoolean) {
+        val outcome = resourceOf {
+            // Read before the fetch, which overwrites the cache.
             val cached = courseRepository.getCachedCourseContents(course.id).first()
             val current = courseRepository.getCourseContents(course.id).getOrThrow()
-            stats.synced.incrementAndGet()
-
-            recordSnapshot(course.id, course.fullname, cached, current)
+            fetched += FetchedCourse(
+                id = course.id,
+                name = course.fullname,
+                fallback = cached.takeIf { it.isNotEmpty() }?.let(FileChangeDetector::snapshot),
+                snapshot = FileChangeDetector.snapshot(current)
+            )
         }
-        if (synced is Resource.Error) {
-            Log.e(TAG, "Sync error course=${course.id} type=${synced.throwable?.let { it::class.simpleName }}")
-            stats.hasErrors.set(true)
-        }
-    }
-
-    /** Forgets snapshots of courses the user left and stamps the check time if anything was fetched. */
-    private suspend fun recordRun(courses: List<Course>, stats: RunStats) {
-        val enrolledIds = courses.map { it.id }.toSet()
-        val checkedAt = System.currentTimeMillis()
-        syncState.update { state ->
-            state.copy(
-                snapshots = state.snapshots.filterKeys { it in enrolledIds },
-                lastCheckAt = if (stats.synced.get() > 0) checkedAt else state.lastCheckAt
-            ) to Unit
+        if (outcome is Resource.Error) {
+            Log.e(TAG, "Sync error course=${course.id} type=${outcome.throwable?.let { it::class.simpleName }}")
+            hasErrors.set(true)
         }
     }
 
     /**
-     * Diffs against the snapshot of the previous background sync and stores the new one, together
-     * with the changes to notify. The content cache is only a fallback for courses synced before
-     * snapshots existed.
+     * Stores the new snapshots together with the changes to notify, forgets the courses the user left and stamps the check
+     * time if anything was fetched. Changes are detected against the state as it is now, not as it was when the run started.
      */
-    private suspend fun recordSnapshot(courseId: Int, courseName: String, cached: List<Section>, current: List<Section>) {
-        val snapshot = FileChangeDetector.snapshot(current)
+    private suspend fun recordRun(courses: List<Course>, fetched: List<FetchedCourse>) {
+        val enrolledIds = courses.map { it.id }.toSet()
+        val checkedAt = System.currentTimeMillis()
         syncState.update { state ->
-            val baseline = state.snapshots[courseId]
-                ?: cached.takeIf { it.isNotEmpty() }?.let(FileChangeDetector::snapshot)
-            val changes = CourseChanges(courseId, courseName, FileChangeDetector.detect(baseline, snapshot))
+            // Logging out stops this run, which still gets here: what it fetched must not come back after the wipe.
+            if (tokenProvider.sessionState.value == SessionState.LOGGED_OUT) return@update state to Unit
+
+            val snapshots = state.snapshots.toMutableMap()
+            var undelivered = state.undelivered
+            fetched.forEach { course ->
+                val baseline = state.snapshots[course.id] ?: course.fallback
+                val changes = CourseChanges(course.id, course.name, FileChangeDetector.detect(baseline, course.snapshot))
+                snapshots[course.id] = course.snapshot
+                undelivered = PendingChanges.append(undelivered, changes)
+            }
             state.copy(
-                snapshots = state.snapshots + (courseId to snapshot),
-                undelivered = PendingChanges.append(state.undelivered, changes)
+                snapshots = snapshots.filterKeys { it in enrolledIds },
+                undelivered = undelivered,
+                lastCheckAt = if (fetched.isNotEmpty()) checkedAt else state.lastCheckAt
             ) to Unit
         }
     }
@@ -164,5 +184,12 @@ class CourseSyncWorker @AssistedInject constructor(
         const val TAG = "CourseSyncWorker"
         const val MAX_CONCURRENT_COURSE_SYNCS = 2
         const val MILLIS_PER_SECOND = 1000L
+        const val MAX_ATTEMPTS = 5
+
+        /**
+         * The periodic and the one-off work can overlap. One at a time: a slow run would otherwise store contents older than
+         * those of the other, and the next one would report the same file again.
+         */
+        val runLock = Mutex()
     }
 }

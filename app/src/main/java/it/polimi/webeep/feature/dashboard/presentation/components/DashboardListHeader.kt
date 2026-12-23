@@ -49,6 +49,9 @@ fun DashboardListHeader(
     onSearchQueryChange: (String) -> Unit,
     courseFilter: CourseFilter,
     onFilterChange: (CourseFilter) -> Unit,
+    showNotificationPrompt: Boolean,
+    onEnableNotifications: () -> Unit,
+    onDismissNotificationPrompt: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     // Spans the whole grid row, but search and filters stay compact on tablets.
@@ -73,6 +76,10 @@ fun DashboardListHeader(
             onSelect = onFilterChange,
             modifier = Modifier.padding(vertical = WeBeepSpacing.xs)
         )
+
+        if (showNotificationPrompt) {
+            NotificationPromptCard(onEnable = onEnableNotifications, onDismiss = onDismissNotificationPrompt)
+        }
     }
 }
 

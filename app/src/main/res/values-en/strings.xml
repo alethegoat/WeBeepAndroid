@@ -69,9 +69,9 @@
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_dynamic_colors_title">Dynamic colors</string>
     <string name="settings_dynamic_colors_subtitle">Use system colors (on Android 12+)</string>
-    <string name="settings_section_sync">Sync (Offline)</string>
-    <string name="settings_wifi_only_title">Download on Wi-Fi only</string>
-    <string name="settings_wifi_only_subtitle">Save mobile data by limiting downloads</string>
+    <string name="settings_section_sync">Automatic check</string>
+    <string name="settings_wifi_only_title">Check only on Wi-Fi</string>
+    <string name="settings_wifi_only_subtitle">Automatic checks do not use mobile data</string>
     <string name="settings_section_account">Account</string>
     
     <string name="settings_theme_system">System</string>
@@ -98,6 +98,13 @@
     <string name="settings_check_started">Checking…</string>
     <string name="settings_check_queued">Queued: starts as soon as a connection is available</string>
     <string name="settings_check_now">Check now</string>
+    <string name="settings_notifications_title">Notifications</string>
+    <string name="settings_notifications_on">On</string>
+    <string name="settings_notifications_off">Off: tap to turn them on</string>
+    <string name="notification_prompt_title">Know when files are added</string>
+    <string name="notification_prompt_body">We notify you when a teacher adds or updates a file.</string>
+    <string name="notification_prompt_enable">Turn on</string>
+    <string name="notification_prompt_dismiss">Not now</string>
     <string name="sync_channel_name">New WeBeep Documents</string>
     <string name="sync_channel_desc">Notifications for new or updated files in courses</string>
     <string name="sync_completed_title">New materials on WeBeep</string>

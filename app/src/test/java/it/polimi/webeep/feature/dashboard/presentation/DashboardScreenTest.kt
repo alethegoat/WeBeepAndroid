@@ -1,5 +1,8 @@
 package it.polimi.webeep.feature.dashboard.presentation
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -8,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import it.polimi.webeep.R
 import it.polimi.webeep.util.setAppContent
@@ -16,6 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class DashboardScreenTest {
@@ -155,5 +161,50 @@ class DashboardScreenTest {
         composeRule.onNodeWithContentDescription(string(R.string.cd_settings)).performClick()
 
         assertEquals(1, settingsClicks)
+    }
+
+    @Test
+    fun `the notification card explains itself and both buttons answer it`() {
+        show(previewContentState(previewCourses).copy(canOfferNotifications = true))
+
+        composeRule.onNodeWithText(string(R.string.notification_prompt_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.notification_prompt_body)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.notification_prompt_enable)).assertHeightIsAtLeast(48.dp).performClick()
+        composeRule.onNodeWithText(string(R.string.notification_prompt_dismiss)).assertHeightIsAtLeast(48.dp).performClick()
+
+        assertEquals(listOf(DashboardAction.EnableNotifications, DashboardAction.DismissNotificationPrompt), actions)
+    }
+
+    @Test
+    fun `no notification card unless notifications can be offered`() {
+        show(previewContentState(previewCourses))
+
+        composeRule.onNodeWithText(string(R.string.notification_prompt_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `no notification card without courses`() {
+        show(previewContentState(emptyList()).copy(canOfferNotifications = true))
+
+        composeRule.onNodeWithText(string(R.string.notification_prompt_title)).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h1200dp")
+    fun `the notification card keeps both buttons with a font twice as large`() {
+        composeRule.setAppContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                DashboardScreen(
+                    state = previewContentState(previewCourses).copy(canOfferNotifications = true),
+                    onAction = { actions += it },
+                    onCourseClick = {},
+                    onSettingsClick = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.notification_prompt_dismiss)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.notification_prompt_enable)).assertIsDisplayed()
     }
 }

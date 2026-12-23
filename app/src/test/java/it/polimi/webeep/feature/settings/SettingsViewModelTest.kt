@@ -16,6 +16,7 @@ import it.polimi.webeep.feature.sync.domain.SyncRunStatus
 import it.polimi.webeep.util.MainDispatcherRule
 import it.polimi.webeep.util.fakes.FakeAuthRepository
 import it.polimi.webeep.util.fakes.FakeDownloadRepository
+import it.polimi.webeep.util.fakes.FakeNotificationAccess
 import it.polimi.webeep.util.fakes.FakeSettingsRepository
 import it.polimi.webeep.util.fakes.FakeSyncScheduling
 import it.polimi.webeep.util.fakes.FakeSyncStateRepository
@@ -36,6 +37,7 @@ class SettingsViewModelTest {
     private val scheduling = FakeSyncScheduling(settings.events)
     private val syncState = FakeSyncStateRepository()
     private val downloads = FakeDownloadRepository()
+    private val notificationAccess = FakeNotificationAccess()
 
     private fun viewModel() = SettingsViewModel(
         settingsRepository = settings,
@@ -45,7 +47,8 @@ class SettingsViewModelTest {
         checkForUpdatesNow = CheckForUpdatesNowUseCase(scheduling),
         syncStateRepository = syncState,
         syncScheduling = scheduling,
-        downloadRepository = downloads
+        downloadRepository = downloads,
+        notificationAccess = notificationAccess
     )
 
     @Test
@@ -157,6 +160,40 @@ class SettingsViewModelTest {
 
         viewModel().uiState.test {
             assertEquals(StorageSummary(fileCount = 2, totalBytes = 15L), expectMostRecentItem().storage)
+        }
+    }
+
+    @Test
+    fun `ui state says when notifications are off`() = runTest {
+        notificationAccess.enabled = false
+
+        viewModel().uiState.test {
+            assertFalse(expectMostRecentItem().notificationsEnabled)
+        }
+    }
+
+    @Test
+    fun `notification access is read again when the screen resumes`() = runTest {
+        val vm = viewModel()
+
+        vm.uiState.test {
+            assertTrue(expectMostRecentItem().notificationsEnabled)
+
+            notificationAccess.enabled = false
+            vm.onAction(SettingsAction.ScreenResumed)
+
+            assertFalse(awaitItem().notificationsEnabled)
+        }
+    }
+
+    @Test
+    fun `tapping notifications opens the system settings`() = runTest {
+        val vm = viewModel()
+
+        vm.effects.test {
+            vm.onAction(SettingsAction.NotificationsClick)
+
+            assertEquals(SettingsEffect.OpenNotificationSettings, awaitItem())
         }
     }
 }

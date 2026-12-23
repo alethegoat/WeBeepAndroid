@@ -1,6 +1,7 @@
 package it.polimi.webeep.feature.sync.data
 
 import android.content.Context
+import android.util.AtomicFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import it.polimi.webeep.core.di.IoDispatcher
 import it.polimi.webeep.feature.sync.domain.SyncStateRepository
@@ -21,7 +22,7 @@ import kotlinx.serialization.json.Json
 
 /**
  * Persists [SyncState] in noBackupFilesDir. Updates are serialized so the periodic and the
- * immediate sync never interleave a read-modify-write.
+ * immediate sync never interleave a read-modify-write, and written through [AtomicFile] so the file is never left half written.
  */
 @Singleton
 class SyncStateStore internal constructor(private val fileProvider: () -> File, private val ioDispatcher: CoroutineDispatcher) :
@@ -55,26 +56,32 @@ class SyncStateStore internal constructor(private val fileProvider: () -> File, 
 
     override suspend fun clear() {
         mutex.withLock {
-            withContext(ioDispatcher) { fileProvider().delete() }
+            withContext(ioDispatcher) {
+                val file = fileProvider()
+                AtomicFile(file).delete()
+                // Left behind by versions that wrote through their own temporary file.
+                File(file.parentFile, "${file.name}.tmp").delete()
+            }
         }
         version.update { it + 1 }
     }
 
-    private fun read(): SyncState {
-        val file = fileProvider()
-        if (!file.exists()) return SyncState()
-        // A corrupt file only costs one silent baseline sync.
-        return runCatching { json.decodeFromString(SyncState.serializer(), file.readText()) }
-            .getOrDefault(SyncState())
-    }
+    // A missing or corrupt file only costs one silent baseline sync.
+    private fun read(): SyncState = runCatching {
+        val bytes = AtomicFile(fileProvider()).openRead().use { it.readBytes() }
+        json.decodeFromString(SyncState.serializer(), bytes.decodeToString())
+    }.getOrDefault(SyncState())
 
     private fun write(state: SyncState) {
-        val file = fileProvider()
-        val tmp = File(file.parentFile, "${file.name}.tmp")
-        tmp.writeText(json.encodeToString(SyncState.serializer(), state))
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            tmp.renameTo(file)
+        val bytes = json.encodeToString(SyncState.serializer(), state).encodeToByteArray()
+        val file = AtomicFile(fileProvider())
+        val stream = file.startWrite()
+        var written = false
+        try {
+            stream.write(bytes)
+            written = true
+        } finally {
+            if (written) file.finishWrite(stream) else file.failWrite(stream)
         }
     }
 

@@ -199,3 +199,9 @@ private fun DashboardScreenPreviewError() {
 private fun DashboardScreenPreviewOfflineWithCache() {
     PreviewScreen(previewContentState(previewCourses, isOnline = false))
 }
+
+@Preview(name = "Notification offer")
+@Composable
+private fun DashboardScreenPreviewNotificationOffer() {
+    PreviewScreen(previewContentState(previewCourses).copy(canOfferNotifications = true))
+}
