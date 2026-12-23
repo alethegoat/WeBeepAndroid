@@ -80,4 +80,11 @@ class FileSiblingsTest {
         mimeType = "application/pdf",
         timeModified = null
     )
+
+    @Test
+    fun activitiesAreNotAmongTheSiblings() {
+        val withActivity = listOf(sections.first().copy(modules = listOf(module(30, "assign")) + sections.first().modules))
+
+        assertEquals(listOf("l1.pdf", "l2.pdf"), findSiblings(withActivity, url("l2.pdf", "/")).map { it.title })
+    }
 }

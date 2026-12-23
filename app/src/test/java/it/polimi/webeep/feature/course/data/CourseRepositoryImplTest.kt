@@ -57,6 +57,8 @@ class CourseRepositoryImplTest : DaoTestBase() {
 
         override suspend fun getSiteInfo(wsToken: String?): SiteInfoDto = error("unused")
 
+        override suspend fun setFavouriteCourse(courseId: Int, favourite: Boolean) = error("unused")
+
         override suspend fun getEnrolledCourses(wsToken: String?, userId: Int): List<CourseDto> = error("unused")
 
         override suspend fun getCourseContents(wsToken: String?, courseId: Int): List<CourseSectionDto> {

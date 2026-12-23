@@ -41,6 +41,15 @@ class CourseFiltersTest {
         assertEquals(3, result.size)
     }
 
+    @Test
+    fun `favourites come first and the rest keeps its order`() {
+        val withFavourites = courses.map { it.copy(isFavourite = it.id != 1) }
+
+        val result = filterCourses(withFavourites, query = "", filter = CourseFilter.ALL, nowEpochSeconds = now)
+
+        assertEquals(listOf(2, 3, 1), result.map { it.id })
+    }
+
     private fun course(id: Int, fullname: String, shortname: String, endDate: Long) = CourseUiModel(
         id = id,
         shortname = shortname,

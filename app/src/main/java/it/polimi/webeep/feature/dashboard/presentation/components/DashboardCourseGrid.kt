@@ -83,13 +83,19 @@ fun DashboardCourseGrid(
                     NoCoursesItem(filtersActive = state.filtersActive, onAction = onAction)
                 }
             } else {
-                courseCards(content.visibleCourses, playEntrance, onCourseClick)
+                val onFavouriteClick = { courseId: Int -> onAction(DashboardAction.ToggleFavourite(courseId)) }
+                courseCards(content.visibleCourses, playEntrance, onCourseClick, onFavouriteClick.takeIf { state.canChangeFavourites })
             }
         }
     }
 }
 
-private fun LazyGridScope.courseCards(courses: List<CourseUiModel>, playEntrance: Boolean, onCourseClick: (courseId: Int) -> Unit) {
+private fun LazyGridScope.courseCards(
+    courses: List<CourseUiModel>,
+    playEntrance: Boolean,
+    onCourseClick: (courseId: Int) -> Unit,
+    onFavouriteClick: ((courseId: Int) -> Unit)?
+) {
     itemsIndexed(
         items = courses,
         key = { _, course -> course.id },
@@ -99,6 +105,7 @@ private fun LazyGridScope.courseCards(courses: List<CourseUiModel>, playEntrance
         CourseCard(
             course = course,
             onClick = { onCourseClick(course.id) },
+            onFavouriteClick = onFavouriteClick?.let { toggle -> { toggle(course.id) } },
             modifier = Modifier
                 .animateItem(
                     fadeInSpec = WeBeepMotion.enter(reduceMotion = reduceMotion),

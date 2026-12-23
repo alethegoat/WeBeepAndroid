@@ -2,10 +2,13 @@ package it.polimi.webeep.feature.course.presentation
 
 import android.content.Context
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -24,10 +27,12 @@ import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadState
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.feature.download.domain.model.DownloadedCopy
+import it.polimi.webeep.util.plural
 import it.polimi.webeep.util.setAppContent
 import it.polimi.webeep.util.string
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -406,5 +411,46 @@ class CourseDetailScreenTest {
         show(syllabusState { DownloadSnapshot(active = mapOf(it to DownloadState.Failed(outOfSpace = true))) })
 
         composeRule.onNodeWithText("200.0 KB · ${string(R.string.download_status_no_space)}").assertIsDisplayed()
+    }
+
+    private fun showActivities(vararg activities: Pair<String, String>) {
+        val modules = activities.mapIndexed { index, (type, name) ->
+            ModuleUiModel(
+                id = 700 + index,
+                name = name,
+                type = type,
+                iconUrl = null,
+                description = null,
+                url = "https://webeep.polimi.it/mod/$type/view.php?id=${700 + index}",
+                files = emptyList()
+            )
+        }
+        val section = SectionUiModel(id = 9, name = "Work", summary = null, modules = modules, isExpanded = true)
+        val list = buildCourseListItems(listOf(section), expandedFolders = emptySet(), query = "")
+        show(previewCourseState(CourseDetailContent.Content(list)))
+    }
+
+    @Test
+    fun `an activity says its type under its name and a section of activities speaks of no files`() {
+        showActivities("assign" to "First delivery", "choice" to "Pick a date", "a_type_of_tomorrow" to "Something new")
+
+        composeRule.onNodeWithText(string(R.string.activity_assign)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.activity_choice)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.activity_other)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.no_materials_section)).assertDoesNotExist()
+        composeRule.onNodeWithText(plural(R.plurals.storage_file_count, 0)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `tapping an activity asks for its page, and says it opens in WeBeep`() {
+        showActivities("forum" to "Questions")
+        val row = composeRule.onNode(hasText("Questions") and hasClickAction())
+
+        assertEquals(string(R.string.click_open_in_webeep), row.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        row.performClick()
+
+        val file = (actions.single() as CourseDetailAction.PreviewFile).file
+        assertEquals("https://webeep.polimi.it/mod/forum/view.php?id=700", file.fileUrl)
+        assertTrue(previewTargetFor(file, courseId = 1) is FilePreviewTarget.ExternalLink)
     }
 }

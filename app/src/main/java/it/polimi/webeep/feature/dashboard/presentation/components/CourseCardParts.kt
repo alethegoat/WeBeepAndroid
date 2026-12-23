@@ -16,7 +16,7 @@ import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -156,14 +156,11 @@ private fun CourseProgress(progress: Float, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun FavouriteButton(isFavourite: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    IconButton(onClick = onClick, modifier = modifier) {
+    IconToggleButton(checked = isFavourite, onCheckedChange = { onClick() }, modifier = modifier) {
         Icon(
             imageVector = if (isFavourite) Icons.Rounded.Star else Icons.Outlined.StarOutline,
-            contentDescription = if (isFavourite) {
-                stringResource(R.string.cd_remove_fav)
-            } else {
-                stringResource(R.string.cd_add_fav)
-            },
+            // The toggle says whether it is on: the name stays the same.
+            contentDescription = stringResource(R.string.cd_favourite),
             tint = if (isFavourite) WeBeepTheme.colors.favourite else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }

@@ -19,4 +19,7 @@ sealed interface DashboardAction {
 
     /** "Not now" on the notification card. */
     data object DismissNotificationPrompt : DashboardAction
+
+    /** The star of a course was tapped. */
+    data class ToggleFavourite(val courseId: Int) : DashboardAction
 }

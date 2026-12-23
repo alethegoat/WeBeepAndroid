@@ -26,7 +26,9 @@ data class DashboardUiState(
     /** When the cached list was fetched, in epoch milliseconds. */
     val lastUpdatedAt: Long? = null,
     /** Notifications are off, can be asked for and are worth it; the card still waits for courses to be on screen. */
-    val canOfferNotifications: Boolean = false
+    val canOfferNotifications: Boolean = false,
+    /** The server lets courses be marked as favourites: the cards have a star. */
+    val canChangeFavourites: Boolean = false
 ) {
     val filtersActive: Boolean get() = searchQuery.isNotEmpty() || filter != DEFAULT_COURSE_FILTER
 

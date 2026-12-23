@@ -32,11 +32,12 @@ object CourseContentMapper {
     )
 
     /**
-     * Maps [sectionDtos] of [courseId], dropping unsupported module types. Names, summaries and descriptions are taken in
-     * [language] when Moodle provides more than one. Pure and thread-agnostic; callers pick the dispatcher.
+     * Maps [sectionDtos] of [courseId] in the order they are shown (see [inSubsectionOrder]). Labels and activities without a
+     * page are left out. Names, summaries and descriptions are taken in [language] when Moodle provides more than one. Pure
+     * and thread-agnostic; callers pick the dispatcher.
      */
     fun map(courseId: Int, sectionDtos: List<CourseSectionDto>, language: String): MappedCourseContent {
-        val sections = sectionDtos.map { mapSection(it, language) }
+        val sections = inSubsectionOrder(sectionDtos).mapIndexed { index, dto -> mapSection(dto, index, language) }
         return MappedCourseContent(
             sections = sections,
             sectionEntities = sections.map { toSectionEntity(courseId, it) },
@@ -49,15 +50,22 @@ object CourseContentMapper {
         )
     }
 
-    private fun mapSection(sectionDto: CourseSectionDto, language: String) = Section(
+    private fun mapSection(sectionDto: CourseSectionDto, position: Int, language: String) = Section(
         id = sectionDto.id,
         name = MoodleText.parse(sectionDto.name, language),
         summary = MoodleText.resolveLanguage(sectionDto.summary, language),
-        sectionNumber = sectionDto.section,
+        sectionNumber = position,
         modules = sectionDto.modules
-            .filter { it.modname in ModuleType.Supported }
+            .filter(::isListed)
             .map { mapModule(it, language) }
     )
+
+    // An activity without a page is one the user may not open yet.
+    private fun isListed(module: CourseModuleDto): Boolean = when (module.modname) {
+        in ModuleType.FileBearing, in ModuleType.Link -> true
+        in ModuleType.Activity -> !module.url.isNullOrBlank()
+        else -> false
+    }
 
     private fun mapModule(moduleDto: CourseModuleDto, language: String): Module {
         val finalUrl = (linkTarget(moduleDto) ?: moduleDto.url)?.let { MoodleFileUrlBuilder.stripAuthFromUrl(it) }
@@ -77,6 +85,8 @@ object CourseContentMapper {
     }
 
     private fun mapFiles(moduleDto: CourseModuleDto): List<FileResource> {
+        // Whatever Moodle attaches to them, activities are opened on WeBeep.
+        if (moduleDto.modname in ModuleType.Activity) return emptyList()
         val files = if (moduleDto.modname in ModuleType.FileBearing) {
             moduleDto.contents
                 ?.filter { content -> content.type != "dir" && !isPhantomIndex(content) }

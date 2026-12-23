@@ -24,6 +24,25 @@ class FakeDashboardRepository : DashboardRepository {
     val syncCalled: Boolean
         get() = syncCount > 0
 
+    var favouritesSupported = true
+
+    /** What [setFavourite] was asked for, in order. */
+    val favouriteCalls = mutableListOf<Pair<Int, Boolean>>()
+
+    /** Answers of [setFavourite], one per call; a call without one waits for it. Success when [holdFavourites] is off. */
+    val favouriteAnswers = mutableListOf<CompletableDeferred<Resource<Unit>>>()
+    var holdFavourites = false
+
+    override suspend fun canSetFavourite(): Boolean = favouritesSupported
+
+    override suspend fun setFavourite(courseId: Int, favourite: Boolean): Resource<Unit> {
+        favouriteCalls += courseId to favourite
+        if (!holdFavourites) return Resource.Success(Unit)
+        val answer = CompletableDeferred<Resource<Unit>>()
+        favouriteAnswers += answer
+        return answer.await()
+    }
+
     override fun getCoursesFromCache(): Flow<List<Course>> = cachedCoursesFlow
 
     override fun getLastSync(): Flow<Long?> = lastSyncFlow

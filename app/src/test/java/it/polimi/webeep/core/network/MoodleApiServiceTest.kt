@@ -362,4 +362,61 @@ class MoodleApiServiceTest {
             assertTrue("$body gave $failure", failure is SerializationException || failure is IllegalArgumentException)
         }
     }
+
+    private fun sentForm() =
+        java.net.URLDecoder.decode(mockWebServer.takeRequest(1, TimeUnit.SECONDS)!!.body.readUtf8(), "UTF-8").split('&')
+
+    @Test
+    fun `setting a favourite sends the course and is not marked as read-only`() = kotlinx.coroutines.test.runTest {
+        listOf(true to "1", false to "0").forEach { (favourite, sent) ->
+            mockWebServer.enqueue(MockResponse().setBody("""{"warnings":[]}"""))
+
+            apiService.setFavouriteCourse(courseId = 5, favourite = favourite)
+
+            val request = mockWebServer.takeRequest(1, TimeUnit.SECONDS)!!
+            assertNull(request.getHeader(MoodleApiServiceImpl.READ_ONLY_WS_HEADER))
+            val form = java.net.URLDecoder.decode(request.body.readUtf8(), "UTF-8").split('&')
+            assertTrue(
+                form.containsAll(
+                    listOf("wsfunction=core_course_set_favourite_courses", "courses[0][id]=5", "courses[0][favourite]=$sent")
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `a favourite that could not be set is not repeated`() = kotlinx.coroutines.test.runTest {
+        mockWebServer.enqueue(MockResponse().setResponseCode(503))
+
+        val result = runCatching { apiService.setFavouriteCourse(courseId = 5, favourite = true) }
+
+        assertTrue(result.isFailure)
+        assertEquals(1, mockWebServer.requestCount)
+    }
+
+    @Test
+    fun `a warning about the favourite is a failure`() = kotlinx.coroutines.test.runTest {
+        listOf(true to "cannotdeletefavourite", false to "coursealreadyfavourited", true to "nopermission").forEach { (asked, code) ->
+            mockWebServer.enqueue(MockResponse().setBody("""{"warnings":[{"warningcode":"$code","message":"No"}]}"""))
+
+            try {
+                apiService.setFavouriteCourse(courseId = 5, favourite = asked)
+                fail("Expected MoodleException for $code")
+            } catch (e: MoodleException) {
+                assertEquals(code, e.errorCode)
+            }
+            sentForm()
+        }
+    }
+
+    @Test
+    fun `a warning that the course already is as asked is no failure`() = kotlinx.coroutines.test.runTest {
+        listOf(true to "coursealreadyfavourited", false to "cannotdeletefavourite").forEach { (asked, code) ->
+            mockWebServer.enqueue(MockResponse().setBody("""{"warnings":[{"warningcode":"$code","message":"Nothing to do"}]}"""))
+
+            apiService.setFavouriteCourse(courseId = 5, favourite = asked)
+
+            sentForm()
+        }
+    }
 }

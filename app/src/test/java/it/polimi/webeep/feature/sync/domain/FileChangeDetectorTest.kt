@@ -41,6 +41,33 @@ class FileChangeDetectorTest {
     }
 
     @Test
+    fun `activities and subsections leave the snapshot as it was`() {
+        fun file(id: Int) = CourseModuleDto(
+            id = id,
+            name = "File $id",
+            modname = "resource",
+            contents = listOf(ModuleContentDto(type = "file", filename = "$id.pdf", timemodified = 100L))
+        )
+        val before = listOf(CourseSectionDto(id = 1, modules = listOf(file(10))), CourseSectionDto(id = 2, modules = listOf(file(20))))
+        val activity = CourseModuleDto(
+            id = 11,
+            name = "Quiz",
+            modname = "quiz",
+            url = "https://webeep.polimi.it/mod/quiz/view.php?id=11",
+            contents = listOf(ModuleContentDto(type = "file", filename = "content.html", timemodified = 500L))
+        )
+        val subsection = CourseModuleDto(id = 12, name = "Sub", modname = "subsection", customdata = """{"sectionid":2}""")
+        val after = listOf(
+            before[0].copy(modules = before[0].modules + activity + subsection),
+            before[1].copy(component = "mod_subsection")
+        )
+        fun snapshotOf(dtos: List<CourseSectionDto>) =
+            FileChangeDetector.snapshot(CourseContentMapper.map(courseId = 7, sectionDtos = dtos, language = "it").sections)
+
+        assertEquals(snapshotOf(before), snapshotOf(after))
+    }
+
+    @Test
     fun `first sync of a course reports nothing`() {
         val current = course(module(10, "folder", file("a.pdf", rev = 1, time = 100)))
 

@@ -28,6 +28,8 @@ import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -648,6 +650,72 @@ class DashboardViewModelTest {
         fakeDashboardRepository.lastSyncFlow.value = 42L
 
         assertEquals(42L, viewModel.uiState.value.lastUpdatedAt)
+    }
+
+    private fun TestScope.toggle(times: Int = 1) = repeat(times) {
+        viewModel.onAction(DashboardAction.ToggleFavourite(1))
+        runCurrent()
+    }
+
+    @Test
+    fun `the star can be changed only where the server allows it`() = runTest {
+        fakeDashboardRepository.favouritesSupported = false
+        initViewModel()
+
+        toggle()
+
+        assertFalse(viewModel.uiState.value.canChangeFavourites)
+        assertTrue(fakeDashboardRepository.favouriteCalls.isEmpty())
+    }
+
+    @Test
+    fun `tapping the star asks for the other value`() = runTest {
+        initViewModel()
+        assertTrue(viewModel.uiState.value.canChangeFavourites)
+
+        toggle()
+
+        assertEquals(listOf(1 to true), fakeDashboardRepository.favouriteCalls)
+    }
+
+    @Test
+    fun `a second tap before the list shows the first asks for the value back`() = runTest {
+        fakeDashboardRepository.holdFavourites = true
+        initViewModel()
+
+        toggle(times = 3)
+
+        assertEquals(listOf(1 to true, 1 to false, 1 to true), fakeDashboardRepository.favouriteCalls)
+    }
+
+    @Test
+    fun `only the outcome of the last tap is said`() = runTest {
+        fakeDashboardRepository.holdFavourites = true
+        initViewModel()
+        toggle(times = 2)
+
+        viewModel.effects.test {
+            fakeDashboardRepository.favouriteAnswers[0].complete(Resource.Error(DataError.Network, IOException()))
+            runCurrent()
+            expectNoEvents()
+
+            fakeDashboardRepository.favouriteAnswers[1].complete(Resource.Error(DataError.Network, IOException()))
+            assertEquals(DashboardEffect.ShowError(R.string.error_data_network), awaitItem())
+        }
+    }
+
+    @Test
+    fun `after an answer the next tap starts from the list again`() = runTest {
+        fakeDashboardRepository.holdFavourites = true
+        initViewModel()
+        toggle()
+        // Refused: the list still says it is not a favourite.
+        fakeDashboardRepository.favouriteAnswers[0].complete(Resource.Error(DataError.Network, IOException()))
+        runCurrent()
+
+        toggle()
+
+        assertEquals(listOf(1 to true, 1 to true), fakeDashboardRepository.favouriteCalls)
     }
 
     private class FakeConnectivityObserver : ConnectivityObserver {

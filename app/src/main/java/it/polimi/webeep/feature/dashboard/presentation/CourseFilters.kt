@@ -10,7 +10,10 @@ enum class CourseFilter {
 /** The filter shown when nothing has been chosen yet. */
 internal val DEFAULT_COURSE_FILTER = CourseFilter.ACTIVE
 
-/** Courses whose name matches [query] and that pass [filter]; a course with no end date counts as active. */
+/**
+ * Courses whose name matches [query] and that pass [filter], favourites first and otherwise in the order of [courses]; a
+ * course with no end date counts as active.
+ */
 internal fun filterCourses(courses: List<CourseUiModel>, query: String, filter: CourseFilter, nowEpochSeconds: Long): List<CourseUiModel> {
     val needle = query.trim()
     return courses.filter { course ->
@@ -23,5 +26,5 @@ internal fun filterCourses(courses: List<CourseUiModel>, query: String, filter: 
             CourseFilter.PAST -> course.endDate != 0L && course.endDate < nowEpochSeconds
         }
         matchesSearch && matchesFilter
-    }
+    }.sortedByDescending { it.isFavourite }
 }
