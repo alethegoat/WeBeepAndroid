@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -32,6 +33,7 @@ import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.core.common.RefreshState
 import it.polimi.webeep.core.ui.util.lastUpdateText
 import it.polimi.webeep.util.assertTextNotCut
+import it.polimi.webeep.util.plural
 import it.polimi.webeep.util.setAppContent
 import it.polimi.webeep.util.setAppContentAtFontScale
 import it.polimi.webeep.util.string
@@ -53,6 +55,7 @@ class DashboardScreenTest {
     private val actions = mutableListOf<DashboardAction>()
     private val openedCourses = mutableListOf<Int>()
     private var settingsClicks = 0
+    private var newsClicks = 0
 
     private fun show(state: DashboardUiState) {
         composeRule.setAppContent {
@@ -60,6 +63,7 @@ class DashboardScreenTest {
                 state = state,
                 onAction = { actions += it },
                 onCourseClick = { openedCourses += it },
+                onNewsClick = { newsClicks++ },
                 onSettingsClick = { settingsClicks++ }
             )
         }
@@ -330,13 +334,13 @@ class DashboardScreenTest {
     }
 
     private fun showAtDoubleFontSize(state: DashboardUiState) = composeRule.setAppContentAtFontScale(2f) {
-        DashboardScreen(state = state, onAction = { actions += it }, onCourseClick = {}, onSettingsClick = {})
+        DashboardScreen(state = state, onAction = { actions += it }, onCourseClick = {}, onNewsClick = {}, onSettingsClick = {})
     }
 
     private fun assertSkeletonColumnsMatchTheGrid(expected: Int) {
         var state by mutableStateOf(DashboardUiState())
         composeRule.setAppContent {
-            DashboardScreen(state = state, onAction = {}, onCourseClick = {}, onSettingsClick = {})
+            DashboardScreen(state = state, onAction = {}, onCourseClick = {}, onNewsClick = {}, onSettingsClick = {})
         }
         val skeleton = columnsOf(hasTestTag(TestTags.SKELETON_CARD))
 
@@ -368,5 +372,36 @@ class DashboardScreenTest {
         show(previewContentState(previewCourses.take(1)))
 
         composeRule.onNodeWithContentDescription(string(R.string.cd_favourite)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `without news the button in the bar still leads to the list`() {
+        show(previewContentState(previewCourses))
+
+        composeRule.onNodeWithContentDescription(string(R.string.news_title)).performClick()
+
+        assertEquals(1, newsClicks)
+        composeRule.onNodeWithText(string(R.string.news_card_action)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `news are counted in the bar, on a card and on their course`() {
+        show(previewContentState(previewCourses).copy(unseenNews = mapOf(1 to 3)))
+
+        composeRule.onNodeWithContentDescription(plural(R.plurals.cd_news_unseen, 3)).assertIsDisplayed()
+        composeRule.onNodeWithText(plural(R.plurals.news_card_title, 3)).assertIsDisplayed()
+        composeRule.onNodeWithText(plural(R.plurals.news_card_body, 1)).assertIsDisplayed()
+        composeRule.onNodeWithText("Technologies for Information Systems")
+            .assert(hasContentDescription(plural(R.plurals.news_count, 3)))
+        composeRule.onNodeWithText(string(R.string.news_card_action)).performClick()
+
+        assertEquals(1, newsClicks)
+    }
+
+    @Test
+    fun `the offer of notifications waits until the news are read`() {
+        show(previewContentState(previewCourses).copy(canOfferNotifications = true, unseenNews = mapOf(1 to 1)))
+
+        composeRule.onNodeWithText(string(R.string.notification_prompt_title)).assertDoesNotExist()
     }
 }

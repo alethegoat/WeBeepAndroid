@@ -24,7 +24,10 @@ import it.polimi.webeep.feature.course.domain.GetCourseContentsUseCase
 import it.polimi.webeep.feature.course.domain.model.Section
 import it.polimi.webeep.feature.download.domain.DownloadRepository
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
+import it.polimi.webeep.feature.news.domain.CourseNewsRepository
+import it.polimi.webeep.feature.sync.domain.model.ChangeType
 import it.polimi.webeep.navigation.CourseDetail
+import it.polimi.webeep.navigation.FilePreviewTarget
 import java.time.ZoneId
 import java.util.Locale
 import javax.inject.Inject
@@ -37,6 +40,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -68,12 +72,14 @@ private data class Freshness(
  * of the downloads, which run on their own whether or not the screen is open.
  * A load that lacked the network is repeated when the connection returns.
  * Open folders and the search query live in the saved state.
+ * Files that are news say so for the whole visit, although they count as seen as soon as the course is on screen.
  */
 @HiltViewModel
 class CourseDetailViewModel @Inject constructor(
     private val getCourseContentsUseCase: GetCourseContentsUseCase,
     private val downloadRepository: DownloadRepository,
     private val courseRepository: CourseRepository,
+    private val newsRepository: CourseNewsRepository,
     private val connectivityObserver: ConnectivityObserver,
     private val contentLanguage: ContentLanguage,
     private val savedStateHandle: SavedStateHandle,
@@ -94,6 +100,10 @@ class CourseDetailViewModel @Inject constructor(
     private val header = MutableStateFlow<CourseHeaderUiModel?>(null)
     private val freshness = MutableStateFlow(Freshness())
 
+    /** The news of this visit, seen or not. */
+    private val changes = MutableStateFlow<Map<CourseFileId, ChangeType>>(emptyMap())
+    private val isVisible = MutableStateFlow(false)
+
     /**
      * Open folders, keyed by [folderRootKey] / [folderKey]. Kept in the saved state so folders
      * stay open when coming back from the file viewer.
@@ -107,12 +117,13 @@ class CourseDetailViewModel @Inject constructor(
         loaded,
         header,
         expandedFolders,
-        savedStateHandle.getStateFlow(SEARCH_QUERY_KEY, searchQuery)
-    ) { loaded, header, folders, query ->
+        savedStateHandle.getStateFlow(SEARCH_QUERY_KEY, searchQuery),
+        changes
+    ) { loaded, header, folders, query, changes ->
         CourseDetailUiState(
             courseId = courseId,
             header = header,
-            content = loaded.toContent(folders, query),
+            content = loaded.toContent(folders, query, changes),
             searchQuery = query,
             expandedFolders = folders
         )
@@ -152,6 +163,7 @@ class CourseDetailViewModel @Inject constructor(
         loadHeader()
         observeConnectivity()
         observeLastSync()
+        observeNews()
         loadContents()
     }
 
@@ -159,6 +171,7 @@ class CourseDetailViewModel @Inject constructor(
         when (action) {
             CourseDetailAction.Retry -> loadContents()
             CourseDetailAction.Refresh -> loadContents(isUserRefresh = true)
+            is CourseDetailAction.VisibilityChange -> isVisible.value = action.isVisible
             is CourseDetailAction.ToggleSection -> toggleSection(action.sectionId)
             is CourseDetailAction.ToggleFolder -> toggleFolder(action.key)
             is CourseDetailAction.SearchQueryChange -> updateSearchQuery(action.query)
@@ -216,6 +229,18 @@ class CourseDetailViewModel @Inject constructor(
         }
     }
 
+    private fun observeNews() {
+        viewModelScope.launch {
+            val contentsOnScreen = combine(isVisible, loaded) { visible, loaded -> visible && loaded is Loaded.Sections }
+            combine(newsRepository.observeUnseen(courseId), contentsOnScreen.distinctUntilChanged(), ::Pair)
+                .collect { (unseen, onScreen) ->
+                    // Kept before they are marked: from then on they are no longer among the unseen.
+                    changes.update { it + unseen.changesByFile() }
+                    if (onScreen && unseen.isNotEmpty()) newsRepository.markSeen(unseen.map { it.id })
+                }
+        }
+    }
+
     /** The only way to load: it replaces a load in flight and leaves the contents on screen while it runs. */
     private fun loadContents(isUserRefresh: Boolean = false) {
         contentsJob?.cancel()
@@ -259,16 +284,17 @@ class CourseDetailViewModel @Inject constructor(
         loaded.value = Loaded.Sections(uiSections)
     }
 
-    private fun Loaded.toContent(folders: Set<String>, query: String): CourseDetailContent = when (this) {
-        Loaded.Loading -> CourseDetailContent.Loading
-        is Loaded.Error -> CourseDetailContent.Error(messageRes)
-        is Loaded.Sections ->
-            if (sections.isEmpty()) {
-                CourseDetailContent.Empty
-            } else {
-                CourseDetailContent.Content(buildCourseListItems(sections, folders, query))
-            }
-    }
+    private fun Loaded.toContent(folders: Set<String>, query: String, changes: Map<CourseFileId, ChangeType>): CourseDetailContent =
+        when (this) {
+            Loaded.Loading -> CourseDetailContent.Loading
+            is Loaded.Error -> CourseDetailContent.Error(messageRes)
+            is Loaded.Sections ->
+                if (sections.isEmpty()) {
+                    CourseDetailContent.Empty
+                } else {
+                    CourseDetailContent.Content(buildCourseListItems(sections.withChanges(changes), folders, query))
+                }
+        }
 
     private fun toggleSection(sectionId: Int) {
         updateSections { sections ->

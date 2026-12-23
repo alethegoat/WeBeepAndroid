@@ -21,6 +21,7 @@ import it.polimi.webeep.feature.dashboard.presentation.DashboardEffect
 import it.polimi.webeep.feature.dashboard.presentation.DashboardViewModel
 import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
 import it.polimi.webeep.util.MainDispatcherRule
+import it.polimi.webeep.util.fakes.FakeCourseNewsRepository
 import it.polimi.webeep.util.fakes.FakeDashboardRepository
 import it.polimi.webeep.util.fakes.FakeNotificationAccess
 import it.polimi.webeep.util.fakes.FakeSettingsRepository
@@ -83,10 +84,13 @@ class DashboardViewModelTest {
         fakeDashboardRepository.syncResult = Resource.Success(sampleCourses)
     }
 
+    private val news = FakeCourseNewsRepository()
+
     private fun initViewModel(savedStateHandle: SavedStateHandle = SavedStateHandle()) {
         viewModel = DashboardViewModel(
             getCoursesUseCase,
             fakeDashboardRepository,
+            news,
             fakeConnectivity,
             settings,
             notificationAccess,
@@ -721,5 +725,15 @@ class DashboardViewModelTest {
     private class FakeConnectivityObserver : ConnectivityObserver {
         val online = MutableStateFlow(true)
         override val isOnline: Flow<Boolean> = online
+    }
+
+    @Test
+    fun `the unseen news of each course are part of the state`() = runTest {
+        initViewModel()
+        assertEquals(emptyMap<Int, Int>(), viewModel.uiState.value.unseenNews)
+
+        news.unseenCounts.value = mapOf(1 to 3)
+
+        assertEquals(mapOf(1 to 3), viewModel.uiState.value.unseenNews)
     }
 }

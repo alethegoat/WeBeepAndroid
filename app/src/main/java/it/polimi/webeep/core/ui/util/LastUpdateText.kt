@@ -1,7 +1,6 @@
 package it.polimi.webeep.core.ui.util
 
 import android.content.Context
-import android.text.format.DateFormat
 import it.polimi.webeep.R
 import it.polimi.webeep.core.common.UpdateDay
 import it.polimi.webeep.core.common.updateDayOf
@@ -19,10 +18,9 @@ private val ELIDED_DAYS = setOf(1, 8, 11)
  * device's 12 or 24 hour setting; the month is named in the language of the texts, which is not always the device's.
  */
 fun Context.lastUpdateText(updatedAt: Long, now: Long, zone: ZoneId, offline: Boolean): String {
-    val locale = Locale.forLanguageTag(getString(R.string.content_language))
+    val locale = textLocale()
     val updated = Instant.ofEpochMilli(updatedAt).atZone(zone)
-    val timePattern = if (DateFormat.is24HourFormat(this)) "HH:mm" else "h:mm a"
-    val time = updated.format(DateTimeFormatter.ofPattern(timePattern, locale))
+    val time = timeText(updatedAt, zone)
     return when (updateDayOf(updatedAt, now, zone)) {
         UpdateDay.TODAY -> getString(if (offline) R.string.offline_updated_today else R.string.updated_today, time)
         UpdateDay.YESTERDAY -> getString(if (offline) R.string.offline_updated_yesterday else R.string.updated_yesterday, time)

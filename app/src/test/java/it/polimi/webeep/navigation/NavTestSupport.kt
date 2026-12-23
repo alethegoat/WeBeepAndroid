@@ -16,6 +16,7 @@ internal object NavTestSupport {
             composable<Dashboard> {}
             composable<Settings> {}
             composable<Storage> {}
+            composable<CourseNews> {}
             composable<CourseDetail> {}
             composable<FileViewer> {}
         }

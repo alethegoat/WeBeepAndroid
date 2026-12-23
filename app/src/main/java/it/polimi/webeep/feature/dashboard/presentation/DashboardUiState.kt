@@ -28,7 +28,9 @@ data class DashboardUiState(
     /** Notifications are off, can be asked for and are worth it; the card still waits for courses to be on screen. */
     val canOfferNotifications: Boolean = false,
     /** The server lets courses be marked as favourites: the cards have a star. */
-    val canChangeFavourites: Boolean = false
+    val canChangeFavourites: Boolean = false,
+    /** How many files of each course are news the user has not seen; only courses with some. */
+    val unseenNews: Map<Int, Int> = emptyMap()
 ) {
     val filtersActive: Boolean get() = searchQuery.isNotEmpty() || filter != DEFAULT_COURSE_FILTER
 

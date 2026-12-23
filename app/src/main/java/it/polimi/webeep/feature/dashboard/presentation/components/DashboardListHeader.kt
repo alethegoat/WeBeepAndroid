@@ -41,12 +41,22 @@ fun DashboardListHeader(
     showNotificationPrompt: Boolean,
     onEnableNotifications: () -> Unit,
     onDismissNotificationPrompt: () -> Unit,
+    unseenNews: Map<Int, Int>,
+    onNewsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.dashboardHeaderWidth()) {
         RefreshStatus(problem = refreshProblem, lastUpdatedAt = lastUpdatedAt, hasContent = hasCourses, onRetry = onRetry)
 
-        if (showNotificationPrompt) {
+        // One card at a time, or the courses would start below the fold: the news go away once they are read.
+        if (unseenNews.isNotEmpty()) {
+            NewsCard(
+                fileCount = unseenNews.values.sum(),
+                courseCount = unseenNews.size,
+                onClick = onNewsClick,
+                modifier = Modifier.padding(vertical = WeBeepSpacing.xxs)
+            )
+        } else if (showNotificationPrompt) {
             NotificationPromptCard(
                 onEnable = onEnableNotifications,
                 onDismiss = onDismissNotificationPrompt,

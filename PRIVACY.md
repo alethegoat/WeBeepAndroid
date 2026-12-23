@@ -21,6 +21,7 @@ WeBeep Android is an **unofficial**, open-source client for the WeBeep (Moodle) 
 | Your name | Greeting in the app | Fetched from WeBeep when needed and kept in memory only; not stored on the device |
 | Course list, sections, file names and metadata, and when they were last updated | Offline access and change detection | Local Room database (app-private) |
 | Files you open or download | Offline viewing | App-private internal storage (`files/downloads`) |
+| Files found new or updated in your courses in the last two months, and when you saw them | The "What's new" list and its badges | Local Room database (app-private) |
 | Record of downloaded and queued files (name, course, size, dates, address without token) | Resuming downloads and telling when a new version exists | Local Room database and WorkManager queue (app-private) |
 | Last page read in each PDF (a hash of the file address, and the page number; at most 100 files) | Reopening a PDF where you left it | App-private storage (`reading_positions`); erased on logout |
 | Settings (theme, language, sync frequency, whether you answered the notification offer) | Your preferences | Local DataStore |
@@ -57,6 +58,7 @@ WeBeep Android è un client **non ufficiale** e open source per la piattaforma W
 | Il tuo nome | Saluto nell'app | Richiesto a WeBeep quando serve e tenuto solo in memoria; non salvato sul dispositivo |
 | Elenco corsi, sezioni, nomi e metadati dei file, e quando sono stati aggiornati | Accesso offline e rilevamento delle novità | Database Room locale (privato dell'app) |
 | File che apri o scarichi | Visualizzazione offline | Storage interno privato dell'app (`files/downloads`) |
+| File risultati nuovi o aggiornati nei tuoi corsi negli ultimi due mesi, e quando li hai visti | L'elenco "Novità" e i suoi indicatori | Database Room locale (privato dell'app) |
 | Registro dei file scaricati e in coda (nome, corso, dimensione, date, indirizzo senza token) | Riprendere i download e segnalare le nuove versioni | Database Room locale e coda di WorkManager (privati dell'app) |
 | Ultima pagina letta di ogni PDF (un hash dell'indirizzo del file e il numero di pagina; al massimo 100 file) | Riaprire un PDF dove eri arrivato | Storage privato dell'app (`reading_positions`); cancellata al logout |
 | Impostazioni (tema, lingua, frequenza di sync, se hai risposto alla proposta di notifiche) | Le tue preferenze | DataStore locale |

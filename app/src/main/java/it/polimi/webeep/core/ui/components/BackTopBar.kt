@@ -61,11 +61,18 @@ fun BackTopBar(
 /** Large title that collapses into the app bar while the content scrolls, as on the settings screens. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LargeBackTopBar(title: String, scrollBehavior: TopAppBarScrollBehavior, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun LargeBackTopBar(
+    title: String,
+    scrollBehavior: TopAppBarScrollBehavior,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    actions: @Composable RowScope.() -> Unit = {}
+) {
     LargeTopAppBar(
         title = { Text(text = title) },
         modifier = modifier,
         navigationIcon = { BackNavigationIcon(onBack) },
+        actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.background,
             scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,

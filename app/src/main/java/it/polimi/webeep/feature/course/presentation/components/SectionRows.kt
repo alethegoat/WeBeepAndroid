@@ -16,10 +16,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.GroupedListItem
+import it.polimi.webeep.core.ui.components.metaWithLead
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.feature.course.presentation.BulkAction
 import it.polimi.webeep.feature.course.presentation.CourseDetailAction
 import it.polimi.webeep.feature.course.presentation.CourseListItem
+import it.polimi.webeep.feature.news.presentation.newsCountLabel
 
 /** Tappable title of a course section; its rows follow it while expanded. */
 @Composable
@@ -63,7 +65,10 @@ internal fun SectionHeaderRow(
                 }
                 if (item.fileCount > 0) {
                     Text(
-                        text = pluralStringResource(R.plurals.storage_file_count, item.fileCount, item.fileCount),
+                        text = metaWithLead(
+                            lead = newsCountLabel(item.newsCount),
+                            meta = pluralStringResource(R.plurals.storage_file_count, item.fileCount, item.fileCount)
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = WeBeepSpacing.xxs)

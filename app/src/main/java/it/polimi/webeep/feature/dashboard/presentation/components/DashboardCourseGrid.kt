@@ -42,6 +42,7 @@ fun DashboardCourseGrid(
     contentPadding: PaddingValues,
     onAction: (DashboardAction) -> Unit,
     onCourseClick: (courseId: Int) -> Unit,
+    onNewsClick: () -> Unit,
     playEntrance: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -75,7 +76,9 @@ fun DashboardCourseGrid(
                     onFilterChange = { onAction(DashboardAction.FilterChange(it)) },
                     showNotificationPrompt = state.showNotificationPrompt,
                     onEnableNotifications = { onAction(DashboardAction.EnableNotifications) },
-                    onDismissNotificationPrompt = { onAction(DashboardAction.DismissNotificationPrompt) }
+                    onDismissNotificationPrompt = { onAction(DashboardAction.DismissNotificationPrompt) },
+                    unseenNews = state.unseenNews,
+                    onNewsClick = onNewsClick
                 )
             }
             if (content.visibleCourses.isEmpty()) {
@@ -84,7 +87,13 @@ fun DashboardCourseGrid(
                 }
             } else {
                 val onFavouriteClick = { courseId: Int -> onAction(DashboardAction.ToggleFavourite(courseId)) }
-                courseCards(content.visibleCourses, playEntrance, onCourseClick, onFavouriteClick.takeIf { state.canChangeFavourites })
+                courseCards(
+                    courses = content.visibleCourses,
+                    unseenNews = state.unseenNews,
+                    playEntrance = playEntrance,
+                    onCourseClick = onCourseClick,
+                    onFavouriteClick = onFavouriteClick.takeIf { state.canChangeFavourites }
+                )
             }
         }
     }
@@ -92,6 +101,7 @@ fun DashboardCourseGrid(
 
 private fun LazyGridScope.courseCards(
     courses: List<CourseUiModel>,
+    unseenNews: Map<Int, Int>,
     playEntrance: Boolean,
     onCourseClick: (courseId: Int) -> Unit,
     onFavouriteClick: ((courseId: Int) -> Unit)?
@@ -105,6 +115,7 @@ private fun LazyGridScope.courseCards(
         CourseCard(
             course = course,
             onClick = { onCourseClick(course.id) },
+            newsCount = unseenNews[course.id] ?: 0,
             onFavouriteClick = onFavouriteClick?.let { toggle -> { toggle(course.id) } },
             modifier = Modifier
                 .animateItem(

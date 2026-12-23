@@ -38,11 +38,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import it.polimi.webeep.R
+import it.polimi.webeep.core.ui.components.CountBadge
 import it.polimi.webeep.core.ui.components.CourseArt
 import it.polimi.webeep.core.ui.components.CourseImage
 import it.polimi.webeep.core.ui.components.courseCoverColors
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
+import it.polimi.webeep.feature.news.presentation.newsCountLabel
 
 /** Absorbs the binary rounding of `n / 100f * 100f`, which would turn 53% into 52%. */
 private const val PERCENT_TOLERANCE = 0.0001f
@@ -89,23 +91,28 @@ private fun CourseInitials(initials: String, color: Color, modifier: Modifier = 
 }
 
 @Composable
-internal fun CourseInfo(text: CourseCardText, progress: Float?, modifier: Modifier = Modifier, firstLineInset: Dp = 0.dp) {
+internal fun CourseInfo(text: CourseCardText, progress: Float?, newsCount: Int, modifier: Modifier = Modifier, firstLineInset: Dp = 0.dp) {
+    val hasFirstLine = text.code.isNotBlank() || newsCount > 0
     // No line limits: with large fonts the card grows instead of cutting the title.
     Column(modifier = modifier) {
-        if (text.code.isNotBlank()) {
-            Text(
-                text = text.code,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(end = firstLineInset)
-            )
+        if (hasFirstLine) {
+            Row(
+                modifier = Modifier.padding(end = firstLineInset),
+                horizontalArrangement = Arrangement.spacedBy(WeBeepSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (text.code.isNotBlank()) {
+                    Text(text = text.code, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                if (newsCount > 0) CountBadge(count = newsCount, description = newsCountLabel(newsCount))
+            }
             Spacer(modifier = Modifier.height(WeBeepSpacing.xxs))
         }
         Text(
             text = text.name,
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(end = if (text.code.isBlank()) firstLineInset else 0.dp)
+            modifier = Modifier.padding(end = if (hasFirstLine) 0.dp else firstLineInset)
         )
         if (text.subtitle.isNotBlank()) {
             Spacer(modifier = Modifier.height(WeBeepSpacing.xxs))

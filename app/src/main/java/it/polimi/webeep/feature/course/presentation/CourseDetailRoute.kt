@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.WeBeepSnackbarVisuals
@@ -57,6 +58,11 @@ fun CourseDetailRoute(
             is CourseDetailEffect.OpenLink -> openLink(effect.url)
             is CourseDetailEffect.OpenViewer -> openViewer(effect.route)
         }
+    }
+
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onAction(CourseDetailAction.VisibilityChange(isVisible = true))
+        onPauseOrDispose { viewModel.onAction(CourseDetailAction.VisibilityChange(isVisible = false)) }
     }
 
     CourseDetailScreen(

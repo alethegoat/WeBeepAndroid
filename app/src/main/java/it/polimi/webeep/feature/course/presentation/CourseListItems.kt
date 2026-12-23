@@ -41,7 +41,9 @@ sealed interface CourseListItem {
         /** How many files the section lists, links aside. */
         val fileCount: Int,
         /** The files of the section that the app can download, for "download all". */
-        val downloads: List<DownloadableFile>
+        val downloads: List<DownloadableFile>,
+        /** How many of its files are news. */
+        val newsCount: Int = 0
     ) : CourseListItem {
         override val contentType get() = "section_header"
     }
@@ -58,7 +60,9 @@ sealed interface CourseListItem {
         val kind: ModuleKind,
         val isFolderExpanded: Boolean,
         /** The files of a folder that the app can download; empty for other modules. */
-        val downloads: List<DownloadableFile>
+        val downloads: List<DownloadableFile>,
+        /** How many of its files are news. */
+        val newsCount: Int = 0
     ) : CourseListItem {
         override val contentType get() = "module"
     }
@@ -69,7 +73,9 @@ sealed interface CourseListItem {
         val name: String,
         val folderKey: String,
         val depth: Int,
-        val isExpanded: Boolean
+        val isExpanded: Boolean,
+        /** How many of the files in it, at any depth, are news. */
+        val newsCount: Int = 0
     ) : CourseListItem {
         override val contentType get() = "subfolder"
     }
@@ -125,7 +131,8 @@ private class CourseListBuilder(private val openFolders: Set<String>, private va
                 summary = section.summary,
                 isExpanded = section.isExpanded,
                 fileCount = fileCount,
-                downloads = downloads
+                downloads = downloads,
+                newsCount = section.modules.sumOf { module -> newsCountOf(module.files) }
             )
         }
         if (section.isExpanded) {
@@ -144,7 +151,8 @@ private class CourseListBuilder(private val openFolders: Set<String>, private va
         val isFolderExpanded = kind == ModuleKind.FOLDER && folderRootKey(module.id) in openFolders
         val key = uniqueKey("module:${module.id}")
         val downloads = if (kind == ModuleKind.FOLDER) downloadsOf(listOf(module)) else emptyList()
-        group += { position -> CourseListItem.Module(key, position, module, kind, isFolderExpanded, downloads) }
+        val newsCount = newsCountOf(module.files)
+        group += { position -> CourseListItem.Module(key, position, module, kind, isFolderExpanded, downloads, newsCount) }
         if (isFolderExpanded || kind == ModuleKind.MULTI_FILE) {
             addTree(buildFolderTree(module.files), module.id, depth = 1)
         }
@@ -169,11 +177,15 @@ private class CourseListBuilder(private val openFolders: Set<String>, private va
             val isExpanded = folderKey in openFolders
             val key = uniqueKey("folder:$folderKey")
             group += { position ->
-                CourseListItem.Subfolder(key, position, subfolder.name, folderKey, depth, isExpanded)
+                CourseListItem.Subfolder(key, position, subfolder.name, folderKey, depth, isExpanded, newsCountIn(subfolder))
             }
             if (isExpanded) addTree(subfolder, moduleId, depth + 1)
         }
     }
+
+    private fun newsCountOf(files: List<FileUiModel>): Int = files.count { it.change != null }
+
+    private fun newsCountIn(folder: FolderNode): Int = newsCountOf(folder.files) + folder.subfolders.values.sumOf(::newsCountIn)
 
     /** Lazy lists crash on duplicate keys: suffix the rare repeat (e.g. same file listed twice). */
     private fun uniqueKey(base: String): String {

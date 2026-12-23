@@ -22,6 +22,7 @@ All paths are relative to `app/src/main/java/it/polimi/webeep`.
 | `feature/dashboard` | Course list, search and filters, profile header. |
 | `feature/course` | Course sections, modules and files; `CourseContentMapper`. |
 | `feature/download` | Downloads to private storage: `DownloadWorker`, `FileDownloader`, `DownloadStorage`, and the storage screen. |
+| `feature/news` | Files added or updated in every course, and which ones the user has seen. |
 | `feature/fileviewer` | PDF, media, image and code viewers; the last page read of each PDF. |
 | `feature/settings` | Theme, language, sync frequency, Wi-Fi only, logout. |
 | `feature/sync` | `CourseSyncWorker`, scheduling, change detection, notifications, `SyncState`. |
@@ -52,7 +53,7 @@ flowchart LR
 - `presentation` and `data` depend on `domain`. `domain` depends on neither. No `domain` file imports `android.*` or `androidx.*`.
 - `presentation` never imports another feature's `data`. `domain` never imports `core/ui`.
 - `data` talks to `core/network`, `core/database` and `core/datastore`. Repository interfaces live in `domain`; implementations are bound in `feature/<x>/di`.
-- Features may use another feature's `domain` types. Current links: `course` to `download`; `fileviewer` to `course` and `download`; `auth` and `settings` to `sync`; `settings` to `auth` and `download`; `sync` to `course`, `dashboard` and `settings`; `dashboard` to `settings` and `sync`.
+- Features may use another feature's `domain` types. Current links: `course` to `download`; `fileviewer` to `course` and `download`; `auth` and `settings` to `sync`; `settings` to `auth` and `download`; `sync` to `course`, `dashboard`, `news` and `settings`; `dashboard` to `news`, `settings` and `sync`; `course` to `news`; `news` to `course` and `sync`. `course` and `dashboard` also use the labels in `feature/news/presentation/NewsLabels.kt`.
 - `core/session` is the exception that points the other way: `SessionExpiryHandler` uses `AuthRepository`, and `SessionDataCleanerImpl` uses the download, sync and reading position repositories, because logout must wipe all of them.
 - `navigation` is the only place that knows every feature's destination.
 
@@ -114,7 +115,7 @@ Downloaded files and the viewer cache are plain files in app-private storage, so
 
 The file viewer looks for every type of file in the downloads first, then in its cache, and only then on the network, which is the only step that needs a session. Audio and video without a local copy are streamed and not cached. The player holds the audio focus while it plays and never plays in the background, which from Android 17 needs a media service. The cache (80 MB) is trimmed after a successful download, least recently used first. One mutex per cache entry keeps the page and "share" from downloading the same file twice. The last page of each PDF is in its own DataStore file, `reading_positions`, keyed by a hash of the download key. While a PDF is zoomed and still, the visible part of each page is rendered again at screen resolution (`PdfRegionGeometry.kt`, `PdfZoomRegions.kt`). PDFs and images have a floating bar for zoom (and page, in PDFs) that is shown and hidden with the top bar; with TalkBack or Switch Access both stay (`core/ui/util/AssistiveNavigation.kt`, decided in `FileViewerScreen`).
 
-Room is the source of truth. Its schema version is 8 (`WeBeepDatabase`); version 7 added the table `course_sync_meta` (`courseId`, `lastSyncedAt`), whose rows go away with their course, and version 8 its column `lastFullSyncAt`. A write that would change nothing is skipped: `replaceCourseContent` and `replaceAllCourses` move only the times, and the list flows are `distinctUntilChanged`. Migrations are in `DatabaseMigrations.ALL`. Release builds fall back to a destructive reset only on downgrade; debug builds also reset on a missing migration (`core/di/DatabaseModule.kt`).
+Room is the source of truth. Its schema version is 9 (`WeBeepDatabase`); version 7 added the table `course_sync_meta` (`courseId`, `lastSyncedAt`), whose rows go away with their course, version 8 its column `lastFullSyncAt`, and version 9 the table `course_changes` (see [What's new](#whats-new)). A write that would change nothing is skipped: `replaceCourseContent` and `replaceAllCourses` move only the times, and the list flows are `distinctUntilChanged`. Migrations are in `DatabaseMigrations.ALL`. Release builds fall back to a destructive reset only on downgrade; debug builds also reset on a missing migration (`core/di/DatabaseModule.kt`).
 
 ## Error model
 
@@ -198,6 +199,16 @@ A download is WorkManager work, so it survives the death of the process and wait
   - `undelivered`: detected, not yet notified. Saved atomically with the new snapshot, so an interrupted run loses nothing.
   - `pending`: shown in notifications the user has not dismissed; later syncs add to them.
 - `SyncNotifier` (implements `SyncNotifications`) posts one notification per course plus a group summary. The lock-screen version has no course or file names. If notifications are off (`NotificationAccess`), changes stay in `undelivered`. The permission is asked from a card on the dashboard, once; the settings screen shows the current state and leads to the system settings. The "session expired" notification carries no personal data, is not posted while the app is in the foreground (the banner is there) and is removed by the next login.
+
+## What's new
+
+`feature/news` lists the files that the background sync found added or updated. It reads the table `course_changes`, one row per file (course, module, path and name), with the time of the check that found it and the time the user saw it.
+
+- `CourseSyncWorker` detects the changes once and gives them to `CourseNewsRepository.record` **before** it stores the snapshots and `undelivered` in `SyncState`. A run killed between the two finds the same changes again, and the unique key keeps one row; in the other order the new snapshots would hide them for good. If the rows cannot be written, the error is logged and the notifications still go out.
+- A new change of a file replaces its row under a new id and makes it unseen. A file updated before the user saw it as new stays `ADDED`. The first look at a course is a baseline, not news. Every sync deletes the rows older than 60 days.
+- The table has a foreign key to `courses`, so leaving a course or logging out deletes its rows. It has none to `module_contents`, which is rewritten at every refresh: the file to open is found by module, path and name when the list is read. A file that is gone stays in the list and leads to its course.
+- **Seen.** In the list, a file counts as seen when the list stops with it on screen. In a course, all its news count as seen once the contents are on screen. Both screens keep the marks until the visit ends. The dashboard counts what is unseen: on a card, in the top bar and on each course.
+- Notifications do not depend on any of this: they work from `SyncState` alone.
 
 ## Session and security
 
