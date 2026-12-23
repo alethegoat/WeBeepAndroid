@@ -8,7 +8,6 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
-import androidx.navigation.NavHostController
 import dagger.hilt.android.AndroidEntryPoint
 import it.polimi.webeep.core.datastore.SessionState
 import it.polimi.webeep.core.datastore.TokenProvider
@@ -19,7 +18,7 @@ import it.polimi.webeep.feature.auth.domain.SsoCallbackRelay
 import it.polimi.webeep.feature.deadlines.domain.DeadlineExtras
 import it.polimi.webeep.feature.sync.domain.SyncExtras
 import it.polimi.webeep.feature.sync.domain.SyncScheduling
-import it.polimi.webeep.navigation.CourseDetail
+import it.polimi.webeep.navigation.AppNavigator
 import it.polimi.webeep.navigation.Deadlines
 import it.polimi.webeep.navigation.navigateToLoginFor
 import javax.inject.Inject
@@ -46,7 +45,7 @@ class MainActivity : AppCompatActivity() {
 
     private val startViewModel: AppStartViewModel by viewModels()
 
-    private var navController: NavHostController? = null
+    private var navigator: AppNavigator? = null
     private var pendingCourseId: Int? = null
     private var pendingDeadlines = false
 
@@ -74,12 +73,12 @@ class MainActivity : AppCompatActivity() {
                 splashGate = splashGate,
                 sessionExpiryHandler = sessionExpiryHandler,
                 startAtLogin = startAtLogin,
-                onNavControllerReady = { controller ->
-                    navController = controller
+                onNavigatorReady = { ready ->
+                    navigator = ready
                     if (ssoCallbackRelay.hasPending) {
-                        controller.navigateToLoginFor(tokenProvider.sessionState.value)
+                        ready.controller.navigateToLoginFor(tokenProvider.sessionState.value)
                     }
-                    openPendingScreen(controller)
+                    openPendingScreen(ready)
                 }
             )
         }
@@ -102,23 +101,23 @@ class MainActivity : AppCompatActivity() {
         checkNotificationIntent(intent)
         setIntent(intent)
 
-        // Without a NavController yet, onNavControllerReady routes to login.
-        val controller = navController ?: return
+        // Without a navigator yet, onNavigatorReady routes to login.
+        val ready = navigator ?: return
         if (hasSsoCallback) {
-            controller.navigateToLoginFor(tokenProvider.sessionState.value)
+            ready.controller.navigateToLoginFor(tokenProvider.sessionState.value)
         }
-        openPendingScreen(controller)
+        openPendingScreen(ready)
     }
 
-    private fun openPendingScreen(controller: NavHostController) {
+    private fun openPendingScreen(navigator: AppNavigator) {
         val courseId = pendingCourseId
         val opensDeadlines = pendingDeadlines
         pendingCourseId = null
         pendingDeadlines = false
         // What is cached is readable with an expired session.
         if (tokenProvider.sessionState.value == SessionState.LOGGED_OUT) return
-        if (courseId != null) controller.navigate(CourseDetail(courseId))
-        if (opensDeadlines) controller.navigate(Deadlines) { launchSingleTop = true }
+        if (courseId != null) navigator.openCourse(courseId)
+        if (opensDeadlines) navigator.controller.navigate(Deadlines) { launchSingleTop = true }
     }
 
     /**

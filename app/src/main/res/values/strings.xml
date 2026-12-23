@@ -311,6 +311,8 @@
         <item quantity="many">Tra %d minuti</item>
         <item quantity="other">Tra %d minuti</item>
     </plurals>
+    <string name="pane_no_course_title">Scegli un corso</string>
+    <string name="pane_no_course_subtitle">I suoi materiali si aprono qui, accanto all\'elenco.</string>
     <string name="search_all_title">Cerca in tutti i corsi</string>
     <string name="search_all_placeholder">Corsi, file, attività...</string>
     <string name="search_everywhere">Cerca «%1$s» in tutti i materiali</string>

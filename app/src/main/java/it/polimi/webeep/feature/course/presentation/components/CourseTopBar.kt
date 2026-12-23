@@ -23,7 +23,13 @@ import it.polimi.webeep.core.ui.util.LocalReduceMotion
  * bar is transparent. The short course name fades in once the header is gone.
  */
 @Composable
-internal fun CourseTopBar(title: String, showTitle: Boolean, isScrolled: Boolean, onBackClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun CourseTopBar(
+    title: String,
+    showTitle: Boolean,
+    isScrolled: Boolean,
+    onBackClick: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
     val reduceMotion = LocalReduceMotion.current
     val containerColor by animateColorAsState(
         targetValue = if (isScrolled) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,

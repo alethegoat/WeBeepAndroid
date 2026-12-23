@@ -38,12 +38,12 @@ fun BackNavigationIcon(onBack: () -> Unit, modifier: Modifier = Modifier, contai
     }
 }
 
-/** Standard top bar of a detail screen: back arrow, title slot and optional actions. */
+/** Standard top bar of a detail screen: back arrow (none without [onBack]), title slot and optional actions. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BackTopBar(
     title: @Composable () -> Unit,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
     backContainerColor: Color = Color.Transparent,
@@ -52,7 +52,7 @@ fun BackTopBar(
     TopAppBar(
         title = title,
         modifier = modifier,
-        navigationIcon = { BackNavigationIcon(onBack, containerColor = backContainerColor) },
+        navigationIcon = { if (onBack != null) BackNavigationIcon(onBack, containerColor = backContainerColor) },
         actions = actions,
         colors = colors
     )

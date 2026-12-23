@@ -66,7 +66,7 @@ import it.polimi.webeep.feature.course.presentation.components.fallbackCourseTit
 fun CourseDetailScreen(
     state: CourseDetailUiState,
     onAction: (CourseDetailAction) -> Unit,
-    onBackClick: () -> Unit,
+    onBackClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
