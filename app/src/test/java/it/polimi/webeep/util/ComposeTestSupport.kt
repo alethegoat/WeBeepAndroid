@@ -52,7 +52,8 @@ fun SemanticsNodeInteraction.assertTextNotCut() {
     assertFalse("Lines are missing", layout.didOverflowHeight)
     repeat(layout.lineCount) { line ->
         assertFalse("A line ends with an ellipsis", layout.isLineEllipsized(line))
-        assertTrue("A line is wider than its room", layout.getLineRight(line) <= layout.size.width + 1f)
+        // The width of the line, not its right edge: centred lines are placed in that wider layout.
+        assertTrue("A line is wider than its room", layout.getLineRight(line) - layout.getLineLeft(line) <= layout.size.width + 1f)
     }
     val node = fetchSemanticsNode()
     assertEquals("The text is clipped sideways", node.size.width.toFloat(), node.boundsInRoot.width, 1f)

@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Login
@@ -18,9 +18,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.LoadingIndicator
@@ -28,18 +30,19 @@ import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.util.bouncyClickable
 
-private val LoginButtonHeight = 56.dp
+private val LoginButtonMinHeight = 56.dp
 private val ButtonShadowElevation = 10.dp
 private val ButtonSpinnerSize = 26.dp
 
-/** Gradient call to action that swaps its label for a spinner while [isLoading]. */
+/** The call to action of the login, which swaps its label for a spinner while [isLoading]. It grows with the font size. */
 @Composable
 fun SsoLoginButton(isLoading: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val buttonShape = MaterialTheme.shapes.medium
+    val loadingDescription = stringResource(R.string.login_loading)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(LoginButtonHeight)
+            .heightIn(min = LoginButtonMinHeight)
             .shadow(
                 elevation = if (isLoading) 0.dp else ButtonShadowElevation,
                 shape = buttonShape,
@@ -48,15 +51,10 @@ fun SsoLoginButton(isLoading: Boolean, onClick: () -> Unit, modifier: Modifier =
                 spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
             )
             .clip(buttonShape)
-            .background(
-                brush = Brush.horizontalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.secondary
-                    )
-                )
-            )
-            .bouncyClickable(enabled = !isLoading, onClick = onClick),
+            .background(MaterialTheme.colorScheme.primary)
+            .bouncyClickable(enabled = !isLoading, onClick = onClick)
+            .semantics { if (isLoading) stateDescription = loadingDescription }
+            .padding(horizontal = WeBeepSpacing.md, vertical = WeBeepSpacing.sm),
         contentAlignment = Alignment.Center
     ) {
         Crossfade(
@@ -82,7 +80,8 @@ fun SsoLoginButton(isLoading: Boolean, onClick: () -> Unit, modifier: Modifier =
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimary
-                        )
+                        ),
+                        textAlign = TextAlign.Center
                     )
                 }
             }

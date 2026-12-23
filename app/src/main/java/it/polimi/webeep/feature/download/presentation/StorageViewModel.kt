@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import it.polimi.webeep.core.common.CourseTitleParser
 import it.polimi.webeep.core.common.runCatchingCancellable
 import it.polimi.webeep.core.di.DefaultDispatcher
+import it.polimi.webeep.core.ui.components.courseArtKey
 import it.polimi.webeep.core.ui.util.STOP_TIMEOUT_MILLIS
 import it.polimi.webeep.feature.download.domain.DownloadRepository
 import it.polimi.webeep.feature.download.domain.model.StoredFile
@@ -73,11 +74,13 @@ class StorageViewModel @Inject constructor(
         val courses = files
             .groupBy { file -> file.courseId.takeIf { file.courseName != null } }
             .map { (courseId, rows) ->
+                val fullName = rows.first().courseName?.takeIf { courseId != null }
                 CourseStorage(
                     courseId = courseId,
-                    title = rows.first().courseName?.takeIf { courseId != null }?.let { CourseTitleParser.parse(it).name },
+                    title = fullName?.let { CourseTitleParser.parse(it).name },
                     sizeBytes = rows.sumOf { it.sizeBytes },
-                    localNames = rows.map { it.localName }
+                    localNames = rows.map { it.localName },
+                    artKey = fullName?.let(::courseArtKey)
                 )
             }
             .sortedWith(compareBy<CourseStorage> { it.courseId == null }.thenByDescending { it.sizeBytes }.thenBy { it.title })

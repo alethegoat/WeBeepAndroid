@@ -8,6 +8,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 - Downloads show their progress, can be cancelled, and a file the teacher has replaced is marked as having a new version.
 - Settings show the space used by downloads, per course, and let you delete them.
+- The storage screen shows which courses take the space.
+- The viewer has a bar for page and zoom.
 - Download a whole section or folder.
 - A download that fails for lack of space says so.
 - PDFs reopen at the last page you read.
@@ -21,6 +23,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Changed
 
 - PDFs stay sharp when zoomed in.
+- The sign-in button is readable across its whole width.
+- With TalkBack or switch access the viewer keeps its bars on screen.
 - Downloads continue when the app is closed, wait for the network and resume where they stopped.
 - Downloading a new version of a file removes the old copy.
 - Downloaded files are no longer removed automatically above 500 MB.
@@ -37,6 +41,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Fixed
 
 - A download interrupted by closing the app or losing the connection is no longer lost.
+- The logo and the card of the sign-in screen are no longer cut while they come in.
 - A background check that cannot refresh the course list tries again instead of ending as done.
 - A refresh that fails is shown, with a button to retry, also when saved content is on screen.
 - Downloaded images, audio and video open without a connection.

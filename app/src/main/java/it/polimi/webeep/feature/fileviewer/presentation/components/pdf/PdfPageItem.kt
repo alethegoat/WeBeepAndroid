@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
@@ -85,7 +87,12 @@ internal fun PdfPageItem(
                     contentScale = ContentScale.FillWidth
                 )
             } else {
-                Box(Modifier.fillMaxSize())
+                // The page is announced, and can be found, before it has been drawn.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .semantics { contentDescription = pageDescription }
+                )
             }
         }
     }

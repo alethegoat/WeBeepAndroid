@@ -1,5 +1,6 @@
 package it.polimi.webeep.feature.dashboard.presentation.components
 
+import android.graphics.drawable.ColorDrawable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -18,9 +19,12 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import coil.Coil
 import coil.ImageLoader
+import coil.decode.DataSource
 import coil.intercept.Interceptor
 import coil.request.ErrorResult
 import coil.request.ImageRequest
+import coil.request.ImageResult
+import coil.request.SuccessResult
 import coil.transition.CrossfadeTransition
 import coil.transition.Transition
 import it.polimi.webeep.R
@@ -54,14 +58,16 @@ class CourseCardTest {
 
     /** Every photo fails, as without a connection, and the request is kept to be looked at. */
     @Before
-    fun failEveryPhoto() {
-        val offline = Interceptor { chain ->
+    fun failEveryPhoto() = answerPhotos { ErrorResult(drawable = null, request = it, throwable = IOException("offline")) }
+
+    private fun answerPhotos(answer: (ImageRequest) -> ImageResult) {
+        val interceptor = Interceptor { chain ->
             photoRequest = chain.request
-            ErrorResult(drawable = null, request = chain.request, throwable = IOException("offline"))
+            answer(chain.request)
         }
         Coil.setImageLoader(
             ImageLoader.Builder(ApplicationProvider.getApplicationContext())
-                .components { add(offline) }
+                .components { add(interceptor) }
                 .build()
         )
     }
@@ -124,6 +130,17 @@ class CourseCardTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("TI", useUnmergedTree = true).assertIsDisplayed().assert(hiddenFromScreenReaders)
+    }
+
+    @Test
+    fun `a photo that loads takes the place of the initials`() {
+        answerPhotos { SuccessResult(drawable = ColorDrawable(0), request = it, dataSource = DataSource.MEMORY) }
+
+        show(course.copy(courseImage = "https://example.invalid/logo.png"))
+        composeRule.waitUntil { photoRequest != null }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("TI", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

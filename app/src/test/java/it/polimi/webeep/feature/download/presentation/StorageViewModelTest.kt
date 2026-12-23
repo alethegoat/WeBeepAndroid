@@ -49,8 +49,8 @@ class StorageViewModelTest {
                     totalBytes = 621L,
                     freeBytes = 1_000L,
                     courses = listOf(
-                        CourseStorage(2, "Fisica", 100L, listOf("b1")),
-                        CourseStorage(1, "Analisi Matematica", 20L, listOf("a1", "a2")),
+                        CourseStorage(2, "Fisica", 100L, listOf("b1"), artKey = "Fisica"),
+                        CourseStorage(1, "Analisi Matematica", 20L, listOf("a1", "a2"), artKey = "000001"),
                         CourseStorage(null, null, 501L, listOf("left", "unknown"))
                     )
                 ),
