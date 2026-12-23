@@ -104,7 +104,9 @@ fun SettingsScreen(
                     checkStatus = state.checkStatus,
                     onWifiOnlyChange = { onAction(SettingsAction.WifiOnlyChange(it)) },
                     onFrequencySelect = { onAction(SettingsAction.FrequencyChange(it)) },
-                    onCheckNowClick = { onAction(SettingsAction.CheckNow) }
+                    onCheckNowClick = { onAction(SettingsAction.CheckNow) },
+                    notificationsEnabled = state.notificationsEnabled,
+                    onNotificationsClick = { onAction(SettingsAction.NotificationsClick) }
                 )
                 StorageSection(summary = state.storage, onClick = onStorageClick)
                 AccountSection(onLogoutClick = { showLogoutDialog = true })
@@ -138,6 +140,12 @@ private fun SettingsScreenPreviewCheckInProgress() {
 @Composable
 private fun SettingsScreenPreviewCheckQueued() {
     PreviewScreen(SettingsUiState(lastCheckAt = PREVIEW_LAST_CHECK, checkStatus = SyncRunStatus.QUEUED))
+}
+
+@Preview(name = "Notifications off")
+@Composable
+private fun SettingsScreenPreviewNotificationsOff() {
+    PreviewScreen(SettingsUiState(notificationsEnabled = false))
 }
 
 @Preview(name = "Last check shown")

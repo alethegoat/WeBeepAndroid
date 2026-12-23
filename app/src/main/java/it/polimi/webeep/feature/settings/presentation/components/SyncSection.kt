@@ -1,11 +1,14 @@
 package it.polimi.webeep.feature.settings.presentation.components
 
 import android.text.format.DateUtils
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Text
@@ -13,6 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.GroupPosition
 import it.polimi.webeep.core.ui.components.GroupedListGap
@@ -23,7 +27,7 @@ import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
 import it.polimi.webeep.feature.sync.domain.SyncRunStatus
 
-/** Wi-Fi only, how often to check, and the manual "check now". */
+/** Wi-Fi only, how often to check, the manual "check now" and whether the results can be notified. */
 @Composable
 fun SyncSection(
     wifiOnlySync: Boolean,
@@ -33,6 +37,8 @@ fun SyncSection(
     onWifiOnlyChange: (Boolean) -> Unit,
     onFrequencySelect: (SyncFrequency) -> Unit,
     onCheckNowClick: () -> Unit,
+    notificationsEnabled: Boolean,
+    onNotificationsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(GroupedListGap)) {
@@ -49,12 +55,15 @@ fun SyncSection(
         GroupedListItem(position = GroupPosition.MIDDLE) {
             SyncFrequencyItem(selectedFrequency = syncFrequency, onFrequencySelect = onFrequencySelect)
         }
-        GroupedListItem(position = GroupPosition.BOTTOM) {
+        GroupedListItem(position = GroupPosition.MIDDLE) {
             LastCheckItem(
                 lastCheckAt = lastCheckAt,
                 checkStatus = checkStatus,
                 onCheckNowClick = onCheckNowClick
             )
+        }
+        GroupedListItem(position = GroupPosition.BOTTOM) {
+            NotificationsItem(enabled = notificationsEnabled, onClick = onNotificationsClick)
         }
     }
 }
@@ -95,10 +104,21 @@ private fun LastCheckItem(lastCheckAt: Long?, checkStatus: SyncRunStatus, onChec
     ) {
         TextButton(
             onClick = onCheckNowClick,
-            enabled = checkStatus == SyncRunStatus.IDLE,
+            // A queued check can be asked again: it then starts at once.
+            enabled = checkStatus != SyncRunStatus.RUNNING,
             modifier = Modifier.heightIn(min = WeBeepSpacing.touchTarget)
         ) {
             Text(stringResource(R.string.settings_check_now))
         }
     }
+}
+
+@Composable
+private fun NotificationsItem(enabled: Boolean, onClick: () -> Unit) {
+    SettingsRow(
+        icon = if (enabled) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsOff,
+        title = stringResource(R.string.settings_notifications_title),
+        subtitle = stringResource(if (enabled) R.string.settings_notifications_on else R.string.settings_notifications_off),
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick)
+    )
 }

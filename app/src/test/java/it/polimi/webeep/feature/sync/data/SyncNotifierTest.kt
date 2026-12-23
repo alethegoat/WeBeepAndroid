@@ -37,7 +37,7 @@ class SyncNotifierTest {
         app = ApplicationProvider.getApplicationContext()
         manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         state = FakeSyncStateRepository()
-        notifier = SyncNotifier(app, state) { foreground }
+        notifier = SyncNotifier(app, state, AndroidNotificationAccess(app)) { foreground }
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
     }
 

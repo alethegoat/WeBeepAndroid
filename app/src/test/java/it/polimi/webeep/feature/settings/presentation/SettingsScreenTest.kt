@@ -157,11 +157,31 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `a queued check says it waits for a connection and disables check now`() {
+    fun `a queued check says it waits for a connection and can be asked again`() {
         show(SettingsUiState(checkStatus = SyncRunStatus.QUEUED))
 
         composeRule.onNodeWithText(string(R.string.settings_check_queued)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.settings_check_now)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.settings_check_now)).assertIsEnabled().performClick()
+
+        assertEquals(listOf<SettingsAction>(SettingsAction.CheckNow), actions)
+    }
+
+    @Test
+    fun `the notifications row says they are on`() {
+        show(SettingsUiState(notificationsEnabled = true))
+
+        composeRule.onNodeWithText(string(R.string.settings_notifications_on)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_notifications_off)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the notifications row says they are off and a tap sends its action`() {
+        show(SettingsUiState(notificationsEnabled = false))
+
+        composeRule.onNodeWithText(string(R.string.settings_notifications_off)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_notifications_title)).performClick()
+
+        assertEquals(listOf<SettingsAction>(SettingsAction.NotificationsClick), actions)
     }
 
     @Test

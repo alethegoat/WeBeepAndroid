@@ -4,9 +4,11 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import it.polimi.webeep.feature.sync.data.AndroidNotificationAccess
 import it.polimi.webeep.feature.sync.data.SyncNotifier
 import it.polimi.webeep.feature.sync.data.SyncScheduler
 import it.polimi.webeep.feature.sync.data.SyncStateStore
+import it.polimi.webeep.feature.sync.domain.NotificationAccess
 import it.polimi.webeep.feature.sync.domain.SyncNotifications
 import it.polimi.webeep.feature.sync.domain.SyncScheduling
 import it.polimi.webeep.feature.sync.domain.SyncStateRepository
@@ -28,4 +30,7 @@ abstract class SyncModule {
     @Binds
     @Singleton
     abstract fun bindSyncScheduling(impl: SyncScheduler): SyncScheduling
+
+    @Binds
+    abstract fun bindNotificationAccess(impl: AndroidNotificationAccess): NotificationAccess
 }

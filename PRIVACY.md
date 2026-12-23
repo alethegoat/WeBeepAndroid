@@ -22,7 +22,7 @@ WeBeep Android is an **unofficial**, open-source client for the WeBeep (Moodle) 
 | Course list, sections, file names and metadata | Offline access and change detection | Local Room database (app-private) |
 | Files you open or download | Offline viewing | App-private internal storage (`files/downloads`) |
 | Record of downloaded and queued files (name, course, size, dates, address without token) | Resuming downloads and telling when a new version exists | Local Room database and WorkManager queue (app-private) |
-| Settings (theme, language, sync frequency) | Your preferences | Local DataStore |
+| Settings (theme, language, sync frequency, whether you answered the notification offer) | Your preferences | Local DataStore |
 
 - **Login**: the Politecnico SSO page opens in your browser (Custom Tabs). The app never sees your password. The Moodle "private token" returned by SSO is discarded, not stored.
 - **Network**: requests go only to `https://webeep.polimi.it` (HTTPS only). Files you choose to open with another app are shared with that app through a temporary `content://` link.
@@ -57,7 +57,7 @@ WeBeep Android è un client **non ufficiale** e open source per la piattaforma W
 | Elenco corsi, sezioni, nomi e metadati dei file | Accesso offline e rilevamento delle novità | Database Room locale (privato dell'app) |
 | File che apri o scarichi | Visualizzazione offline | Storage interno privato dell'app (`files/downloads`) |
 | Registro dei file scaricati e in coda (nome, corso, dimensione, date, indirizzo senza token) | Riprendere i download e segnalare le nuove versioni | Database Room locale e coda di WorkManager (privati dell'app) |
-| Impostazioni (tema, lingua, frequenza di sync) | Le tue preferenze | DataStore locale |
+| Impostazioni (tema, lingua, frequenza di sync, se hai risposto alla proposta di notifiche) | Le tue preferenze | DataStore locale |
 
 - **Login**: la pagina SSO del Politecnico si apre nel browser (Custom Tabs). L'app non vede mai la tua password. Il "private token" Moodle restituito dall'SSO viene scartato, non salvato.
 - **Rete**: le richieste vanno solo a `https://webeep.polimi.it` (solo HTTPS). I file che scegli di aprire con un'altra app le vengono passati tramite un link `content://` temporaneo.

@@ -11,11 +11,13 @@ import it.polimi.webeep.feature.settings.domain.CheckForUpdatesNowUseCase
 import it.polimi.webeep.feature.settings.domain.SettingsRepository
 import it.polimi.webeep.feature.settings.domain.UpdateSyncFrequencyUseCase
 import it.polimi.webeep.feature.settings.domain.UpdateWifiOnlySyncUseCase
+import it.polimi.webeep.feature.sync.domain.NotificationAccess
 import it.polimi.webeep.feature.sync.domain.SyncScheduling
 import it.polimi.webeep.feature.sync.domain.SyncStateRepository
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -38,7 +40,8 @@ class SettingsViewModel @Inject constructor(
     private val checkForUpdatesNow: CheckForUpdatesNowUseCase,
     syncStateRepository: SyncStateRepository,
     syncScheduling: SyncScheduling,
-    downloadRepository: DownloadRepository
+    downloadRepository: DownloadRepository,
+    private val notificationAccess: NotificationAccess
 ) : ViewModel() {
 
     private val preferences = combine(
@@ -60,17 +63,20 @@ class SettingsViewModel @Inject constructor(
         .map<List<StoredFile>, StorageSummary?> { files -> StorageSummary(files.size, files.sumOf { it.sizeBytes }) }
         .onStart { emit(null) }
 
+    private val notificationsEnabled = MutableStateFlow(notificationAccess.isEnabled())
+
     val uiState: StateFlow<SettingsUiState> = combine(
         preferences,
         syncStateRepository.lastCheckAt,
         syncScheduling.oneShotStatus(),
-        storage
-    ) { prefs, lastCheckAt, status, storage ->
-        prefs.copy(lastCheckAt = lastCheckAt, checkStatus = status, storage = storage)
+        storage,
+        notificationsEnabled
+    ) { prefs, lastCheckAt, status, storage, notifications ->
+        prefs.copy(lastCheckAt = lastCheckAt, checkStatus = status, storage = storage, notificationsEnabled = notifications)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-        initialValue = SettingsUiState()
+        initialValue = SettingsUiState(notificationsEnabled = notificationsEnabled.value)
     )
 
     private val _effects = Channel<SettingsEffect>(Channel.BUFFERED)
@@ -87,6 +93,8 @@ class SettingsViewModel @Inject constructor(
             is SettingsAction.WifiOnlyChange -> viewModelScope.launch { updateWifiOnlySync(action.enabled) }
             is SettingsAction.FrequencyChange -> viewModelScope.launch { updateSyncFrequency(action.frequency) }
             SettingsAction.CheckNow -> checkNow()
+            SettingsAction.ScreenResumed -> notificationsEnabled.value = notificationAccess.isEnabled()
+            SettingsAction.NotificationsClick -> viewModelScope.launch { _effects.send(SettingsEffect.OpenNotificationSettings) }
             SettingsAction.Logout -> logout()
         }
     }

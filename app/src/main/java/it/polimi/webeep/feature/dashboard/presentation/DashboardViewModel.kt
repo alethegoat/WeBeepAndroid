@@ -1,5 +1,6 @@
 package it.polimi.webeep.feature.dashboard.presentation
 
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,12 +16,19 @@ import it.polimi.webeep.feature.dashboard.domain.DashboardRepository
 import it.polimi.webeep.feature.dashboard.domain.GetCoursesUseCase
 import it.polimi.webeep.feature.dashboard.domain.SyncCoursesUseCase
 import it.polimi.webeep.feature.dashboard.domain.model.Course
+import it.polimi.webeep.feature.settings.domain.SettingsRepository
+import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
+import it.polimi.webeep.feature.sync.domain.NotificationAccess
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -29,7 +37,7 @@ private const val FILTER_KEY = "dashboard_filter"
 
 /**
  * Loads courses (cache first), applies search and filter and keeps both in the saved state; the filtered list is part
- * of [DashboardUiState].
+ * of [DashboardUiState]. It also offers, once, to turn notifications on.
  */
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
@@ -37,6 +45,8 @@ class DashboardViewModel @Inject constructor(
     private val syncCoursesUseCase: SyncCoursesUseCase,
     private val dashboardRepository: DashboardRepository,
     connectivityObserver: ConnectivityObserver,
+    private val settingsRepository: SettingsRepository,
+    private val notificationAccess: NotificationAccess,
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -59,6 +69,11 @@ class DashboardViewModel @Inject constructor(
     )
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
+    private val _effects = Channel<DashboardEffect>(Channel.BUFFERED)
+    val effects: Flow<DashboardEffect> = _effects.receiveAsFlow()
+
+    private val notificationsEnabled = MutableStateFlow(notificationAccess.isEnabled())
+
     init {
         viewModelScope.launch {
             connectivityObserver.isOnline.collect { online ->
@@ -67,6 +82,9 @@ class DashboardViewModel @Inject constructor(
         }
         viewModelScope.launch {
             loadUserInfo()
+        }
+        viewModelScope.launch {
+            observeNotificationOffer()
         }
         loadCourses()
     }
@@ -78,7 +96,26 @@ class DashboardViewModel @Inject constructor(
             DashboardAction.ResetFilters -> applyFilters(query = "", filter = DEFAULT_COURSE_FILTER)
             is DashboardAction.SearchQueryChange -> applyFilters(query = action.query, filter = _uiState.value.filter)
             is DashboardAction.FilterChange -> applyFilters(query = searchQuery, filter = action.filter)
+            DashboardAction.ScreenResumed -> notificationsEnabled.value = notificationAccess.isEnabled()
+            DashboardAction.EnableNotifications -> answerNotificationPrompt(askPermission = true)
+            DashboardAction.DismissNotificationPrompt -> answerNotificationPrompt(askPermission = false)
         }
+    }
+
+    private suspend fun observeNotificationOffer() {
+        combine(
+            notificationsEnabled,
+            settingsRepository.syncFrequency,
+            settingsRepository.notificationPromptAnswered
+        ) { enabled, frequency, answered ->
+            // Before Android 13 there is no permission to ask for.
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !enabled && frequency != SyncFrequency.NEVER && !answered
+        }.collect { offer -> _uiState.update { it.copy(canOfferNotifications = offer) } }
+    }
+
+    private fun answerNotificationPrompt(askPermission: Boolean) {
+        if (askPermission) _effects.trySend(DashboardEffect.RequestNotificationPermission)
+        viewModelScope.launch { settingsRepository.setNotificationPromptAnswered() }
     }
 
     private fun applyFilters(query: String, filter: CourseFilter) {

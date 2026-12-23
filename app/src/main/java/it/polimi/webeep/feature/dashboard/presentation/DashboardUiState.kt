@@ -16,9 +16,14 @@ data class DashboardUiState(
     val searchQuery: String = "",
     val filter: CourseFilter = DEFAULT_COURSE_FILTER,
     val isRefreshing: Boolean = false,
-    val isOnline: Boolean = true
+    val isOnline: Boolean = true,
+    /** Notifications are off, can be asked for and are worth it; the card still waits for courses to be on screen. */
+    val canOfferNotifications: Boolean = false
 ) {
     val filtersActive: Boolean get() = searchQuery.isNotEmpty() || filter != DEFAULT_COURSE_FILTER
+
+    val showNotificationPrompt: Boolean
+        get() = canOfferNotifications && content is DashboardContent.Success && content.courses.isNotEmpty()
 }
 
 /** The mutually exclusive stages of the course list. */

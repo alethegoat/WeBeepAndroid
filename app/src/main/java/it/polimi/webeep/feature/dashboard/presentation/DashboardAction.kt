@@ -10,4 +10,13 @@ sealed interface DashboardAction {
     data object ResetFilters : DashboardAction
     data class SearchQueryChange(val query: String) : DashboardAction
     data class FilterChange(val filter: CourseFilter) : DashboardAction
+
+    /** The screen is visible again: notification access may have changed in the system settings. */
+    data object ScreenResumed : DashboardAction
+
+    /** "Turn on" on the notification card. */
+    data object EnableNotifications : DashboardAction
+
+    /** "Not now" on the notification card. */
+    data object DismissNotificationPrompt : DashboardAction
 }

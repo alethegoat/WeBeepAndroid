@@ -7,8 +7,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class FakeSyncStateRepository : SyncStateRepository {
     override val lastCheckAt = MutableStateFlow<Long?>(null)
     var state = SyncState()
+    var updateCount = 0
 
     override suspend fun <T> update(block: (SyncState) -> Pair<SyncState, T>): T {
+        updateCount++
         val (next, result) = block(state)
         state = next
         return result

@@ -11,6 +11,8 @@ class FakeSettingsRepository : SettingsRepository {
     override val wifiOnlySync = MutableStateFlow(false)
     override val syncFrequency = MutableStateFlow(SyncFrequency.DEFAULT)
 
+    override val notificationPromptAnswered = MutableStateFlow(false)
+
     /** Order of the setters called, to assert persistence happens before rescheduling. */
     val events = mutableListOf<String>()
 
@@ -30,5 +32,9 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setSyncFrequency(frequency: SyncFrequency) {
         events += "frequency=$frequency"
         syncFrequency.value = frequency
+    }
+
+    override suspend fun setNotificationPromptAnswered() {
+        notificationPromptAnswered.value = true
     }
 }

@@ -3,6 +3,7 @@ package it.polimi.webeep.feature.settings
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import it.polimi.webeep.feature.settings.data.SettingsRepositoryImpl
@@ -82,6 +83,16 @@ class SettingsRepositoryImplTest {
         repository.setSyncFrequency(SyncFrequency.entries.first { it != SyncFrequency.DEFAULT })
 
         assertEquals(SyncFrequency.entries.first { it != SyncFrequency.DEFAULT }, repository.syncFrequency.first())
+    }
+
+    @Test
+    fun `the answer to the notification offer is remembered under its own key`() = runTest {
+        assertFalse(repository.notificationPromptAnswered.first())
+
+        repository.setNotificationPromptAnswered()
+
+        assertTrue(repository.notificationPromptAnswered.first())
+        assertEquals(true, dataStore.data.first()[booleanPreferencesKey("notification_prompt_answered")])
     }
 
     @Test

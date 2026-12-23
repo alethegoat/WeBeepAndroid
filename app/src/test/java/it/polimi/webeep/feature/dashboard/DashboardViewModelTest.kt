@@ -1,5 +1,7 @@
 package it.polimi.webeep.feature.dashboard
 
+import android.app.Application
+import android.os.Build
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import it.polimi.webeep.R
@@ -14,19 +16,29 @@ import it.polimi.webeep.feature.dashboard.domain.model.UserProfile
 import it.polimi.webeep.feature.dashboard.presentation.CourseFilter
 import it.polimi.webeep.feature.dashboard.presentation.DashboardAction
 import it.polimi.webeep.feature.dashboard.presentation.DashboardContent
+import it.polimi.webeep.feature.dashboard.presentation.DashboardEffect
 import it.polimi.webeep.feature.dashboard.presentation.DashboardViewModel
+import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
 import it.polimi.webeep.util.MainDispatcherRule
 import it.polimi.webeep.util.fakes.FakeDashboardRepository
+import it.polimi.webeep.util.fakes.FakeNotificationAccess
+import it.polimi.webeep.util.fakes.FakeSettingsRepository
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [Build.VERSION_CODES.TIRAMISU])
 class DashboardViewModelTest {
 
     @get:Rule
@@ -37,6 +49,8 @@ class DashboardViewModelTest {
     private lateinit var fakeDashboardRepository: FakeDashboardRepository
     private lateinit var fakeConnectivity: FakeConnectivityObserver
     private lateinit var viewModel: DashboardViewModel
+    private val settings = FakeSettingsRepository()
+    private val notificationAccess = FakeNotificationAccess(enabled = false)
 
     private val sampleCourses = listOf(
         Course(
@@ -72,6 +86,8 @@ class DashboardViewModelTest {
             syncCoursesUseCase,
             fakeDashboardRepository,
             fakeConnectivity,
+            settings,
+            notificationAccess,
             savedStateHandle
         )
     }
@@ -338,6 +354,104 @@ class DashboardViewModelTest {
 
             assertEquals(false, expectMostRecentItem().isOnline)
         }
+    }
+
+    @Test
+    fun `notifications are offered when off, courses are shown and it was not answered`() = runTest {
+        initViewModel()
+
+        assertTrue(viewModel.uiState.value.showNotificationPrompt)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.S_V2])
+    fun `notifications are not offered before Android 13`() = runTest {
+        initViewModel()
+
+        assertFalse(viewModel.uiState.value.showNotificationPrompt)
+    }
+
+    @Test
+    fun `notifications are not offered when already on`() = runTest {
+        notificationAccess.enabled = true
+
+        initViewModel()
+
+        assertFalse(viewModel.uiState.value.showNotificationPrompt)
+    }
+
+    @Test
+    fun `notifications are not offered without courses`() = runTest {
+        fakeDashboardRepository.cachedCoursesFlow.value = emptyList()
+        fakeDashboardRepository.syncResult = Resource.Success(emptyList())
+
+        initViewModel()
+
+        assertFalse(viewModel.uiState.value.showNotificationPrompt)
+    }
+
+    @Test
+    fun `notifications are not offered while the courses cannot be loaded`() = runTest {
+        fakeDashboardRepository.cachedCoursesFlow.value = emptyList()
+        fakeDashboardRepository.syncResult = Resource.Error(DataError.Network)
+
+        initViewModel()
+
+        assertFalse(viewModel.uiState.value.showNotificationPrompt)
+    }
+
+    @Test
+    fun `notifications are not offered when background checks are off`() = runTest {
+        settings.syncFrequency.value = SyncFrequency.NEVER
+
+        initViewModel()
+
+        assertFalse(viewModel.uiState.value.showNotificationPrompt)
+    }
+
+    @Test
+    fun `notifications are not offered again once answered`() = runTest {
+        settings.notificationPromptAnswered.value = true
+
+        initViewModel()
+
+        assertFalse(viewModel.uiState.value.showNotificationPrompt)
+    }
+
+    @Test
+    fun `turning notifications on asks for the permission and does not offer again`() = runTest {
+        initViewModel()
+
+        viewModel.effects.test {
+            viewModel.onAction(DashboardAction.EnableNotifications)
+
+            assertEquals(DashboardEffect.RequestNotificationPermission, awaitItem())
+        }
+        assertTrue(settings.notificationPromptAnswered.value)
+        assertFalse(viewModel.uiState.value.showNotificationPrompt)
+    }
+
+    @Test
+    fun `not now does not offer again and asks nothing`() = runTest {
+        initViewModel()
+
+        viewModel.effects.test {
+            viewModel.onAction(DashboardAction.DismissNotificationPrompt)
+
+            expectNoEvents()
+        }
+        assertTrue(settings.notificationPromptAnswered.value)
+        assertFalse(viewModel.uiState.value.showNotificationPrompt)
+    }
+
+    @Test
+    fun `the offer goes away when notifications were turned on elsewhere`() = runTest {
+        initViewModel()
+        notificationAccess.enabled = true
+
+        viewModel.onAction(DashboardAction.ScreenResumed)
+
+        assertFalse(viewModel.uiState.value.showNotificationPrompt)
     }
 
     private class FakeConnectivityObserver : ConnectivityObserver {

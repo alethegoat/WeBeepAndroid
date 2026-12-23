@@ -13,6 +13,12 @@ sealed interface SettingsAction {
     /** Run a sync now, even when background sync is set to never. */
     data object CheckNow : SettingsAction
 
+    /** The screen is visible again: notification access may have changed in the system settings. */
+    data object ScreenResumed : SettingsAction
+
+    /** Open the system's notification settings of the app. */
+    data object NotificationsClick : SettingsAction
+
     /** Sign out and wipe local data. */
     data object Logout : SettingsAction
 }

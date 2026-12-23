@@ -19,6 +19,9 @@ interface SettingsRepository {
     /** Interval between background syncs, [SyncFrequency.DEFAULT] until the user chooses. */
     val syncFrequency: Flow<SyncFrequency>
 
+    /** Whether the user already answered the app's offer to turn notifications on; the offer is made only once. */
+    val notificationPromptAnswered: Flow<Boolean>
+
     /** Persists the theme; [themePreference] re-emits. */
     suspend fun setThemePreference(theme: ThemePreference)
 
@@ -30,4 +33,7 @@ interface SettingsRepository {
 
     /** Persists the frequency. Does not reschedule sync: use [UpdateSyncFrequencyUseCase] for that. */
     suspend fun setSyncFrequency(frequency: SyncFrequency)
+
+    /** Remembers that the offer to turn notifications on was answered, whatever the answer. */
+    suspend fun setNotificationPromptAnswered()
 }

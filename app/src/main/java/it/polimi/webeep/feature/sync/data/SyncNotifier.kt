@@ -1,6 +1,5 @@
 package it.polimi.webeep.feature.sync.data
 
-import android.Manifest
 import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -8,15 +7,13 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import it.polimi.webeep.MainActivity
 import it.polimi.webeep.R
+import it.polimi.webeep.feature.sync.domain.NotificationAccess
 import it.polimi.webeep.feature.sync.domain.PendingChanges
 import it.polimi.webeep.feature.sync.domain.SyncExtras
 import it.polimi.webeep.feature.sync.domain.SyncNotifications
@@ -36,11 +33,15 @@ import javax.inject.Singleton
 class SyncNotifier internal constructor(
     private val context: Context,
     private val stateRepository: SyncStateRepository,
+    private val notificationAccess: NotificationAccess,
     private val isAppInForeground: () -> Boolean
 ) : SyncNotifications {
     @Inject
-    constructor(@ApplicationContext context: Context, stateRepository: SyncStateRepository) :
-        this(context, stateRepository, ::isProcessInForeground)
+    constructor(
+        @ApplicationContext context: Context,
+        stateRepository: SyncStateRepository,
+        notificationAccess: NotificationAccess
+    ) : this(context, stateRepository, notificationAccess, ::isProcessInForeground)
 
     override fun createChannel() {
         val channel = NotificationChannel(
@@ -54,7 +55,7 @@ class SyncNotifier internal constructor(
     }
 
     override suspend fun deliverPending() {
-        if (!canPostNotifications()) return
+        if (!notificationAccess.isEnabled()) return
 
         createChannel()
         val activeIds = activeNotificationIds()
@@ -84,7 +85,7 @@ class SyncNotifier internal constructor(
     }
 
     override fun notifySessionExpired() {
-        if (isAppInForeground() || !canPostNotifications()) return
+        if (isAppInForeground() || !notificationAccess.isEnabled()) return
 
         createChannel()
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -120,12 +121,6 @@ class SyncNotifier internal constructor(
         ?.map { it.id }
         ?.toSet()
         .orEmpty()
-
-    private fun canPostNotifications(): Boolean {
-        val permissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        return permissionGranted && NotificationManagerCompat.from(context).areNotificationsEnabled()
-    }
 
     private fun buildCourseNotification(course: CourseChanges, isGrouped: Boolean): Notification {
         val inboxStyle = NotificationCompat.InboxStyle().setBigContentTitle(course.courseName)
