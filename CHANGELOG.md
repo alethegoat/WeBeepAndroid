@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- On tablets and unfolded foldables the course list and the open course are side by side.
 - Search in all courses: files, folders, links and activities by name, also offline, whatever their accents and case.
 - Deadlines: what you still have to hand in or answer in every course, also offline, with a reminder before each one.
 - What's new: a list of the files added or updated in every course, with a badge on courses and files.

@@ -46,6 +46,7 @@ fun DashboardCourseGrid(
     onNewsClick: () -> Unit,
     onDeadlinesClick: () -> Unit,
     onSearchClick: (query: String) -> Unit,
+    chosenCourseId: Int?,
     playEntrance: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -102,6 +103,7 @@ fun DashboardCourseGrid(
                 courseCards(
                     courses = content.visibleCourses,
                     unseenNews = state.unseenNews,
+                    chosenCourseId = chosenCourseId,
                     playEntrance = playEntrance,
                     onCourseClick = onCourseClick,
                     onFavouriteClick = onFavouriteClick.takeIf { state.canChangeFavourites }
@@ -114,6 +116,7 @@ fun DashboardCourseGrid(
 private fun LazyGridScope.courseCards(
     courses: List<CourseUiModel>,
     unseenNews: Map<Int, Int>,
+    chosenCourseId: Int?,
     playEntrance: Boolean,
     onCourseClick: (courseId: Int) -> Unit,
     onFavouriteClick: ((courseId: Int) -> Unit)?
@@ -128,6 +131,7 @@ private fun LazyGridScope.courseCards(
             course = course,
             onClick = { onCourseClick(course.id) },
             newsCount = unseenNews[course.id] ?: 0,
+            isChosen = course.id == chosenCourseId,
             onFavouriteClick = onFavouriteClick?.let { toggle -> { toggle(course.id) } },
             modifier = Modifier
                 .animateItem(

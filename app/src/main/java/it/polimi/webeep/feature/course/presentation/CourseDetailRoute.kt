@@ -22,11 +22,14 @@ import it.polimi.webeep.navigation.FileViewer
 import it.polimi.webeep.navigation.dropUnlessResumedWith
 import kotlinx.coroutines.launch
 
-/** Stateful entry of the course screen: performs the one-shot effects (open in another app, Custom Tab, file viewer). */
+/**
+ * Stateful entry of the course screen: performs the one-shot effects (open in another app, Custom Tab, file viewer). Without
+ * [onBackClick] the screen has no back arrow.
+ */
 @Composable
 fun CourseDetailRoute(
     onOpenViewer: (FileViewer) -> Unit,
-    onBackClick: () -> Unit,
+    onBackClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     viewModel: CourseDetailViewModel = hiltViewModel()
 ) {

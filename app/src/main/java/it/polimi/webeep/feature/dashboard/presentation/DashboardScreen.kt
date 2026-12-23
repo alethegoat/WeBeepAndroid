@@ -46,7 +46,10 @@ import kotlinx.coroutines.delay
 /** Long enough for the last staggered card to settle. */
 private const val ENTRANCE_DURATION_MS = ENTRANCE_ITEM_COUNT * STAGGER_STEP_MS + WeBeepMotion.MEDIUM_MS + 100L
 
-/** Course grid with search, filters, pull-to-refresh and loading, empty and error states, driven entirely by [state]. */
+/**
+ * Course grid with search, filters, pull-to-refresh and loading, empty and error states, driven entirely by [state]. The card
+ * of [chosenCourseId], the course open beside the grid, is marked.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
@@ -58,6 +61,7 @@ fun DashboardScreen(
     onSearchClick: (query: String) -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    chosenCourseId: Int? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val lazyGridState = rememberLazyGridState()
@@ -111,6 +115,7 @@ fun DashboardScreen(
                         onNewsClick = onNewsClick,
                         onDeadlinesClick = onDeadlinesClick,
                         onSearchClick = onSearchClick,
+                        chosenCourseId = chosenCourseId,
                         playEntrance = entrancePending
                     )
                     is DashboardContent.Error -> EmptyStateView(

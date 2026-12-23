@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 /**
  * Stateful entry of the dashboard: wires the ViewModel to [DashboardScreen] and the navigation callbacks, and asks for
  * the notification permission when the ViewModel says so. If Android no longer shows its dialog, opens the settings instead.
+ * [chosenCourseId] is the course open beside the list, if any.
  */
 @Composable
 fun DashboardRoute(
@@ -37,6 +38,7 @@ fun DashboardRoute(
     onSearchClick: (query: String) -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    chosenCourseId: Int? = null,
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -80,6 +82,7 @@ fun DashboardRoute(
         onDeadlinesClick = onDeadlinesClick,
         onSearchClick = onSearchClick,
         onSettingsClick = onSettingsClick,
+        chosenCourseId = chosenCourseId,
         modifier = modifier,
         snackbarHostState = snackbarHostState
     )

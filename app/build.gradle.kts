@@ -252,6 +252,8 @@ dependencies {
     implementation(libs.compose.ui.graphics)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
+    // Only to know about hinges; the panes are laid out by CoursePanes
+    implementation(libs.compose.material3.adaptive)
     implementation(libs.compose.material.icons.extended)
 
     // Navigation

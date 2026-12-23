@@ -1,5 +1,6 @@
 package it.polimi.webeep.feature.dashboard.presentation.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.courseArtKey
@@ -29,9 +32,12 @@ import it.polimi.webeep.feature.dashboard.presentation.CourseUiModel
 /** Room the first line leaves to the star, on top of the padding of the text. */
 private val StarInset = WeBeepSpacing.xl
 
+/** An outline and not another fill: the texts of the card keep their contrast. */
+private val ChosenBorder = 2.dp
+
 /**
  * A course of the dashboard: its cover on the left, edge to edge, and its title and progress on the right.
- * [newsCount] files in it are news.
+ * [newsCount] files in it are news. [isChosen] marks the course open beside the list.
  */
 @Composable
 fun CourseCard(
@@ -39,6 +45,7 @@ fun CourseCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     newsCount: Int = 0,
+    isChosen: Boolean = false,
     onFavouriteClick: (() -> Unit)? = null
 ) {
     val openLabel = stringResource(R.string.cd_open_course)
@@ -53,8 +60,10 @@ fun CourseCard(
             .bouncyClickable(
                 role = Role.Button,
                 onClickLabel = openLabel
-            ) { onClick() },
+            ) { onClick() }
+            .then(if (isChosen) Modifier.semantics { selected = true } else Modifier),
         shape = MaterialTheme.shapes.large,
+        border = if (isChosen) BorderStroke(ChosenBorder, MaterialTheme.colorScheme.primary) else null,
         // Tonal only (no outline): same surface as the grouped lists elsewhere.
         colors = CardDefaults.cardColors(
             containerColor = groupedListContainerColor(),

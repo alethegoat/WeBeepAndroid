@@ -4,12 +4,16 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -22,9 +26,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -60,7 +67,7 @@ class DashboardScreenTest {
     private var deadlinesClicks = 0
     private val searches = mutableListOf<String>()
 
-    private fun show(state: DashboardUiState) {
+    private fun show(state: DashboardUiState, chosenCourseId: Int? = null) {
         composeRule.setAppContent {
             DashboardScreen(
                 state = state,
@@ -69,9 +76,32 @@ class DashboardScreenTest {
                 onNewsClick = { newsClicks++ },
                 onDeadlinesClick = { deadlinesClicks++ },
                 onSearchClick = { searches += it },
-                onSettingsClick = { settingsClicks++ }
+                onSettingsClick = { settingsClicks++ },
+                chosenCourseId = chosenCourseId
             )
         }
+    }
+
+    @Test
+    fun `only the course open beside the list is marked`() {
+        show(previewContentState(previewCourses), chosenCourseId = 2)
+
+        val name = hasText("Mathematical Analysis 1")
+        composeRule.onNode(name and hasClickAction()).assertIsSelected()
+        composeRule.onNode(hasText("Technologies for Information Systems") and hasClickAction())
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun `a course opens from the keyboard`() {
+        show(previewContentState(previewCourses))
+        val card = composeRule.onNode(hasText("Mathematical Analysis 1") and hasClickAction())
+
+        card.requestFocus()
+        card.assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+
+        assertEquals(listOf(2), openedCourses)
     }
 
     @Test

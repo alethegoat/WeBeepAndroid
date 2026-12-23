@@ -302,6 +302,8 @@
         <item quantity="one">In %d minute</item>
         <item quantity="other">In %d minutes</item>
     </plurals>
+    <string name="pane_no_course_title">Choose a course</string>
+    <string name="pane_no_course_subtitle">Its materials open here, beside the list.</string>
     <string name="search_all_title">Search in all courses</string>
     <string name="search_all_placeholder">Courses, files, activities...</string>
     <string name="search_everywhere">Search “%1$s” in all materials</string>
