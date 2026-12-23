@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Releases carry a signed proof of where they were built.
 - Downloads show their progress, can be cancelled, and a file the teacher has replaced is marked as having a new version.
 - Settings show the space used by downloads, per course, and let you delete them.
 - The storage screen shows which courses take the space.
@@ -20,6 +21,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Changed
 
+- Debug builds install beside the real app.
 - PDFs stay sharp when zoomed in.
 - The sign-in button is readable across its whole width.
 - With TalkBack or switch access the viewer keeps its bars on screen.

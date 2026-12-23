@@ -49,6 +49,11 @@ android {
     }
 
     buildTypes {
+        // The debug key is public, so anyone can sign an update over a debug build: it must not share the release's id.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -75,6 +80,12 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+        }
+        // An emulator that Gradle downloads, starts and stops by itself, so that CI needs no third-party action.
+        managedDevices.localDevices.create("ciPhone") {
+            device = "Pixel 2"
+            apiLevel = 34
+            systemImageSource = "aosp-atd"
         }
     }
 

@@ -5,9 +5,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
+import it.polimi.webeep.BuildConfig
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -41,6 +43,20 @@ class FileIntentsTest {
             it.getString(0)
         }
         assertEquals("Lecture notes.pdf", name)
+    }
+
+    @Test
+    fun `the content uri uses the provider declared under the id of the installed build`() {
+        val context = RuntimeEnvironment.getApplication()
+        val file = File(context.cacheDir, "viewer/0f1e2d3c4b5a.pdf").apply {
+            parentFile?.mkdirs()
+            writeText("pdf")
+        }
+
+        val authority = context.fileProviderUri(file, "notes").authority!!
+
+        assertEquals("${BuildConfig.APPLICATION_ID}.fileprovider", authority)
+        assertNotNull(context.packageManager.resolveContentProvider(authority, 0))
     }
 
     @Test
