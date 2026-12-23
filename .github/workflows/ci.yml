@@ -111,6 +111,13 @@ jobs:
       - name: Run instrumented tests
         run: ./gradlew :app:ciPhoneDebugAndroidTest --no-daemon -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
 
+      # Gradle reports success even when the test process crashes before the first test.
+      - name: Check that the tests ran and passed
+        run: |
+          results=app/build/outputs/androidTest-results
+          grep -rqF 'classname="it.polimi.webeep.' "$results" --include='TEST-*.xml'
+          if grep -rE '<(failure|error)' "$results" --include='TEST-*.xml'; then exit 1; fi
+
       - name: Upload the test report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
