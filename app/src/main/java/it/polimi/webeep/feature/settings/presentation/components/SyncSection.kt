@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Notifications
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -25,6 +27,7 @@ import it.polimi.webeep.core.ui.components.GroupedListItem
 import it.polimi.webeep.core.ui.components.SettingsRow
 import it.polimi.webeep.core.ui.components.SettingsSectionTitle
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
+import it.polimi.webeep.core.ui.util.isLargeText
 import it.polimi.webeep.feature.settings.domain.model.DeadlineReminder
 import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
 import it.polimi.webeep.feature.sync.domain.SyncRunStatus
@@ -126,19 +129,33 @@ private fun LastCheckItem(lastCheckAt: Long?, checkStatus: SyncRunStatus, onChec
         )
         else -> stringResource(R.string.settings_last_check_never)
     }
-    SettingsRow(
-        icon = Icons.Rounded.Notifications,
-        title = stringResource(R.string.settings_last_check_title),
-        subtitle = status
-    ) {
-        TextButton(
-            onClick = onCheckNowClick,
-            // A queued check can be asked again: it then starts at once.
-            enabled = checkStatus != SyncRunStatus.RUNNING,
-            modifier = Modifier.heightIn(min = WeBeepSpacing.touchTarget)
+    // A queued check can be asked again: it then starts at once.
+    val canCheck = checkStatus != SyncRunStatus.RUNNING
+    val largeText = isLargeText()
+    Column {
+        SettingsRow(
+            icon = Icons.Rounded.Notifications,
+            title = stringResource(R.string.settings_last_check_title),
+            subtitle = status
         ) {
-            Text(stringResource(R.string.settings_check_now))
+            if (!largeText) CheckNowButton(enabled = canCheck, onClick = onCheckNowClick)
         }
+        if (largeText) {
+            CheckNowButton(
+                enabled = canCheck,
+                onClick = onCheckNowClick,
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .padding(end = WeBeepSpacing.xs, bottom = WeBeepSpacing.xs)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CheckNowButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = WeBeepSpacing.touchTarget)) {
+        Text(stringResource(R.string.settings_check_now))
     }
 }
 
