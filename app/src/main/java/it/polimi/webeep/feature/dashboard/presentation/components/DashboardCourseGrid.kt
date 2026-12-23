@@ -16,7 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.EmptyStateView
 import it.polimi.webeep.core.ui.components.StateIllustration
@@ -30,9 +29,6 @@ import it.polimi.webeep.feature.dashboard.presentation.DashboardContent
 import it.polimi.webeep.feature.dashboard.presentation.DashboardUiState
 import it.polimi.webeep.feature.dashboard.presentation.components.CourseCard
 import kotlinx.coroutines.flow.filter
-
-/** Minimum card width: one column on phones, more on tablets / landscape. */
-private val CourseGridMinCellWidth = 320.dp
 
 /** Cards that take part in the first-load entrance (about one screenful). */
 const val ENTRANCE_ITEM_COUNT = 8
@@ -56,7 +52,7 @@ fun DashboardCourseGrid(
     ) {
         LazyVerticalGrid(
             state = gridState,
-            columns = GridCells.Adaptive(minSize = CourseGridMinCellWidth),
+            columns = GridCells.Adaptive(minSize = CourseCardDimens.GridMinCellWidth),
             contentPadding = PaddingValues(
                 top = contentPadding.calculateTopPadding() + WeBeepSpacing.xs,
                 bottom = contentPadding.calculateBottomPadding() + WeBeepSpacing.md,

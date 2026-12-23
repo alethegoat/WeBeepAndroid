@@ -1,14 +1,13 @@
 package it.polimi.webeep.feature.dashboard.presentation.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.RefreshStatus
@@ -16,10 +15,18 @@ import it.polimi.webeep.core.ui.components.WeBeepSearchField
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.util.RefreshProblem
 import it.polimi.webeep.feature.dashboard.presentation.CourseFilter
-import it.polimi.webeep.feature.dashboard.presentation.components.CourseCard
 
-/** Search and filters never stretch wider than this. */
+/** Search, filters and the highlight card never stretch wider than this. */
 private val DashboardHeaderMaxWidth = 600.dp
+
+/**
+ * The header spans a whole grid row, whose width it gets as a minimum: that minimum has to be
+ * released for the limit to apply on large screens, where the header sits in the middle.
+ */
+internal fun Modifier.dashboardHeaderWidth(): Modifier = fillMaxWidth()
+    .wrapContentWidth()
+    .widthIn(max = DashboardHeaderMaxWidth)
+    .fillMaxWidth()
 
 @Composable
 fun DashboardListHeader(
@@ -36,9 +43,16 @@ fun DashboardListHeader(
     onDismissNotificationPrompt: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Spans the whole grid row, but search and filters stay compact on tablets.
-    Column(modifier = modifier.widthIn(max = DashboardHeaderMaxWidth)) {
+    Column(modifier = modifier.dashboardHeaderWidth()) {
         RefreshStatus(problem = refreshProblem, lastUpdatedAt = lastUpdatedAt, hasContent = hasCourses, onRetry = onRetry)
+
+        if (showNotificationPrompt) {
+            NotificationPromptCard(
+                onEnable = onEnableNotifications,
+                onDismiss = onDismissNotificationPrompt,
+                modifier = Modifier.padding(vertical = WeBeepSpacing.xxs)
+            )
+        }
 
         WeBeepSearchField(
             value = searchQuery,
@@ -47,14 +61,6 @@ fun DashboardListHeader(
             modifier = Modifier.padding(vertical = WeBeepSpacing.xxs)
         )
 
-        CourseFilterBar(
-            selected = courseFilter,
-            onSelect = onFilterChange,
-            modifier = Modifier.padding(vertical = WeBeepSpacing.xs)
-        )
-
-        if (showNotificationPrompt) {
-            NotificationPromptCard(onEnable = onEnableNotifications, onDismiss = onDismissNotificationPrompt)
-        }
+        CourseFilterBar(selected = courseFilter, onSelect = onFilterChange)
     }
 }

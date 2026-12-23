@@ -1,15 +1,20 @@
 package it.polimi.webeep.feature.dashboard.presentation
 
 import android.content.Context
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -19,7 +24,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -27,14 +31,18 @@ import it.polimi.webeep.R
 import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.core.common.RefreshState
 import it.polimi.webeep.core.ui.util.lastUpdateText
+import it.polimi.webeep.util.assertTextNotCut
 import it.polimi.webeep.util.setAppContent
+import it.polimi.webeep.util.setAppContentAtFontScale
 import it.polimi.webeep.util.string
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class DashboardScreenTest {
@@ -218,17 +226,7 @@ class DashboardScreenTest {
     @Test
     @Config(qualifiers = "w360dp-h1200dp")
     fun `the failure notice keeps its button with a font twice as large`() {
-        composeRule.setAppContent {
-            val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
-                DashboardScreen(
-                    state = previewContentState(previewCourses).copy(refresh = RefreshState.Failed(DataError.Network)),
-                    onAction = { actions += it },
-                    onCourseClick = {},
-                    onSettingsClick = {}
-                )
-            }
-        }
+        showAtDoubleFontSize(previewContentState(previewCourses).copy(refresh = RefreshState.Failed(DataError.Network)))
 
         composeRule.onNodeWithText(string(R.string.refresh_failed, string(R.string.error_data_network))).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.retry)).assertIsDisplayed()
@@ -281,19 +279,78 @@ class DashboardScreenTest {
     @Test
     @Config(qualifiers = "w360dp-h1200dp")
     fun `the notification card keeps both buttons with a font twice as large`() {
-        composeRule.setAppContent {
-            val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
-                DashboardScreen(
-                    state = previewContentState(previewCourses).copy(canOfferNotifications = true),
-                    onAction = { actions += it },
-                    onCourseClick = {},
-                    onSettingsClick = {}
-                )
-            }
-        }
+        showAtDoubleFontSize(previewContentState(previewCourses).copy(canOfferNotifications = true))
 
         composeRule.onNodeWithText(string(R.string.notification_prompt_dismiss)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.notification_prompt_enable)).assertIsDisplayed()
     }
+
+    @Test
+    fun `the notification card stands above the search field`() {
+        show(previewContentState(previewCourses).copy(canOfferNotifications = true))
+
+        val card = composeRule.onNodeWithText(string(R.string.notification_prompt_title)).getUnclippedBoundsInRoot()
+        val search = composeRule.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
+
+        assertTrue(card.bottom < search.top)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h1200dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the search placeholder is not cut with a font twice as large`() {
+        showAtDoubleFontSize(previewContentState(previewCourses))
+
+        val placeholder = composeRule.onNodeWithText(string(R.string.search_courses_placeholder), useUnmergedTree = true)
+        placeholder.assertTextNotCut()
+        val field = composeRule.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
+        val text = placeholder.getUnclippedBoundsInRoot()
+
+        assertTrue(field.bottom - field.top >= text.bottom - text.top)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h1200dp")
+    fun `on a phone the skeleton has one column like the grid`() = assertSkeletonColumnsMatchTheGrid(expected = 1)
+
+    @Test
+    @Config(qualifiers = "w840dp-h900dp")
+    fun `on a wide screen the skeleton has as many columns as the grid`() = assertSkeletonColumnsMatchTheGrid(expected = 2)
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun `on a large screen search stays compact in the middle`() {
+        show(previewContentState(previewCourses))
+
+        val window = composeRule.onRoot().getUnclippedBoundsInRoot()
+        val field = composeRule.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
+
+        assertTrue(field.right - field.left < (window.right - window.left) / 2)
+        assertEquals((field.left - window.left).value, (window.right - field.right).value, 1f)
+    }
+
+    private fun showAtDoubleFontSize(state: DashboardUiState) = composeRule.setAppContentAtFontScale(2f) {
+        DashboardScreen(state = state, onAction = { actions += it }, onCourseClick = {}, onSettingsClick = {})
+    }
+
+    private fun assertSkeletonColumnsMatchTheGrid(expected: Int) {
+        var state by mutableStateOf(DashboardUiState())
+        composeRule.setAppContent {
+            DashboardScreen(state = state, onAction = {}, onCourseClick = {}, onSettingsClick = {})
+        }
+        val skeleton = columnsOf(hasTestTag(TestTags.SKELETON_CARD))
+
+        state = previewContentState(previewCourses)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(TestTags.COURSE_SKELETON).assertDoesNotExist()
+        val grid = columnsOf(
+            hasClickAction() and (hasText("Technologies for Information Systems") or hasText("Mathematical Analysis 1"))
+        )
+
+        assertEquals(expected, skeleton)
+        assertEquals(skeleton, grid)
+    }
+
+    private fun columnsOf(cards: SemanticsMatcher): Int =
+        composeRule.onAllNodes(cards).fetchSemanticsNodes().map { it.boundsInRoot.left }.distinct().size
 }

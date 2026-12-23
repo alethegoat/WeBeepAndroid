@@ -3,7 +3,6 @@ package it.polimi.webeep.core.ui.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import it.polimi.webeep.feature.dashboard.presentation.components.FAVOURITE_SCRIM_ALPHA
 import kotlin.math.pow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -79,8 +78,7 @@ class ColorContrastTest {
             iconPairs(scheme, colors) +
             gradientPairs(scheme) +
             coverPairs(colors) +
-            Pairing("favouriteOnMedia on the worst photo", colors.favouriteOnMedia, worstPhoto, GRAPHICS) +
-            Pairing("onMedia star outline on the worst photo", colors.onMedia, worstPhoto, GRAPHICS)
+            Pairing("secondary icon circle on the highlight card", scheme.secondary, scheme.secondaryContainer, GRAPHICS)
     }
 
     private fun containerPairs(scheme: ColorScheme, colors: WeBeepColors) = listOf(
@@ -174,8 +172,5 @@ class ColorContrastTest {
         /** background, surface and the three lowest containers. */
         const val ROW_SURFACES = 5
         const val GRADIENT_STEPS = 10
-
-        /** The scrim behind the star over a fully white cover. */
-        val worstPhoto = Color.Black.copy(alpha = FAVOURITE_SCRIM_ALPHA).compositeOver(Color.White)
     }
 }

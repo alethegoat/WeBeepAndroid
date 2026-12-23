@@ -41,6 +41,20 @@ class CourseArtTest {
         assertEquals(courseArtOf(""), courseArtOf(""))
     }
 
+    @Test
+    fun `the key of a cover is the code of the course`() {
+        // The literals are the keys the card used before for the preview courses: their covers must not change.
+        assertEquals("052537", courseArtKey("052537 - TECHNOLOGIES FOR INFORMATION SYSTEMS (TANCA LETIZIA) [2025-26]"))
+        assertEquals("097683", courseArtKey("097683 - Mathematical Analysis 1 (Rossi Mario) [2025-26]"))
+        assertEquals("054309", courseArtKey("054309 - LOCALIZATION, NAVIGATION AND SMART MOBILITY (NICOLI MONICA) [2025-26]"))
+    }
+
+    @Test
+    fun `without a code the key of a cover is the whole name`() {
+        assertEquals("DATA BASES 2 (COMAI SARA) [2025-26]", courseArtKey("DATA BASES 2 (COMAI SARA) [2025-26]"))
+        assertEquals("Corso di prova", courseArtKey("Corso di prova"))
+    }
+
     private companion object {
         const val EXPECTED_FIRST = "Rose Dots"
         const val EXPECTED_SECOND = "Green Bands"
