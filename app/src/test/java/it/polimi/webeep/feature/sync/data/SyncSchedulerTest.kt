@@ -20,6 +20,7 @@ import io.mockk.verify
 import it.polimi.webeep.core.datastore.TokenProvider
 import it.polimi.webeep.feature.settings.domain.SettingsRepository
 import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
+import it.polimi.webeep.feature.sync.CourseSyncWorker
 import it.polimi.webeep.feature.sync.domain.SyncRunStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -231,6 +232,20 @@ class SyncSchedulerTest {
         scheduler.applyCurrentSettings(replaceExisting = false)
 
         assertEquals(queued.id, oneShotWork().single().id)
+    }
+
+    @Test
+    fun `the two kinds of one-off check are marked for the worker`() = runTest {
+        val request = slot<OneTimeWorkRequest>()
+        every { workManager.enqueueUniqueWork(any<String>(), any(), capture(request)) } returns mockk()
+
+        scheduler.enqueueImmediate()
+        assertTrue(request.captured.workSpec.input.getBoolean(CourseSyncWorker.INPUT_LAUNCH_CHECK, false))
+        assertFalse(request.captured.workSpec.input.getBoolean(CourseSyncWorker.INPUT_MANUAL_CHECK, false))
+
+        scheduler.enqueueImmediate(manual = true)
+        assertTrue(request.captured.workSpec.input.getBoolean(CourseSyncWorker.INPUT_MANUAL_CHECK, false))
+        assertFalse(request.captured.workSpec.input.getBoolean(CourseSyncWorker.INPUT_LAUNCH_CHECK, false))
     }
 
     private val context: Application

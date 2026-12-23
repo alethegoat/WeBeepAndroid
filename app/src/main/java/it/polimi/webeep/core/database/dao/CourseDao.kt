@@ -37,26 +37,37 @@ interface CourseDao {
     @Query("SELECT id FROM courses")
     suspend fun getAllCourseIds(): List<Int>
 
+    /** Every course, once. */
+    @Query("SELECT * FROM courses")
+    suspend fun getCoursesOnce(): List<CourseEntity>
+
+    /** Stamps every course with the time the list was fetched. */
+    @Query("UPDATE courses SET lastSyncTimestamp = :timestamp")
+    suspend fun updateLastSyncTimestamp(timestamp: Long)
+
     /**
-     * Updates in place to avoid triggering cascade delete on sections;
-     * deletes only courses that disappeared remotely.
+     * Updates in place to avoid triggering cascade delete on sections; deletes only courses that disappeared remotely.
+     * Rows that did not change are not rewritten: the time of the fetch is stamped on all of them at once.
      */
     @Transaction
     suspend fun replaceAllCourses(courses: List<CourseEntity>) {
-        val oldIds = getAllCourseIds()
+        val stored = getCoursesOnce().associateBy { it.id }
         val newIds = courses.map { it.id }.toSet()
 
-        val toDelete = oldIds.subtract(newIds)
+        val toDelete = stored.keys - newIds
         if (toDelete.isNotEmpty()) {
             deleteCoursesByIds(toDelete.toList())
         }
 
         for (course in courses) {
+            val old = stored[course.id]
+            if (old?.copy(lastSyncTimestamp = course.lastSyncTimestamp) == course) continue
             val id = insertCourse(course)
             if (id == -1L) {
                 updateCourse(course)
             }
         }
+        courses.maxOfOrNull { it.lastSyncTimestamp }?.let { updateLastSyncTimestamp(it) }
     }
 
     /** The cached course, or `null` if absent. */

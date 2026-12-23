@@ -38,13 +38,15 @@ class SyncStateStore internal constructor(private val fileProvider: () -> File, 
     private val version = MutableStateFlow(0)
 
     override val lastCheckAt: Flow<Long?> = version
-        .map { update { state -> state to state.lastCheckAt } }
+        .map { read().lastCheckAt }
         .distinctUntilChanged()
+
+    override suspend fun read(): SyncState = update { it to it }
 
     override suspend fun <T> update(block: (SyncState) -> Pair<SyncState, T>): T {
         val (changed, result) = mutex.withLock {
             withContext(ioDispatcher) {
-                val current = read()
+                val current = load()
                 val (updated, result) = block(current)
                 if (updated != current) write(updated)
                 (updated != current) to result
@@ -67,7 +69,7 @@ class SyncStateStore internal constructor(private val fileProvider: () -> File, 
     }
 
     // A missing or corrupt file only costs one silent baseline sync.
-    private fun read(): SyncState = runCatching {
+    private fun load(): SyncState = runCatching {
         val bytes = AtomicFile(fileProvider()).openRead().use { it.readBytes() }
         json.decodeFromString(SyncState.serializer(), bytes.decodeToString())
     }.getOrDefault(SyncState())

@@ -214,4 +214,53 @@ class CourseContentDaoTest : DaoTestBase() {
         it.moveToFirst()
         it.getInt(0)
     }
+
+    @Test
+    fun `identical content is not written again, only the times move`() = runTest {
+        dao.replaceCourseContent(1, listOf(section(10, 1, 0)), listOf(module(100, 10)), listOf(content(100)), syncedAt = 100L)
+        val storedId = dao.getSectionsByCourseSync(1).single().modules.single().contents.single().id
+
+        dao.getSectionsByCourse(1).test {
+            awaitItem()
+            dao.replaceCourseContent(1, listOf(section(10, 1, 0)), listOf(module(100, 10)), listOf(content(100)), syncedAt = 200L)
+            expectNoEvents()
+            dao.replaceCourseContent(
+                1,
+                listOf(section(10, 1, 0)),
+                listOf(module(100, 10).copy(position = 1)),
+                listOf(content(100)),
+                syncedAt = 300L
+            )
+
+            assertEquals(1, awaitItem().single().modules.single().module.position)
+            cancelAndIgnoreRemainingEvents()
+        }
+        val meta = dao.getSyncMeta(1)!!
+        assertEquals(300L, meta.lastSyncedAt)
+        assertEquals(300L, meta.lastFullSyncAt)
+        assertTrue(storedId < dao.getSectionsByCourseSync(1).single().modules.single().contents.single().id)
+    }
+
+    @Test
+    fun `identical content keeps the same rows`() = runTest {
+        val files = listOf(content(100, "a.pdf"), content(100, "b.pdf"))
+        dao.replaceCourseContent(1, listOf(section(10, 1, 0)), listOf(module(100, 10)), files, syncedAt = 100L)
+        val before = dao.getSectionsByCourseSync(1)
+
+        dao.replaceCourseContent(1, listOf(section(10, 1, 0)), listOf(module(100, 10)), files, syncedAt = 200L)
+
+        assertEquals(before, dao.getSectionsByCourseSync(1))
+        assertEquals(200L, dao.getSyncMeta(1)?.lastFullSyncAt)
+    }
+
+    @Test
+    fun `files of a module in another order are written again`() = runTest {
+        val files = listOf(content(100, "a.pdf"), content(100, "b.pdf"))
+        dao.replaceCourseContent(1, listOf(section(10, 1, 0)), listOf(module(100, 10)), files, syncedAt = 100L)
+
+        dao.replaceCourseContent(1, listOf(section(10, 1, 0)), listOf(module(100, 10)), files.reversed(), syncedAt = 200L)
+
+        val stored = dao.getSectionsByCourseSync(1).single().modules.single().contents.sortedBy { it.id }
+        assertEquals(listOf("b.pdf", "a.pdf"), stored.map { it.filename })
+    }
 }

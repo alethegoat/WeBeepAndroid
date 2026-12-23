@@ -78,13 +78,22 @@ abstract class CourseContentDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun insertSyncMeta(meta: CourseSyncMetaEntity)
 
-    /** When [courseId] was last fetched, or `null`; re-emits on every change. */
+    /** The times of [courseId], or `null` if it was never fetched. */
+    @Query("SELECT * FROM course_sync_meta WHERE courseId = :courseId")
+    abstract suspend fun getSyncMeta(courseId: Int): CourseSyncMetaEntity?
+
+    /** Records that the cached content of [courseId] was still current at [syncedAt]; nothing without a previous fetch. */
+    @Query("UPDATE course_sync_meta SET lastSyncedAt = :syncedAt WHERE courseId = :courseId")
+    abstract suspend fun markUpToDate(courseId: Int, syncedAt: Long)
+
+    /** When [courseId] was last known to be up to date, or `null`; re-emits on every change. */
     @Query("SELECT lastSyncedAt FROM course_sync_meta WHERE courseId = :courseId")
     abstract fun getLastSyncedAt(courseId: Int): Flow<Long?>
 
     /**
-     * Replaces the whole content of [courseId] in one transaction, so collectors never see a half-written
-     * course (which would flicker the UI), and the time of the fetch never disagrees with the content.
+     * Stores a full fetch of [courseId] in one transaction, so collectors never see a half-written course (which would
+     * flicker the UI), and the time of the fetch never disagrees with the content. Content equal to the stored one is not
+     * written again: only the times move.
      */
     @Transaction
     open suspend fun replaceCourseContent(
@@ -94,10 +103,29 @@ abstract class CourseContentDao {
         contents: List<ModuleContentEntity>,
         syncedAt: Long
     ) {
-        deleteSectionsByCourse(courseId)
-        insertSections(sections)
-        insertModules(modules)
-        insertContents(contents)
-        insertSyncMeta(CourseSyncMetaEntity(courseId, syncedAt))
+        if (!isStored(courseId, sections, modules, contents)) {
+            deleteSectionsByCourse(courseId)
+            insertSections(sections)
+            insertModules(modules)
+            insertContents(contents)
+        }
+        insertSyncMeta(CourseSyncMetaEntity(courseId, lastSyncedAt = syncedAt, lastFullSyncAt = syncedAt))
     }
+
+    // Sections and modules carry their position, so their order here means nothing. A file's position is the order in which
+    // its module's files were inserted, which the generated ids keep.
+    private suspend fun isStored(
+        courseId: Int,
+        sections: List<CourseSectionEntity>,
+        modules: List<CourseModuleEntity>,
+        contents: List<ModuleContentEntity>
+    ): Boolean {
+        val stored = getSectionsByCourseSync(courseId)
+        val storedModules = stored.flatMap { it.modules }
+        return stored.map { it.section }.toSet() == sections.toSet() &&
+            storedModules.map { it.module }.toSet() == modules.toSet() &&
+            filesByModule(storedModules.flatMap { module -> module.contents.sortedBy { it.id } }) == filesByModule(contents)
+    }
+
+    private fun filesByModule(contents: List<ModuleContentEntity>) = contents.map { it.copy(id = 0) }.groupBy { it.moduleId }
 }

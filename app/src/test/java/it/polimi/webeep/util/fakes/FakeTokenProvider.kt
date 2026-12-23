@@ -10,6 +10,9 @@ class FakeTokenProvider : TokenProvider {
     /** Token returned by [getToken]; null simulates a logged-out session. */
     var token: String? = null
 
+    /** User id returned by [getUserId]. */
+    var userId: Int? = null
+
     /** Pending SSO passports; tests may seed or clear it directly. */
     val passports = mutableListOf<String>()
     override val sessionState: StateFlow<SessionState> = MutableStateFlow(SessionState.LOGGED_OUT)
@@ -18,7 +21,7 @@ class FakeTokenProvider : TokenProvider {
     override suspend fun saveAuthData(token: String, userId: Int) = Unit
     override suspend fun updateUserId(token: String, userId: Int) = Unit
     override suspend fun getToken(): String? = token
-    override suspend fun getUserId(): Int? = null
+    override suspend fun getUserId(): Int? = userId
     override suspend fun clearAll() = Unit
     override fun expireSessionSync(rejectedToken: String) = Unit
     override suspend fun savePendingPassport(passport: String) {

@@ -60,6 +60,14 @@ object DatabaseMigrations {
         }
     }
 
+    /** Adds the time of the last full fetch; 0 for existing rows, so that their next check is a full one. */
+    val MIGRATION_7_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE course_sync_meta ADD COLUMN lastFullSyncAt INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
     /** All migrations in order, as passed to the database builder. */
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+    val ALL: Array<Migration> =
+        arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
 }

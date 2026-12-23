@@ -9,6 +9,7 @@ import it.polimi.webeep.core.common.Resource
 import it.polimi.webeep.feature.course.domain.CourseRepository
 import it.polimi.webeep.feature.course.domain.GetCourseContentsUseCase
 import it.polimi.webeep.feature.course.domain.model.CourseSummary
+import it.polimi.webeep.feature.course.domain.model.FetchTimes
 import it.polimi.webeep.feature.course.domain.model.Section
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +34,12 @@ class GetCourseContentsUseCaseTest {
         override fun getCachedCourseContents(courseId: Int): Flow<List<Section>> = cache
 
         override fun getLastSync(courseId: Int): Flow<Long?> = flowOf(null)
+
+        override suspend fun getFetchTimes(courseId: Int): FetchTimes? = null
+
+        override suspend fun hasChangedSince(courseId: Int, since: Long): Resource<Boolean> = Resource.Success(false)
+
+        override suspend fun markUpToDate(courseId: Int, checkedAt: Long) = Unit
 
         override suspend fun getCourseSummary(courseId: Int): CourseSummary? = null
     }

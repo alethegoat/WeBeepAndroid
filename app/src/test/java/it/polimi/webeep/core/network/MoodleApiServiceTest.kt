@@ -9,6 +9,7 @@ import it.polimi.webeep.core.common.MoodleException
 import it.polimi.webeep.core.datastore.TokenProvider
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlinx.serialization.SerializationException
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -309,6 +310,56 @@ class MoodleApiServiceTest {
             fail("Expected IOException")
         } catch (e: IOException) {
             assertFalse(e is MoodleException)
+        }
+    }
+
+    @Test
+    fun `getUpdatesSince sends the course, the time and the areas as an indexed list`() = kotlinx.coroutines.test.runTest {
+        mockWebServer.enqueue(
+            MockResponse().setBody(
+                """{"instances":[{"contextlevel":"module","id":101,"updates":[{"name":"contentfiles","itemids":[7]}]}],""" +
+                    """"warnings":[{"item":"module","itemid":102,"warningcode":"missingcallback","message":"m"}]}"""
+            )
+        )
+
+        val answer = apiService.getUpdatesSince(courseId = 5, since = 1234L, filter = listOf("configuration", "fileareas"))
+
+        assertEquals(101, answer.instances?.single()?.id)
+        assertEquals(listOf(7), answer.instances?.single()?.updates?.single()?.itemIds)
+        assertEquals("missingcallback", answer.warnings.single().warningCode)
+        val form = java.net.URLDecoder.decode(mockWebServer.takeRequest(1, TimeUnit.SECONDS)!!.body.readUtf8(), "UTF-8").split('&')
+        assertTrue(
+            form.containsAll(
+                listOf(
+                    "wsfunction=core_course_get_updates_since",
+                    "courseid=5",
+                    "since=1234",
+                    "filter[0]=configuration",
+                    "filter[1]=fileareas",
+                    "wstoken=saved_token"
+                )
+            )
+        )
+    }
+
+    @Test
+    fun `getUpdatesSince reads an empty answer as no activity`() = kotlinx.coroutines.test.runTest {
+        mockWebServer.enqueue(MockResponse().setBody("""{"instances":[],"warnings":[]}"""))
+
+        val answer = apiService.getUpdatesSince(courseId = 5, since = 0L, filter = emptyList())
+
+        assertEquals(emptyList<Any>(), answer.instances)
+        assertTrue(answer.warnings.isEmpty())
+    }
+
+    @Test
+    fun `getUpdatesSince fails on a malformed answer`() = kotlinx.coroutines.test.runTest {
+        listOf("[]", """{"instances":"none"}""", "<html>", "").forEach { body ->
+            mockWebServer.enqueue(MockResponse().setBody(body))
+
+            val failure = runCatching { apiService.getUpdatesSince(courseId = 5, since = 0L, filter = emptyList()) }.exceptionOrNull()
+
+            assertTrue("$body gave $failure", failure is SerializationException || failure is IllegalArgumentException)
         }
     }
 }

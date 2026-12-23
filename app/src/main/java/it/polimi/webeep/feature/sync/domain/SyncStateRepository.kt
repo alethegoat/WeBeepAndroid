@@ -9,6 +9,9 @@ interface SyncStateRepository {
     /** Emits again whenever the background sync completes a check. */
     val lastCheckAt: Flow<Long?>
 
+    /** The stored state. */
+    suspend fun read(): SyncState
+
     /** Atomic read-modify-write: [block] returns the new state and a result handed back to the caller. */
     suspend fun <T> update(block: (SyncState) -> Pair<SyncState, T>): T
 
