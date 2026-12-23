@@ -18,6 +18,7 @@ import it.polimi.webeep.core.network.ServerFunctions
 import it.polimi.webeep.feature.download.domain.DownloadRepository
 import it.polimi.webeep.feature.sync.domain.SyncNotifications
 import it.polimi.webeep.feature.sync.domain.SyncStateRepository
+import it.polimi.webeep.util.fakes.FakeDeadlineReminders
 import it.polimi.webeep.util.fakes.FakeReadingPositionRepository
 import java.io.File
 import kotlinx.coroutines.test.TestScope
@@ -51,6 +52,7 @@ class SessionDataCleanerImplTest {
     private val syncState: SyncStateRepository = mockk(relaxed = true)
     private val positions = FakeReadingPositionRepository()
     private val notifications: SyncNotifications = mockk(relaxed = true)
+    private val reminders = FakeDeadlineReminders()
     private val serverFunctions: ServerFunctions = mockk(relaxed = true)
     private val server = MockWebServer()
     private lateinit var application: Application
@@ -86,14 +88,14 @@ class SessionDataCleanerImplTest {
     private fun TestScope.cleaner(): SessionDataCleanerImpl {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         return SessionDataCleanerImpl(
-            application,
             database,
             downloads,
             positions,
             syncState,
             notifications,
-            { okHttpClient },
+            reminders,
             serverFunctions,
+            SessionCaches(application, { okHttpClient }, dispatcher),
             dispatcher
         )
     }
@@ -110,6 +112,7 @@ class SessionDataCleanerImplTest {
         coVerify(exactly = 1) { syncState.clear() }
         verify(exactly = 1) { notifications.cancelAll() }
         verify(exactly = 1) { serverFunctions.forget() }
+        assertEquals(1, reminders.cancelCount)
         assertFalse(viewerCache.exists())
     }
 

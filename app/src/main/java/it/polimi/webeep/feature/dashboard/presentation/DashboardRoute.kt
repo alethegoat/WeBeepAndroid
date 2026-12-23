@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 fun DashboardRoute(
     onCourseClick: (courseId: Int) -> Unit,
     onNewsClick: () -> Unit,
+    onDeadlinesClick: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = hiltViewModel()
@@ -75,6 +76,7 @@ fun DashboardRoute(
         onAction = viewModel::onAction,
         onCourseClick = onCourseClick,
         onNewsClick = onNewsClick,
+        onDeadlinesClick = onDeadlinesClick,
         onSettingsClick = onSettingsClick,
         modifier = modifier,
         snackbarHostState = snackbarHostState

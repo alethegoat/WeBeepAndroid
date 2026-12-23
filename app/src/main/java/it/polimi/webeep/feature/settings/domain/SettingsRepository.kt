@@ -1,5 +1,6 @@
 package it.polimi.webeep.feature.settings.domain
 
+import it.polimi.webeep.feature.settings.domain.model.DeadlineReminder
 import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
 import it.polimi.webeep.feature.settings.domain.model.ThemePreference
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +20,9 @@ interface SettingsRepository {
     /** Interval between background syncs, [SyncFrequency.DEFAULT] until the user chooses. */
     val syncFrequency: Flow<SyncFrequency>
 
+    /** When the user is reminded of a deadline, [DeadlineReminder.DEFAULT] until the user chooses. */
+    val deadlineReminder: Flow<DeadlineReminder>
+
     /** Whether the user already answered the app's offer to turn notifications on; the offer is made only once. */
     val notificationPromptAnswered: Flow<Boolean>
 
@@ -33,6 +37,9 @@ interface SettingsRepository {
 
     /** Persists the frequency. Does not reschedule sync: use [UpdateSyncFrequencyUseCase] for that. */
     suspend fun setSyncFrequency(frequency: SyncFrequency)
+
+    /** Persists the reminder. Does not plan it: use [DeadlineReminderChoice] for that. */
+    suspend fun setDeadlineReminder(reminder: DeadlineReminder)
 
     /** Remembers that the offer to turn notifications on was answered, whatever the answer. */
     suspend fun setNotificationPromptAnswered()

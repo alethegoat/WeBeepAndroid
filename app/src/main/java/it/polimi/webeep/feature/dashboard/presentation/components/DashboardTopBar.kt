@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,6 +46,7 @@ import it.polimi.webeep.feature.dashboard.presentation.components.CourseCard
 /**
  * Greeting lives in the app bar so there is no empty band above it; the bar
  * turns opaque once content scrolls underneath (no see-through collapsed bar).
+ * Without [onDeadlinesClick] there is no button for the deadlines.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,6 +56,7 @@ fun DashboardTopBar(
     scrollBehavior: TopAppBarScrollBehavior,
     newsCount: Int,
     onNewsClick: () -> Unit,
+    onDeadlinesClick: (() -> Unit)?,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -74,6 +77,11 @@ fun DashboardTopBar(
             }
         },
         actions = {
+            if (onDeadlinesClick != null) {
+                IconButton(onClick = onDeadlinesClick) {
+                    Icon(imageVector = Icons.Rounded.Event, contentDescription = stringResource(R.string.deadlines_title))
+                }
+            }
             NewsButton(count = newsCount, onClick = onNewsClick)
             IconButton(onClick = onSettingsClick) {
                 Icon(

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import it.polimi.webeep.feature.settings.data.SettingsRepositoryImpl
+import it.polimi.webeep.feature.settings.domain.model.DeadlineReminder
 import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
 import it.polimi.webeep.feature.settings.domain.model.ThemePreference
 import java.io.File
@@ -113,5 +114,17 @@ class SettingsRepositoryImplTest {
 
         assertEquals(ThemePreference.SYSTEM_DEFAULT, repository.themePreference.first())
         assertEquals(SyncFrequency.DEFAULT, repository.syncFrequency.first())
+    }
+
+    @Test
+    fun `the reminder is one day before until another is chosen`() = runTest {
+        assertEquals(DeadlineReminder.ONE_DAY, repository.deadlineReminder.first())
+
+        repository.setDeadlineReminder(DeadlineReminder.OFF)
+        assertEquals(DeadlineReminder.OFF, repository.deadlineReminder.first())
+        assertEquals("OFF", dataStore.data.first()[stringPreferencesKey("deadline_reminders")])
+
+        dataStore.edit { it[stringPreferencesKey("deadline_reminders")] = "A_WEEK" }
+        assertEquals(DeadlineReminder.DEFAULT, repository.deadlineReminder.first())
     }
 }

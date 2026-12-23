@@ -26,6 +26,10 @@ data object Storage
 @Serializable
 data object CourseNews
 
+/** What is due in every course, reached from the dashboard and from the reminders. */
+@Serializable
+data object Deadlines
+
 /** Sections and files of the course [courseId]. */
 @Serializable
 data class CourseDetail(val courseId: Int)

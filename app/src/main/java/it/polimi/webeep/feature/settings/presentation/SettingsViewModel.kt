@@ -7,7 +7,7 @@ import it.polimi.webeep.core.ui.util.STOP_TIMEOUT_MILLIS
 import it.polimi.webeep.feature.auth.domain.AuthRepository
 import it.polimi.webeep.feature.download.domain.DownloadRepository
 import it.polimi.webeep.feature.download.domain.model.StoredFile
-import it.polimi.webeep.feature.settings.domain.CheckForUpdatesNowUseCase
+import it.polimi.webeep.feature.settings.domain.DeadlineReminderChoice
 import it.polimi.webeep.feature.settings.domain.SettingsRepository
 import it.polimi.webeep.feature.settings.domain.UpdateSyncFrequencyUseCase
 import it.polimi.webeep.feature.settings.domain.UpdateWifiOnlySyncUseCase
@@ -37,9 +37,9 @@ class SettingsViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val updateWifiOnlySync: UpdateWifiOnlySyncUseCase,
     private val updateSyncFrequency: UpdateSyncFrequencyUseCase,
-    private val checkForUpdatesNow: CheckForUpdatesNowUseCase,
+    private val deadlineReminder: DeadlineReminderChoice,
     syncStateRepository: SyncStateRepository,
-    syncScheduling: SyncScheduling,
+    private val syncScheduling: SyncScheduling,
     downloadRepository: DownloadRepository,
     private val notificationAccess: NotificationAccess
 ) : ViewModel() {
@@ -48,13 +48,15 @@ class SettingsViewModel @Inject constructor(
         settingsRepository.themePreference,
         settingsRepository.dynamicColorPreference,
         settingsRepository.wifiOnlySync,
-        settingsRepository.syncFrequency
-    ) { theme, dynamicColor, wifiOnly, syncFreq ->
+        settingsRepository.syncFrequency,
+        deadlineReminder.observe()
+    ) { theme, dynamicColor, wifiOnly, syncFreq, reminder ->
         SettingsUiState(
             themePreference = theme,
             dynamicColorPreference = dynamicColor,
             wifiOnlySync = wifiOnly,
-            syncFrequency = syncFreq
+            syncFrequency = syncFreq,
+            deadlineReminder = reminder
         )
     }
 
@@ -92,6 +94,7 @@ class SettingsViewModel @Inject constructor(
             }
             is SettingsAction.WifiOnlyChange -> viewModelScope.launch { updateWifiOnlySync(action.enabled) }
             is SettingsAction.FrequencyChange -> viewModelScope.launch { updateSyncFrequency(action.frequency) }
+            is SettingsAction.ReminderChange -> viewModelScope.launch { deadlineReminder.update(action.reminder) }
             SettingsAction.CheckNow -> checkNow()
             SettingsAction.ScreenResumed -> notificationsEnabled.value = notificationAccess.isEnabled()
             SettingsAction.NotificationsClick -> viewModelScope.launch { _effects.send(SettingsEffect.OpenNotificationSettings) }
@@ -99,9 +102,10 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** Runs also when the background checks are set to never. */
     private fun checkNow() {
         viewModelScope.launch {
-            checkForUpdatesNow()
+            syncScheduling.enqueueImmediate(manual = true)
         }
     }
 

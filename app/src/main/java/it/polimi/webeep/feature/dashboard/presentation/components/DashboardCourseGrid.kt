@@ -43,6 +43,7 @@ fun DashboardCourseGrid(
     onAction: (DashboardAction) -> Unit,
     onCourseClick: (courseId: Int) -> Unit,
     onNewsClick: () -> Unit,
+    onDeadlinesClick: () -> Unit,
     playEntrance: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -77,6 +78,8 @@ fun DashboardCourseGrid(
                     showNotificationPrompt = state.showNotificationPrompt,
                     onEnableNotifications = { onAction(DashboardAction.EnableNotifications) },
                     onDismissNotificationPrompt = { onAction(DashboardAction.DismissNotificationPrompt) },
+                    nextDeadline = state.nextDeadline,
+                    onDeadlinesClick = onDeadlinesClick,
                     unseenNews = state.unseenNews,
                     onNewsClick = onNewsClick
                 )

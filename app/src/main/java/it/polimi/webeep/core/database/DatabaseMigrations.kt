@@ -83,6 +83,17 @@ object DatabaseMigrations {
         }
     }
 
+    /** Adds the `deadlines` table, filled by the next refresh. */
+    val MIGRATION_9_10 = object : Migration(9, 10) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `deadlines` (`eventId` INTEGER NOT NULL, `courseId` INTEGER NOT NULL, " +
+                    "`courseName` TEXT NOT NULL, `name` TEXT NOT NULL, `modName` TEXT NOT NULL, `dueAt` INTEGER NOT NULL, " +
+                    "`url` TEXT, `syncedAt` INTEGER NOT NULL, PRIMARY KEY(`eventId`))"
+            )
+        }
+    }
+
     /** All migrations in order, as passed to the database builder. */
     val ALL: Array<Migration> =
         arrayOf(
@@ -93,6 +104,7 @@ object DatabaseMigrations {
             MIGRATION_5_6,
             MIGRATION_6_7,
             MIGRATION_7_8,
-            MIGRATION_8_9
+            MIGRATION_8_9,
+            MIGRATION_9_10
         )
 }

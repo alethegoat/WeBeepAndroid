@@ -281,4 +281,34 @@
         <item quantity="many">Novità, %d da vedere</item>
         <item quantity="other">Novità, %d da vedere</item>
     </plurals>
+    <string name="deadlines_title">Scadenze</string>
+    <string name="deadlines_overdue">Scadute</string>
+    <string name="deadlines_tomorrow">Domani</string>
+    <string name="deadlines_next_days">Nei prossimi 7 giorni</string>
+    <string name="deadlines_later">Più avanti</string>
+    <string name="deadlines_empty_title">Nessuna scadenza</string>
+    <string name="deadlines_empty_subtitle">Qui trovi consegne e quiz ancora da fare, dal più urgente.</string>
+    <string name="deadlines_error_title">Impossibile caricare le scadenze</string>
+    <string name="deadline_due_today">Scade oggi alle %1$s</string>
+    <string name="deadline_due_tomorrow">Scade domani alle %1$s</string>
+    <string name="deadline_due_at">Scade %1$s alle %2$s</string>
+    <string name="deadline_card_action">Vedi le scadenze</string>
+    <string name="deadline_notification_title">Scadenza in arrivo</string>
+    <string name="deadline_channel_name">Promemoria scadenze</string>
+    <string name="deadline_channel_desc">Avvisi prima della scadenza di consegne e quiz</string>
+    <string name="settings_reminder_title">Promemoria scadenze</string>
+    <string name="settings_reminder_off">Disattivati</string>
+    <string name="settings_reminder_one_day">Circa 1 giorno prima</string>
+    <string name="settings_reminder_three_hours">Circa 3 ore prima</string>
+    <string name="settings_reminder_both">Circa 1 giorno e 3 ore prima</string>
+    <plurals name="deadline_in_hours">
+        <item quantity="one">Tra %d ora</item>
+        <item quantity="many">Tra %d ore</item>
+        <item quantity="other">Tra %d ore</item>
+    </plurals>
+    <plurals name="deadline_in_minutes">
+        <item quantity="one">Tra %d minuto</item>
+        <item quantity="many">Tra %d minuti</item>
+        <item quantity="other">Tra %d minuti</item>
+    </plurals>
 </resources>

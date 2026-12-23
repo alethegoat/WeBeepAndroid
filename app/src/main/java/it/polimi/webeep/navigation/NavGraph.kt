@@ -21,6 +21,7 @@ import it.polimi.webeep.core.ui.util.LocalReduceMotion
 import it.polimi.webeep.feature.auth.presentation.loginDestination
 import it.polimi.webeep.feature.course.presentation.courseDestination
 import it.polimi.webeep.feature.dashboard.presentation.dashboardDestination
+import it.polimi.webeep.feature.deadlines.presentation.deadlinesDestination
 import it.polimi.webeep.feature.download.presentation.storageDestination
 import it.polimi.webeep.feature.fileviewer.presentation.fileViewerDestination
 import it.polimi.webeep.feature.news.presentation.newsDestination
@@ -58,6 +59,7 @@ fun NavGraph(startLoggedIn: Boolean, modifier: Modifier = Modifier, navControlle
                 dashboardDestination(
                     onOpenCourse = { courseId -> navController.navigate(CourseDetail(courseId)) },
                     onOpenNews = { navController.navigate(CourseNews) },
+                    onOpenDeadlines = { navController.navigate(Deadlines) },
                     onOpenSettings = { navController.navigate(Settings) }
                 )
                 newsDestination(
@@ -65,6 +67,7 @@ fun NavGraph(startLoggedIn: Boolean, modifier: Modifier = Modifier, navControlle
                     onOpenViewer = { navController.navigate(it) },
                     onBack = navController::navigateUp
                 )
+                deadlinesDestination(onBack = navController::navigateUp)
                 settingsDestination(
                     onBack = navController::navigateUp,
                     onLoggedOut = navController::navigateToLogin,

@@ -26,6 +26,7 @@ import it.polimi.webeep.feature.course.domain.model.Module
 import it.polimi.webeep.feature.course.domain.model.Section
 import it.polimi.webeep.feature.dashboard.domain.DashboardRepository
 import it.polimi.webeep.feature.dashboard.domain.model.Course
+import it.polimi.webeep.feature.deadlines.domain.RefreshDeadlinesUseCase
 import it.polimi.webeep.feature.sync.data.AndroidNotificationAccess
 import it.polimi.webeep.feature.sync.data.CourseChecker
 import it.polimi.webeep.feature.sync.data.SyncNotifier
@@ -36,6 +37,8 @@ import it.polimi.webeep.feature.sync.domain.SyncStateRepository
 import it.polimi.webeep.feature.sync.domain.model.ChangeType
 import it.polimi.webeep.feature.sync.domain.model.SyncState
 import it.polimi.webeep.util.fakes.FakeCourseNewsRepository
+import it.polimi.webeep.util.fakes.FakeDeadlineReminders
+import it.polimi.webeep.util.fakes.FakeDeadlinesRepository
 import it.polimi.webeep.util.fakes.FakeSyncNotifications
 import it.polimi.webeep.util.fakes.FakeSyncStateRepository
 import java.io.File
@@ -82,6 +85,8 @@ class CourseSyncWorkerTest {
 
     private val dashboardRepository: DashboardRepository = mockk()
     private val news = FakeCourseNewsRepository()
+    private val deadlines = FakeDeadlinesRepository()
+    private val reminders = FakeDeadlineReminders()
     private val tokenProvider: TokenProvider = mockk()
     private val sessionState = MutableStateFlow(SessionState.ACTIVE)
 
@@ -166,6 +171,30 @@ class CourseSyncWorkerTest {
         assertEquals(ListenableWorker.Result.failure(), runWorker())
 
         assertEquals(listOf(expiredTitle()), postedTitles())
+    }
+
+    @Test
+    fun `the deadlines are refreshed once per run, and a failure does not fail the check`() = runTest {
+        assertEquals(ListenableWorker.Result.success(), runWorker())
+        assertEquals(1, deadlines.refreshCount)
+        assertTrue(reminders.plannedAfter.isEmpty())
+
+        deadlines.onRefresh = { error("Unexpected") }
+        assertEquals(ListenableWorker.Result.success(), runWorker())
+
+        deadlines.onRefresh = { Resource.Success(emptyList()) }
+        runWorker()
+        assertEquals(3, deadlines.refreshCount)
+        assertEquals(1, reminders.plannedAfter.size)
+    }
+
+    @Test
+    fun `a server without deadlines is not asked for them`() = runTest {
+        deadlines.supported = false
+
+        runWorker()
+
+        assertEquals(0, deadlines.refreshCount)
     }
 
     @Test
@@ -409,7 +438,17 @@ class CourseSyncWorkerTest {
         .setRunAttemptCount(runAttemptCount)
         .setWorkerFactory(object : WorkerFactory() {
             override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker =
-                CourseSyncWorker(appContext, workerParameters, checker(), dashboardRepository, tokenProvider, state, news, notifications)
+                CourseSyncWorker(
+                    appContext,
+                    workerParameters,
+                    checker(),
+                    dashboardRepository,
+                    tokenProvider,
+                    state,
+                    news,
+                    RefreshDeadlinesUseCase(deadlines, reminders),
+                    notifications
+                )
         })
         .build()
 

@@ -4,7 +4,7 @@
   <a href="#-english">🇬🇧 English</a> | <a href="#-italiano">🇮🇹 Italiano</a>
 </div>
 
-_Last updated: 2026-10-12_
+_Last updated: 2026-12-23_
 
 ---
 
@@ -22,15 +22,16 @@ WeBeep Android is an **unofficial**, open-source client for the WeBeep (Moodle) 
 | Course list, sections, file names and metadata, and when they were last updated | Offline access and change detection | Local Room database (app-private) |
 | Files you open or download | Offline viewing | App-private internal storage (`files/downloads`) |
 | Files found new or updated in your courses in the last two months, and when you saw them | The "What's new" list and its badges | Local Room database (app-private) |
+| Deadlines of the last two weeks and the next six months (name, course, date, address without token) | The "Deadlines" list and its reminders, also offline | Local Room database; WorkManager queue for the time of the next reminder (app-private) |
 | Record of downloaded and queued files (name, course, size, dates, address without token) | Resuming downloads and telling when a new version exists | Local Room database and WorkManager queue (app-private) |
 | Last page read in each PDF (a hash of the file address, and the page number; at most 100 files) | Reopening a PDF where you left it | App-private storage (`reading_positions`); erased on logout |
-| Settings (theme, language, sync frequency, whether you answered the notification offer) | Your preferences | Local DataStore |
+| Settings (theme, language, sync frequency, deadline reminders, whether you answered the notification offer) | Your preferences | Local DataStore |
 
 - **Login**: the Politecnico SSO page opens in your browser (Custom Tabs). The app never sees your password. The Moodle "private token" returned by SSO is discarded, not stored.
 - **Network**: requests go only to `https://webeep.polimi.it` (HTTPS only). Files you choose to open with another app are shared with that app through a temporary `content://` link.
 - **Fonts**: the Outfit and Inter fonts (SIL Open Font License 1.1) are bundled in the app. No font is downloaded at runtime.
 - **No analytics, ads or crash reporting**: the app contains no tracking SDKs and sends nothing to the developers or other third parties.
-- **Background sync**: WorkManager periodically checks your courses for new files and shows a local notification. Notifications are generated on the device; there is no push server.
+- **Background sync**: WorkManager periodically checks your courses for new files and shows a local notification, and another reminds you of deadlines. Notifications are generated on the device; there is no push server.
 
 ### Retention and deletion
 
@@ -59,15 +60,16 @@ WeBeep Android è un client **non ufficiale** e open source per la piattaforma W
 | Elenco corsi, sezioni, nomi e metadati dei file, e quando sono stati aggiornati | Accesso offline e rilevamento delle novità | Database Room locale (privato dell'app) |
 | File che apri o scarichi | Visualizzazione offline | Storage interno privato dell'app (`files/downloads`) |
 | File risultati nuovi o aggiornati nei tuoi corsi negli ultimi due mesi, e quando li hai visti | L'elenco "Novità" e i suoi indicatori | Database Room locale (privato dell'app) |
+| Scadenze delle ultime due settimane e dei prossimi sei mesi (nome, corso, data, indirizzo senza token) | L'elenco "Scadenze" e i suoi promemoria, anche offline | Database Room locale; coda di WorkManager per l'ora del prossimo promemoria (privati dell'app) |
 | Registro dei file scaricati e in coda (nome, corso, dimensione, date, indirizzo senza token) | Riprendere i download e segnalare le nuove versioni | Database Room locale e coda di WorkManager (privati dell'app) |
 | Ultima pagina letta di ogni PDF (un hash dell'indirizzo del file e il numero di pagina; al massimo 100 file) | Riaprire un PDF dove eri arrivato | Storage privato dell'app (`reading_positions`); cancellata al logout |
-| Impostazioni (tema, lingua, frequenza di sync, se hai risposto alla proposta di notifiche) | Le tue preferenze | DataStore locale |
+| Impostazioni (tema, lingua, frequenza di sync, promemoria delle scadenze, se hai risposto alla proposta di notifiche) | Le tue preferenze | DataStore locale |
 
 - **Login**: la pagina SSO del Politecnico si apre nel browser (Custom Tabs). L'app non vede mai la tua password. Il "private token" Moodle restituito dall'SSO viene scartato, non salvato.
 - **Rete**: le richieste vanno solo a `https://webeep.polimi.it` (solo HTTPS). I file che scegli di aprire con un'altra app le vengono passati tramite un link `content://` temporaneo.
 - **Font**: i font Outfit e Inter (SIL Open Font License 1.1) sono inclusi nell'app. Nessun font viene scaricato durante l'uso.
 - **Niente analytics, pubblicità o crash reporting**: l'app non contiene SDK di tracciamento e non invia nulla agli sviluppatori o ad altre terze parti.
-- **Sync in background**: WorkManager controlla periodicamente i corsi e mostra una notifica locale per i file nuovi. Le notifiche sono generate sul dispositivo, senza server push.
+- **Sync in background**: WorkManager controlla periodicamente i corsi e mostra una notifica locale per i file nuovi; un'altra ti ricorda le scadenze. Le notifiche sono generate sul dispositivo, senza server push.
 
 ### Conservazione e cancellazione
 

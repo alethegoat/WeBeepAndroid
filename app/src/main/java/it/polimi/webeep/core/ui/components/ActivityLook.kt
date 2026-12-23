@@ -1,4 +1,4 @@
-package it.polimi.webeep.feature.course.presentation.components
+package it.polimi.webeep.core.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
@@ -29,13 +29,13 @@ private val activityNames = mapOf(
 
 /** What the row calls an activity of the Moodle type [modName]; the types without a name of their own share one. */
 @StringRes
-internal fun activityNameRes(modName: String): Int = activityNames[modName] ?: R.string.activity_other
+fun activityNameRes(modName: String): Int = activityNames[modName] ?: R.string.activity_other
 
 /**
  * The icon of an activity of the Moodle type [modName]. The colours are those of the file icons, so that contrast is
  * already checked: the shapes are what tells an activity from a file.
  */
-internal fun activityIconAndColor(modName: String, colors: WeBeepColors): Pair<ImageVector, Color> = when (modName) {
+fun activityIconAndColor(modName: String, colors: WeBeepColors): Pair<ImageVector, Color> = when (modName) {
     "assign" -> FileIcons.Assignment to colors.filePowerPoint
     "quiz" -> FileIcons.Quiz to colors.fileZip
     "forum" -> FileIcons.Forum to colors.fileMedia

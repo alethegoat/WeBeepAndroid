@@ -9,6 +9,7 @@ import io.ktor.http.ParametersBuilder
 import io.ktor.http.isSuccess
 import io.ktor.http.parameters
 import it.polimi.webeep.core.common.MoodleException
+import it.polimi.webeep.core.network.dto.ActionEventsDto
 import it.polimi.webeep.core.network.dto.CourseDto
 import it.polimi.webeep.core.network.dto.CourseSectionDto
 import it.polimi.webeep.core.network.dto.SetFavouriteCoursesDto
@@ -45,6 +46,13 @@ interface MoodleApiService {
      * or the activity types that do not implement the check.
      */
     suspend fun getUpdatesSince(wsToken: String? = null, courseId: Int, since: Long, filter: List<String>): UpdatesSinceDto
+
+    /**
+     * Lists what the user still has to do with a due date between [from] and [to] (Unix times in seconds), soonest first, in
+     * the courses they are active in. An answer holds [limit] events at most (Moodle takes 1 to 50); [afterEventId], the last
+     * event of an answer, asks for those that follow it.
+     */
+    suspend fun getActionEvents(from: Long, to: Long, limit: Int, afterEventId: Long? = null): ActionEventsDto
 
     /**
      * Marks or unmarks [courseId] as a favourite of the session's user. The only call that writes: it is never repeated by
@@ -101,6 +109,15 @@ class MoodleApiServiceImpl(private val client: HttpClient, private val onSiteInf
             append("courseid", courseId.toString())
             append("since", since.toString())
             filter.forEachIndexed { index, area -> append("filter[$index]", area) }
+        }
+
+    override suspend fun getActionEvents(from: Long, to: Long, limit: Int, afterEventId: Long?): ActionEventsDto =
+        ws("core_calendar_get_action_events_by_timesort", explicitToken = null) {
+            append("timesortfrom", from.toString())
+            append("timesortto", to.toString())
+            append("limitnum", limit.toString())
+            append("limittononsuspendedevents", "1")
+            afterEventId?.let { append("aftereventid", it.toString()) }
         }
 
     override suspend fun setFavouriteCourse(courseId: Int, favourite: Boolean) {

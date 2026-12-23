@@ -28,3 +28,24 @@ fun Context.dayText(day: LocalDate, today: LocalDate): String = when (day) {
         day.format(DateTimeFormatter.ofPattern(pattern, locale))
     }
 }
+
+/** "Wed, Dec 30" in the order of the language, with the year when it is not the one of [today]. */
+fun Context.shortDateText(day: LocalDate, today: LocalDate): String {
+    val locale = textLocale()
+    val pattern = DateFormat.getBestDateTimePattern(locale, if (day.year == today.year) "EEEdMMM" else "EEEdMMMy")
+    return day.format(DateTimeFormatter.ofPattern(pattern, locale))
+}
+
+/** The day it is in [zone] at [epochMillis]. */
+fun dayOf(epochMillis: Long, zone: ZoneId): LocalDate = Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate()
+
+/** "Due tomorrow at 23:59", or the day when it is further away. */
+fun Context.dueText(dueAt: Long, now: Long, zone: ZoneId): String {
+    val today = dayOf(now, zone)
+    val time = timeText(dueAt, zone)
+    return when (val day = dayOf(dueAt, zone)) {
+        today -> getString(R.string.deadline_due_today, time)
+        today.plusDays(1) -> getString(R.string.deadline_due_tomorrow, time)
+        else -> getString(R.string.deadline_due_at, shortDateText(day, today), time)
+    }
+}

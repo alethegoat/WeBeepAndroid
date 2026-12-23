@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import it.polimi.webeep.R
+import it.polimi.webeep.feature.settings.domain.model.DeadlineReminder
 import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
 import it.polimi.webeep.feature.settings.domain.model.ThemePreference
 import it.polimi.webeep.feature.sync.domain.SyncRunStatus
@@ -249,5 +250,23 @@ class SettingsScreenTest {
         show()
 
         composeRule.onNodeWithText("9.9.9").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the reminder has a row only when there can be deadlines`() {
+        show(SettingsUiState(deadlineReminder = DeadlineReminder.THREE_HOURS))
+
+        composeRule.onNodeWithText(string(R.string.settings_reminder_three_hours)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_reminder_title)).performClick()
+        composeRule.onNodeWithText(string(R.string.settings_reminder_off)).performClick()
+
+        assertEquals(listOf<SettingsAction>(SettingsAction.ReminderChange(DeadlineReminder.OFF)), actions)
+    }
+
+    @Test
+    fun `without deadlines the reminder is not mentioned`() {
+        show()
+
+        composeRule.onNodeWithText(string(R.string.settings_reminder_title)).assertDoesNotExist()
     }
 }

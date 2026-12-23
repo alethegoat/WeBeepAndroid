@@ -419,4 +419,40 @@ class MoodleApiServiceTest {
             sentForm()
         }
     }
+
+    @Test
+    fun `the events are asked by page and unknown fields are ignored`() = kotlinx.coroutines.test.runTest {
+        mockWebServer.enqueue(
+            MockResponse().setBody(
+                """
+                {"events":[{"id":7,"name":"Homework 1 is due","description":"","categoryid":null,"modulename":"assign",
+                "activityname":"Homework 1","eventtype":"due","timestart":1800000000,"timesort":1800000000,"overdue":false,
+                "url":"https://webeep.polimi.it/mod/assign/view.php?id=9","action":{"name":"Add submission","actionable":true},
+                "course":{"id":5,"fullname":"Analisi","shortname":"AN"}}],"firstid":7,"lastid":7}
+                """.trimIndent()
+            )
+        )
+
+        val event = apiService.getActionEvents(from = 10, to = 20, limit = 50, afterEventId = 3).events.single()
+
+        assertEquals(7L, event.id)
+        assertEquals("Homework 1", event.activityName)
+        assertEquals("due", event.eventType)
+        assertEquals("assign", event.moduleName)
+        assertEquals(1_800_000_000L, event.timeSort)
+        assertEquals(5, event.course?.id)
+        val request = mockWebServer.takeRequest(1, TimeUnit.SECONDS)!!
+        val form = java.net.URLDecoder.decode(request.body.readUtf8(), "UTF-8").split('&')
+        assertTrue(
+            form.containsAll(
+                listOf(
+                    "wsfunction=core_calendar_get_action_events_by_timesort",
+                    "timesortfrom=10",
+                    "timesortto=20",
+                    "limitnum=50",
+                    "aftereventid=3"
+                )
+            )
+        )
+    }
 }

@@ -1,10 +1,12 @@
 package it.polimi.webeep.feature.settings
 
 import app.cash.turbine.test
+import it.polimi.webeep.feature.deadlines.deadline
 import it.polimi.webeep.feature.download.domain.model.StoredFile
-import it.polimi.webeep.feature.settings.domain.CheckForUpdatesNowUseCase
+import it.polimi.webeep.feature.settings.domain.DeadlineReminderChoice
 import it.polimi.webeep.feature.settings.domain.UpdateSyncFrequencyUseCase
 import it.polimi.webeep.feature.settings.domain.UpdateWifiOnlySyncUseCase
+import it.polimi.webeep.feature.settings.domain.model.DeadlineReminder
 import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
 import it.polimi.webeep.feature.settings.domain.model.ThemePreference
 import it.polimi.webeep.feature.settings.presentation.SettingsAction
@@ -15,6 +17,8 @@ import it.polimi.webeep.feature.settings.presentation.StorageSummary
 import it.polimi.webeep.feature.sync.domain.SyncRunStatus
 import it.polimi.webeep.util.MainDispatcherRule
 import it.polimi.webeep.util.fakes.FakeAuthRepository
+import it.polimi.webeep.util.fakes.FakeDeadlineReminders
+import it.polimi.webeep.util.fakes.FakeDeadlinesRepository
 import it.polimi.webeep.util.fakes.FakeDownloadRepository
 import it.polimi.webeep.util.fakes.FakeNotificationAccess
 import it.polimi.webeep.util.fakes.FakeSettingsRepository
@@ -23,6 +27,7 @@ import it.polimi.webeep.util.fakes.FakeSyncStateRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -36,6 +41,8 @@ class SettingsViewModelTest {
     private val auth = FakeAuthRepository()
     private val scheduling = FakeSyncScheduling(settings.events)
     private val syncState = FakeSyncStateRepository()
+    private val reminders = FakeDeadlineReminders(settings.events)
+    private val deadlines = FakeDeadlinesRepository().apply { supported = false }
     private val downloads = FakeDownloadRepository()
     private val notificationAccess = FakeNotificationAccess()
 
@@ -44,7 +51,7 @@ class SettingsViewModelTest {
         authRepository = auth,
         updateWifiOnlySync = UpdateWifiOnlySyncUseCase(settings, scheduling),
         updateSyncFrequency = UpdateSyncFrequencyUseCase(settings, scheduling),
-        checkForUpdatesNow = CheckForUpdatesNowUseCase(scheduling),
+        deadlineReminder = DeadlineReminderChoice(settings, deadlines, reminders),
         syncStateRepository = syncState,
         syncScheduling = scheduling,
         downloadRepository = downloads,
@@ -195,5 +202,25 @@ class SettingsViewModelTest {
 
             assertEquals(SettingsEffect.OpenNotificationSettings, awaitItem())
         }
+    }
+
+    @Test
+    fun `the reminder is offered when the server tells the deadlines or some are cached`() = runTest {
+        viewModel().uiState.test { assertNull(expectMostRecentItem().deadlineReminder) }
+
+        deadlines.cached.value = listOf(deadline(1, 10L))
+        viewModel().uiState.test { assertEquals(DeadlineReminder.DEFAULT, expectMostRecentItem().deadlineReminder) }
+
+        deadlines.cached.value = emptyList()
+        deadlines.supported = true
+        viewModel().uiState.test { assertEquals(DeadlineReminder.DEFAULT, expectMostRecentItem().deadlineReminder) }
+    }
+
+    @Test
+    fun `changing the reminder persists it then plans again`() = runTest {
+        viewModel().onAction(SettingsAction.ReminderChange(DeadlineReminder.THREE_HOURS))
+
+        assertEquals(DeadlineReminder.THREE_HOURS, settings.deadlineReminder.value)
+        assertEquals(listOf("reminder=THREE_HOURS", "plan"), settings.events)
     }
 }
