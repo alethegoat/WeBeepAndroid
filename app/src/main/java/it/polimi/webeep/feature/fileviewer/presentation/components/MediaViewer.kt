@@ -1,5 +1,6 @@
 package it.polimi.webeep.feature.fileviewer.presentation.components
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.annotation.OptIn
@@ -29,6 +30,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -57,12 +60,7 @@ fun MediaViewer(url: String, source: MediaSource, callFactory: Call.Factory, mod
     val isCurrent by rememberUpdatedState(isCurrentPage)
 
     val exoPlayer = remember {
-        // Goes through the shared OkHttp client: the pluginfile token is added
-        // by its interceptor, never embedded in the media URL.
-        val dataSourceFactory = DefaultDataSource.Factory(context, OkHttpDataSource.Factory(callFactory))
-        ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
-            .build()
+        buildMediaPlayer(context, callFactory)
             .apply {
                 setMediaItem(MediaItem.fromUri(source.toUri()), resume.positionMs)
                 addListener(object : Player.Listener {
@@ -85,7 +83,8 @@ fun MediaViewer(url: String, source: MediaSource, callFactory: Call.Factory, mod
                     }
                 })
                 prepare()
-                playWhenReady = !resume.userPaused
+                // A page that is only being swiped past must not take the audio from the one that is playing.
+                playWhenReady = isCurrentPage && !resume.userPaused
             }
     }
 
@@ -145,6 +144,26 @@ fun MediaViewer(url: String, source: MediaSource, callFactory: Call.Factory, mod
             MediaErrorState(url = url, modifier = Modifier.fillMaxSize())
         }
     }
+}
+
+/**
+ * A player that takes the audio focus while it plays, so it stops for calls and for other apps' audio instead of mixing with
+ * them, and pauses when headphones are unplugged. It never plays in the background: from Android 17 that needs a media service.
+ */
+@OptIn(UnstableApi::class)
+internal fun buildMediaPlayer(context: Context, callFactory: Call.Factory): ExoPlayer {
+    // Goes through the shared OkHttp client: the pluginfile token is added
+    // by its interceptor, never embedded in the media URL.
+    val dataSourceFactory = DefaultDataSource.Factory(context, OkHttpDataSource.Factory(callFactory))
+    val audioAttributes = AudioAttributes.Builder()
+        .setUsage(C.USAGE_MEDIA)
+        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+        .build()
+    return ExoPlayer.Builder(context)
+        .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+        .setAudioAttributes(audioAttributes, true)
+        .setHandleAudioBecomingNoisy(true)
+        .build()
 }
 
 private fun MediaSource.toUri(): Uri = when (this) {
