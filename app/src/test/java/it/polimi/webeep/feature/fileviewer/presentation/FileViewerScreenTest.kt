@@ -1,5 +1,7 @@
 package it.polimi.webeep.feature.fileviewer.presentation
 
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -197,5 +199,34 @@ class FileViewerScreenTest {
         composeRule.onNodeWithText(string(R.string.file_viewer_open_again)).performClick()
 
         assertEquals(listOf<FileViewerAction>(FileViewerAction.OpenExternally(content.file, content.mimeType, file.title)), userActions())
+    }
+
+    @Test
+    fun `a message is shown in the snackbar`() {
+        val host = SnackbarHostState()
+        composeRule.setAppContent {
+            FileViewerScreen(
+                state = stateWith(external()),
+                mediaCallFactory = OkHttpClient(),
+                onAction = {},
+                onBackClick = {},
+                snackbarHostState = host
+            )
+            LaunchedEffect(Unit) { host.showSnackbar(string(R.string.file_viewer_no_app)) }
+        }
+
+        composeRule.onNodeWithText(string(R.string.file_viewer_no_app)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `an image that cannot be shown offers to try again`() {
+        show(stateWith(FileContentState.Image(File("missing.png"))))
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText(string(R.string.retry)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(string(R.string.retry)).performClick()
+
+        assertEquals(listOf<FileViewerAction>(FileViewerAction.Retry(file)), userActions())
     }
 }

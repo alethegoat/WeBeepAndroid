@@ -7,9 +7,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Added
 
 - Downloads show their progress, can be cancelled, and a file the teacher has replaced is marked as having a new version.
+- PDFs reopen at the last page you read.
 
 ### Changed
 
+- PDFs stay sharp when zoomed in.
 - Downloads continue when the app is closed, wait for the network and resume where they stopped.
 - Downloading a new version of a file removes the old copy.
 - Colours are easier to read, especially in the light theme, the dark theme stays in the same blue family, and the system's high-contrast setting is honoured (Android 14+).
@@ -19,6 +21,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Fixed
 
 - A download interrupted by closing the app or losing the connection is no longer lost.
+- Downloaded images, audio and video open without a connection.
+- A failed share or "open with" shows a message instead of doing nothing.
 - Course materials are listed in the order set by the teacher instead of by internal id; courses already cached are reordered the next time they are refreshed.
 - A permission denied by WeBeep on a single request no longer signs the user out and deletes the local data; only a rejected token does.
 - A late answer to a request made with an older token no longer ends the current session.

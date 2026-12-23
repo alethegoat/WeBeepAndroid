@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import it.polimi.webeep.core.common.Resource
+import it.polimi.webeep.core.common.resourceOf
 import it.polimi.webeep.core.common.runCatchingCancellable
 import it.polimi.webeep.core.network.MoodleFileUrlBuilder
 import it.polimi.webeep.feature.course.domain.CourseRepository
@@ -13,12 +15,15 @@ import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadState
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.feature.fileviewer.domain.FileContentRepository
+import it.polimi.webeep.feature.fileviewer.domain.ReadingPositionRepository
 import it.polimi.webeep.feature.fileviewer.domain.ViewerFile
 import it.polimi.webeep.feature.fileviewer.domain.findSiblings
 import it.polimi.webeep.navigation.FileViewer
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +33,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * ViewModel for file preview. Auth tokens are added only by OkHttp interceptors
@@ -42,6 +48,7 @@ class FileViewerViewModel @Inject constructor(
     private val loader: FileContentRepository,
     private val courseRepository: CourseRepository,
     private val downloadRepository: DownloadRepository,
+    private val readingPositions: ReadingPositionRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -85,6 +92,7 @@ class FileViewerViewModel @Inject constructor(
             is FileViewerAction.PageVisible -> onPageVisible(action.file)
             is FileViewerAction.PageSettled -> onPageSettled(action.index)
             is FileViewerAction.Retry -> retry(action.file)
+            is FileViewerAction.PageRead -> savePage(action.file, action.page)
             is FileViewerAction.Download -> download(action.file)
             is FileViewerAction.CancelDownload -> viewModelScope.launch { downloadRepository.cancel(downloadable(action.file)) }
             is FileViewerAction.Share -> withLocalFile(action.file) { local ->
@@ -123,9 +131,17 @@ class FileViewerViewModel @Inject constructor(
         startLoading(file)
     }
 
+    /** A copy that could not be shown must not be served again, so it is dropped before loading anew. */
     private fun retry(file: ViewerFile) {
         evict(file.url)
-        startLoading(file)
+        startLoading(file, discardCached = true)
+    }
+
+    /** The last save is made while the screen is going away, so it must not be cancelled with the ViewModel. */
+    private fun savePage(file: ViewerFile, page: Int) {
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(NonCancellable) { readingPositions.save(file.url, page) }
+        }
     }
 
     /**
@@ -162,25 +178,29 @@ class FileViewerViewModel @Inject constructor(
     /** Prepares a local copy of [file] for share / open-with and emits the resulting [effect]. */
     private fun withLocalFile(file: ViewerFile, effect: (File) -> FileViewerEffect) {
         viewModelScope.launch {
-            localFileFor(file)?.let { _effects.send(effect(it)) }
+            when (val local = localFileFor(file)) {
+                is Resource.Success -> _effects.send(effect(local.data))
+                is Resource.Error -> _effects.send(FileViewerEffect.ShowMessage(local.error.toViewerError().messageRes))
+            }
         }
     }
 
     /** Local copy for share / open-with, reusing what the page already downloaded. */
-    private suspend fun localFileFor(file: ViewerFile): File? {
-        _uiState.value.contents[file.url]?.localFile?.let { return it }
+    private suspend fun localFileFor(file: ViewerFile): Resource<File> {
+        _uiState.value.contents[file.url]?.localFile?.let { return Resource.Success(it) }
         _uiState.update { it.copy(preparingShare = true) }
         return try {
-            runCatchingCancellable { loader.localCopy(file) }.getOrNull()
+            resourceOf { loader.localCopy(file) }
         } finally {
             _uiState.update { it.copy(preparingShare = false) }
         }
     }
 
-    private fun startLoading(file: ViewerFile) {
+    private fun startLoading(file: ViewerFile, discardCached: Boolean = false) {
         if (file.url in loadJobs) return
         setContent(file, FileContentState.Downloading(0L, null))
         loadJobs[file.url] = viewModelScope.launch {
+            if (discardCached) runCatchingCancellable { loader.discardCached(file) }
             loader.load(file).collect { onContent(file, it.toContentState()) }
         }
     }

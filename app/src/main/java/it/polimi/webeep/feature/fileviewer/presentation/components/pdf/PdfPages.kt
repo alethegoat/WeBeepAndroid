@@ -1,5 +1,6 @@
 package it.polimi.webeep.feature.fileviewer.presentation.components.pdf
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -13,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -22,9 +24,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
@@ -32,7 +38,12 @@ import it.polimi.webeep.core.ui.util.ZoomState
 import it.polimi.webeep.core.ui.util.rememberZoomState
 import it.polimi.webeep.core.ui.util.zoomable
 import kotlin.math.abs
+import kotlin.math.min
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+
+private const val PAGE_READ_SETTLE_MS = 500L
 
 /**
  * Continuous page list. Pinch zooms around the fingers; while zoomed, vertical
@@ -48,19 +59,22 @@ internal fun PdfPages(
     onToggleFullScreen: () -> Unit,
     onZoomedChange: (Boolean) -> Unit,
     contentPadding: PaddingValues,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initialPage: Int = 0,
+    onPageRead: (Int) -> Unit = {}
 ) {
     val coroutineScope = rememberCoroutineScope()
     val reduceMotion = LocalReduceMotion.current
     val zoomState = rememberZoomState()
-    // rememberLazyListState is saveable: the page survives rotation.
-    val lazyListState = rememberLazyListState()
+    // rememberLazyListState is saveable: the page survives rotation, and the saved state wins over initialPage.
+    val lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = initialPage)
     val currentPage by rememberCurrentPage(lazyListState)
     var showGoToPage by remember { mutableStateOf(false) }
 
     val currentOnZoomedChange by rememberUpdatedState(onZoomedChange)
     LaunchedEffect(zoomState.isZoomed) { currentOnZoomedChange(zoomState.isZoomed) }
     LaunchedEffect(currentPage) { session.prefetchAround(currentPage, pageCount) }
+    ReportPageRead(lazyListState, onPageRead)
 
     Box(
         modifier = modifier
@@ -123,6 +137,7 @@ private fun PdfPageList(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val flingBehavior = ScrollableDefaults.flingBehavior()
+    val zoomRegions = rememberZoomRegions(session, lazyListState, zoomState)
 
     LazyColumn(
         state = lazyListState,
@@ -157,10 +172,88 @@ private fun PdfPageList(
                 session = session,
                 pageIndex = pageIndex,
                 defaultAspectRatio = defaultAspectRatio,
-                highResWidth = highResWidth
+                highResWidth = highResWidth,
+                zoomRegion = zoomRegions[pageIndex]
             )
         }
     }
+}
+
+/** Reports the page being read once it has been still for a moment, and again when the viewer is left. */
+@Composable
+private fun ReportPageRead(lazyListState: LazyListState, onPageRead: (Int) -> Unit) {
+    val currentOnPageRead by rememberUpdatedState(onPageRead)
+    LaunchedEffect(lazyListState) {
+        snapshotFlow { lazyListState.readingPage() }.collectLatest { page ->
+            delay(PAGE_READ_SETTLE_MS)
+            currentOnPageRead(page)
+        }
+    }
+    DisposableEffect(lazyListState) {
+        onDispose { currentOnPageRead(lazyListState.readingPage()) }
+    }
+}
+
+/**
+ * The page to reopen at: the one at the top, or the next when less than half of it is left. Unlike the page at the
+ * centre, which the indicator shows, opening at this one gives the same answer again, so it does not creep forward.
+ */
+private fun LazyListState.readingPage(): Int {
+    val first = firstVisibleItemIndex
+    val size = layoutInfo.visibleItemsInfo.firstOrNull { it.index == first }?.size ?: return first
+    val mostlyGone = firstVisibleItemScrollOffset > size / 2
+    return if (mostlyGone && first < layoutInfo.totalItemsCount - 1) first + 1 else first
+}
+
+/** What the sharp regions depend on: any change restarts the wait for stillness. */
+private data class ZoomSnapshot(
+    val scale: Float,
+    val offset: Offset,
+    val viewport: IntSize,
+    val topPadding: Int,
+    val pages: List<Triple<Int, Int, Int>>,
+    val moving: Boolean
+)
+
+/** Renders the visible part of each visible page again once a zoomed list has settled. Does nothing near 1x. */
+@Composable
+private fun rememberZoomRegions(session: PdfRendererSession, lazyListState: LazyListState, zoomState: ZoomState): PdfZoomRegions<Bitmap> {
+    val regions = remember(session) { PdfZoomRegions<Bitmap>() }
+    val density = LocalDensity.current
+    val sidePadding = with(density) { WeBeepSpacing.xs.roundToPx() }
+    val maxPageWidth = with(density) { MaxPageWidth.roundToPx() }
+    LaunchedEffect(regions, lazyListState, zoomState, sidePadding, maxPageWidth) {
+        snapshotFlow {
+            val layout = lazyListState.layoutInfo
+            ZoomSnapshot(
+                scale = zoomState.scale,
+                offset = zoomState.offset,
+                viewport = layout.viewportSize,
+                topPadding = -layout.viewportStartOffset,
+                pages = layout.visibleItemsInfo.map { Triple(it.index, it.offset, it.size) },
+                moving = zoomState.isGestureActive || lazyListState.isScrollInProgress
+            )
+        }.collectLatest { snapshot ->
+            regions.prune(snapshot.pages.mapTo(mutableSetOf()) { it.first }, snapshot.scale)
+            if (!shouldRenderRegions(snapshot.scale, snapshot.moving)) return@collectLatest
+            delay(REGION_SETTLE_MS)
+            regions.render(snapshot.targets(sidePadding, maxPageWidth), snapshot.scale) { page, region ->
+                session.region(page, region.rect, region.width, region.height)
+            }
+        }
+    }
+    return regions
+}
+
+private fun ZoomSnapshot.targets(sidePadding: Int, maxPageWidth: Int): Map<Int, PageRegion> {
+    // Mirrors the list's layout: pages fill the width between the paddings, up to a maximum, and are centred.
+    val contentWidth = viewport.width - 2 * sidePadding
+    val pageWidth = min(contentWidth, maxPageWidth)
+    val left = sidePadding + (contentWidth - pageWidth) / 2
+    return pages.mapNotNull { (index, itemOffset, height) ->
+        val bounds = PageBounds(left.toFloat(), (itemOffset + topPadding).toFloat(), pageWidth.toFloat(), height.toFloat())
+        visiblePageRegion(viewport.width, viewport.height, scale, offset.x, offset.y, bounds)?.let { index to it }
+    }.toMap()
 }
 
 /** The page whose centre is closest to the viewport centre. */

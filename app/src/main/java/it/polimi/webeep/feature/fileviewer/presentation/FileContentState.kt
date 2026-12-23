@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import it.polimi.webeep.R
 import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.feature.fileviewer.domain.LoadedContent
+import it.polimi.webeep.feature.fileviewer.domain.MediaSource
 import java.io.File
 
 /** What one viewer page shows; the UI-side counterpart of `LoadedContent`. */
@@ -14,14 +15,14 @@ sealed interface FileContentState {
         val progress: Float? = totalBytes?.takeIf { it > 0 }?.let { (bytesRead.toFloat() / it).coerceIn(0f, 1f) }
     }
 
-    /** Image streamed from [url]. */
-    data class Image(val url: String) : FileContentState
+    /** Image saved locally. */
+    data class Image(val file: File) : FileContentState
 
-    /** PDF saved locally. */
-    data class Pdf(val file: File, val pageCount: Int) : FileContentState
+    /** PDF saved locally, opened at [initialPage] (zero-based). */
+    data class Pdf(val file: File, val pageCount: Int, val initialPage: Int = 0) : FileContentState
 
-    /** Audio or video streamed from [url]. */
-    data class Media(val url: String) : FileContentState
+    /** Audio or video played from [source]. */
+    data class Media(val source: MediaSource) : FileContentState
 
     /** Text shown inline. */
     data class Code(val file: File, val content: String) : FileContentState
@@ -51,7 +52,9 @@ enum class ViewerError(@StringRes val messageRes: Int) {
 /** Local copy behind a ready state, if the state was built from one. */
 val FileContentState.localFile: File?
     get() = when (this) {
+        is FileContentState.Image -> file
         is FileContentState.Pdf -> file
+        is FileContentState.Media -> (source as? MediaSource.Local)?.file
         is FileContentState.Code -> file
         is FileContentState.External -> file
         else -> null
@@ -66,9 +69,9 @@ internal fun DataError.toViewerError(): ViewerError = when (this) {
 
 internal fun LoadedContent.toContentState(): FileContentState = when (this) {
     is LoadedContent.Downloading -> FileContentState.Downloading(bytesRead, totalBytes)
-    is LoadedContent.Image -> FileContentState.Image(url)
-    is LoadedContent.Pdf -> FileContentState.Pdf(file, pageCount)
-    is LoadedContent.Media -> FileContentState.Media(url)
+    is LoadedContent.Image -> FileContentState.Image(file)
+    is LoadedContent.Pdf -> FileContentState.Pdf(file, pageCount, initialPage)
+    is LoadedContent.Media -> FileContentState.Media(source)
     is LoadedContent.Code -> FileContentState.Code(file, content)
     is LoadedContent.External -> FileContentState.External(file, mimeType)
     LoadedContent.CorruptPdf -> FileContentState.Error(ViewerError.CORRUPT_PDF)
