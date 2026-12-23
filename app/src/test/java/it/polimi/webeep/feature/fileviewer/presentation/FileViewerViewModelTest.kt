@@ -51,7 +51,7 @@ class FileViewerViewModelTest {
 
     private val url = MoodleFileUrlBuilder.stripAuthFromUrl("https://webeep.polimi.it/pluginfile.php/1/notes.pdf")
     private val file = ViewerFile(url = url, title = "notes.pdf", mimeType = "application/pdf")
-    private val local = File("notes.pdf")
+    private val local = File.createTempFile("notes", ".pdf").apply { deleteOnExit() }
 
     private fun viewModel(content: LoadedContent = LoadedContent.Pdf(local, 3)): FileViewerViewModel {
         every { loader.load(any()) } returns flowOf(content)
@@ -120,6 +120,19 @@ class FileViewerViewModelTest {
         }
         assertFalse(vm.uiState.value.preparingShare)
         coVerify(exactly = 0) { loader.localCopy(any()) }
+    }
+
+    @Test
+    fun `share gets a new copy when the one of the page was deleted`() = runTest {
+        val copy = File("copy.png")
+        coEvery { loader.localCopy(any()) } returns copy
+        val vm = viewModel(LoadedContent.Image(local))
+        local.delete()
+
+        vm.effects.test {
+            vm.onAction(FileViewerAction.Share(file))
+            assertEquals(copy, (awaitItem() as FileViewerEffect.Share).file)
+        }
     }
 
     @Test

@@ -185,9 +185,12 @@ class FileViewerViewModel @Inject constructor(
         }
     }
 
-    /** Local copy for share / open-with, reusing what the page already downloaded. */
+    /**
+     * Local copy for share / open-with, reusing what the page already downloaded if it is still there: a page can outlive
+     * its cached file, which the cache or the system may delete.
+     */
     private suspend fun localFileFor(file: ViewerFile): Resource<File> {
-        _uiState.value.contents[file.url]?.localFile?.let { return Resource.Success(it) }
+        _uiState.value.contents[file.url]?.localFile?.takeIf { it.exists() }?.let { return Resource.Success(it) }
         _uiState.update { it.copy(preparingShare = true) }
         return try {
             resourceOf { loader.localCopy(file) }
