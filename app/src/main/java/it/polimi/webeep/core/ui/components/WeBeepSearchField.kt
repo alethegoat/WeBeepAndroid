@@ -2,6 +2,7 @@ package it.polimi.webeep.core.ui.components
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -73,7 +74,8 @@ fun WeBeepSearchField(
         },
         modifier = modifier
             .fillMaxWidth()
-            .height(WeBeepSpacing.searchHeight)
+            // A minimum, not a fixed height: with large fonts the field grows instead of cutting the text.
+            .heightIn(min = WeBeepSpacing.searchHeight)
             .semantics { this.contentDescription = contentDescription },
         singleLine = true,
         shape = CircleShape,

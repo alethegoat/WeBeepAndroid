@@ -1,14 +1,15 @@
 package it.polimi.webeep.feature.dashboard.presentation.components
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.School
@@ -16,79 +17,95 @@ import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.CourseArt
 import it.polimi.webeep.core.ui.components.courseCoverColors
+import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
-import it.polimi.webeep.feature.dashboard.presentation.CourseUiModel
+import it.polimi.webeep.core.ui.util.LocalReduceMotion
 
-/** Dark enough for the gold star to stand out even on a white photo; ColorContrastTest checks it. */
-internal const val FAVOURITE_SCRIM_ALPHA = 0.55f
+/** Absorbs the binary rounding of `n / 100f * 100f`, which would turn 53% into 52%. */
+private const val PERCENT_TOLERANCE = 0.0001f
 
+/**
+ * The side cover. The generated art with the initials is always there; the photo of the course, if
+ * any, is drawn over it once loaded, so the card is never an empty box while loading or on failure.
+ */
 @Composable
-internal fun CourseCover(image: String, course: CourseUiModel, onFavouriteClick: (() -> Unit)?) {
-    val scrim = WeBeepTheme.colors.mediaScrim
+internal fun CourseCover(key: String, initials: String, image: String?, modifier: Modifier = Modifier) {
+    val content = courseCoverColors(key).content
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(CourseCardDimens.CoverHeight)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+        modifier = modifier
+            .width(CourseCardDimens.CoverWidth)
+            .fillMaxHeight(),
+        contentAlignment = Alignment.Center
     ) {
-        AsyncImage(
-            model = image,
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to scrim.copy(alpha = 0.32f),
-                        0.5f to Color.Transparent,
-                        1f to scrim.copy(alpha = 0.12f)
-                    )
-                )
-        )
-        if (onFavouriteClick != null) {
-            FavouriteButton(
-                isFavourite = course.isFavourite,
-                onClick = onFavouriteClick,
-                onMedia = true,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(WeBeepSpacing.xxs)
+        CourseArt(key = key, modifier = Modifier.matchParentSize())
+        // Decorative: the title next to it already says which course this is.
+        val decorative = Modifier.semantics { hideFromAccessibility() }
+        if (initials.isNotEmpty()) {
+            Text(
+                text = initials,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = content,
+                maxLines = 1,
+                modifier = decorative
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Outlined.School,
+                contentDescription = null,
+                tint = content,
+                modifier = decorative
+            )
+        }
+        if (!image.isNullOrBlank()) {
+            val context = LocalContext.current
+            val fadeMillis = WeBeepMotion.duration(WeBeepMotion.SHORT_MS, LocalReduceMotion.current)
+            AsyncImage(
+                model = remember(context, image, fadeMillis) {
+                    ImageRequest.Builder(context).data(image).crossfade(fadeMillis).build()
+                },
+                contentDescription = null,
+                // Takes the size of the cover without having a say in it.
+                modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop
             )
         }
     }
 }
 
 @Composable
-internal fun CourseInfo(text: CourseCardText, progress: Float?, modifier: Modifier = Modifier) {
+internal fun CourseInfo(text: CourseCardText, progress: Float?, modifier: Modifier = Modifier, firstLineInset: Dp = 0.dp) {
+    // No line limits: with large fonts the card grows instead of cutting the title.
     Column(modifier = modifier) {
         if (text.code.isNotBlank()) {
             Text(
                 text = text.code,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
-                maxLines = 1
+                modifier = Modifier.padding(end = firstLineInset)
             )
             Spacer(modifier = Modifier.height(WeBeepSpacing.xxs))
         }
@@ -96,72 +113,58 @@ internal fun CourseInfo(text: CourseCardText, progress: Float?, modifier: Modifi
             text = text.name,
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+            modifier = Modifier.padding(end = if (text.code.isBlank()) firstLineInset else 0.dp)
         )
         if (text.subtitle.isNotBlank()) {
             Spacer(modifier = Modifier.height(WeBeepSpacing.xxs))
             Text(
                 text = text.subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         if (progress != null) {
             Spacer(modifier = Modifier.height(WeBeepSpacing.sm))
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(CircleShape),
-                color = MaterialTheme.colorScheme.secondary,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-            )
+            CourseProgress(progress = progress)
         }
     }
 }
 
-/** Small cover of the course with its initials (icon if none). */
+/** Bar and percentage, read by screen readers as a single phrase. */
 @Composable
-internal fun CourseMonogram(key: String, initials: String) {
-    val content = courseCoverColors(key).content
-    Box(
-        modifier = Modifier
-            .size(CourseCardDimens.MonogramSize)
-            .clip(MaterialTheme.shapes.medium),
-        contentAlignment = Alignment.Center
+private fun CourseProgress(progress: Float, modifier: Modifier = Modifier) {
+    // Rounded down: a course is not "100%" until it is complete.
+    val percent = (progress * 100 + PERCENT_TOLERANCE).toInt()
+    val spoken = stringResource(R.string.course_progress_description, percent)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = spoken },
+        horizontalArrangement = Arrangement.spacedBy(WeBeepSpacing.xs),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        CourseArt(key = key, modifier = Modifier.matchParentSize())
-        if (initials.isNotEmpty()) {
-            Text(
-                text = initials,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = content,
-                maxLines = 1
-            )
-        } else {
-            Icon(
-                imageVector = Icons.Outlined.School,
-                contentDescription = null,
-                tint = content
-            )
-        }
-    }
-}
-
-@Composable
-internal fun FavouriteButton(isFavourite: Boolean, onClick: () -> Unit, onMedia: Boolean, modifier: Modifier = Modifier) {
-    val colors = WeBeepTheme.colors
-    val idleTint = if (onMedia) colors.onMedia else MaterialTheme.colorScheme.onSurfaceVariant
-    IconButton(
-        onClick = onClick,
-        modifier = modifier,
-        colors = IconButtonDefaults.iconButtonColors(
-            containerColor = if (onMedia) colors.mediaScrim.copy(alpha = FAVOURITE_SCRIM_ALPHA) else Color.Transparent
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier
+                .weight(1f)
+                .clearAndSetSemantics {}
+                .clip(CircleShape),
+            color = MaterialTheme.colorScheme.secondary,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            drawStopIndicator = {}
         )
-    ) {
+        Text(
+            text = stringResource(R.string.course_progress_value, percent),
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { hideFromAccessibility() }
+        )
+    }
+}
+
+@Composable
+internal fun FavouriteButton(isFavourite: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(onClick = onClick, modifier = modifier) {
         Icon(
             imageVector = if (isFavourite) Icons.Rounded.Star else Icons.Outlined.StarOutline,
             contentDescription = if (isFavourite) {
@@ -169,11 +172,7 @@ internal fun FavouriteButton(isFavourite: Boolean, onClick: () -> Unit, onMedia:
             } else {
                 stringResource(R.string.cd_add_fav)
             },
-            tint = when {
-                !isFavourite -> idleTint
-                onMedia -> colors.favouriteOnMedia
-                else -> colors.favourite
-            }
+            tint = if (isFavourite) WeBeepTheme.colors.favourite else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

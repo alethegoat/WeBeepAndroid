@@ -127,6 +127,8 @@
     <string name="search_materials_placeholder">Cerca materiali...</string>
     <string name="no_materials_found">Nessun materiale trovato</string>
     <string name="cd_open_course">Apri corso</string>
+    <string name="course_progress_value">%1$d%%</string>
+    <string name="course_progress_description">Completato al %1$d%%</string>
     <string name="cd_expand_section">Espandi sezione</string>
     <string name="cd_collapse_section">Comprimi sezione</string>
     <string name="error_session_expired">Sessione scaduta. Effettua di nuovo il login.</string>

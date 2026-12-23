@@ -153,11 +153,9 @@ internal val FileGenericDark = Color(0xFFB8BEC8)
 internal val FileGenericLightHighContrast = Color(0xFF5E6570)
 
 // ── favourite ─────────────────────────────────────────────────────────
-// On photos the star sits on a dark scrim, so it stays bright gold in every theme.
 internal val FavouriteLight = Color(0xFF9C7507)
 internal val FavouriteDark = Color(0xFFFFD54A)
 internal val FavouriteLightHighContrast = Color(0xFF7F5F04)
-internal val FavouriteOnMedia = Color(0xFFFFD700)
 
 // ── media overlays and glass ──────────────────────────────────────────
 internal val MediaScrim = Color(0xFF000000)

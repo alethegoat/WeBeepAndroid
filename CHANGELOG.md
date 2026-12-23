@@ -25,6 +25,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - When WeBeep rejects the token you stay in the app with cached courses and downloads and can sign in again from a banner; data is erased only on logout or when a different user signs in.
 - Notifications are asked for after signing in, with an explanation; the settings show whether they are on.
 - "Check now" starts at once, on any network and with a low battery.
+- New course list: every course has its cover at the side, the progress is also written as a percentage and the filters are chips.
 
 ### Fixed
 
@@ -41,6 +42,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Course, section and material names follow the app's language when WeBeep provides more than one (applied at the next refresh).
 - Logging out no longer breaks the HTTP and image caches, and the previous user's images are also removed from memory.
 - An error sent by WeBeep in place of a file or image is no longer saved as if it were that file.
+- With large text the search field and the course filters are no longer cut.
+- On wide screens the search field and the filters no longer stretch across the whole window.
 
 ## [1.2.0] - 2026-11-13
 

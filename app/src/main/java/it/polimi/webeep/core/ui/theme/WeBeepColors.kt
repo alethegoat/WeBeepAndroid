@@ -34,8 +34,6 @@ data class WeBeepColors(
     val onMedia: Color,
     /** Star marking a favourite on app surfaces. */
     val favourite: Color,
-    /** Same star on top of a photo, behind a scrim. */
-    val favouriteOnMedia: Color,
     /** Base color for glass borders/highlights; apply alpha at the call site. */
     val glassHighlight: Color,
     val auroraPrimary: Color,
@@ -64,7 +62,6 @@ internal val LightWeBeepColors = WeBeepColors(
     mediaScrim = MediaScrim,
     onMedia = OnMedia,
     favourite = FavouriteLight,
-    favouriteOnMedia = FavouriteOnMedia,
     glassHighlight = GlassHighlight,
     auroraPrimary = AuroraPrimaryLight,
     auroraSecondary = AuroraSecondaryLight,
@@ -92,7 +89,6 @@ internal val DarkWeBeepColors = WeBeepColors(
     mediaScrim = MediaScrim,
     onMedia = OnMedia,
     favourite = FavouriteDark,
-    favouriteOnMedia = FavouriteOnMedia,
     glassHighlight = GlassHighlight,
     auroraPrimary = AuroraPrimaryDark,
     auroraSecondary = AuroraSecondaryDark,

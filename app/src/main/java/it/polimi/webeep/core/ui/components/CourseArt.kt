@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import it.polimi.webeep.core.common.CourseTitleParser
 import it.polimi.webeep.core.ui.theme.COURSE_PATTERN_MAX_ALPHA
 import it.polimi.webeep.core.ui.theme.CourseArtFamily
 import it.polimi.webeep.core.ui.theme.CourseCoverColors
@@ -41,6 +42,12 @@ fun courseArtOf(key: String): CourseArtSpec {
         pattern = patterns[(mixed ushr PATTERN_SHIFT) % patterns.size]
     )
 }
+
+/**
+ * The key of the cover of the course named [fullname]: its code, or the whole name if it has none.
+ * Every screen that draws the cover must use this, so a course looks the same everywhere.
+ */
+fun courseArtKey(fullname: String): String = CourseTitleParser.parse(fullname).code.orEmpty().trim().ifBlank { fullname }
 
 /** Colours of the cover of [key] in the current theme; `content` is the colour for text on it. */
 @Composable
