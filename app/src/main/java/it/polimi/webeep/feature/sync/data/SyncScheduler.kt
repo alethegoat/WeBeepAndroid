@@ -3,6 +3,7 @@ package it.polimi.webeep.feature.sync.data
 import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
+import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -10,6 +11,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.workDataOf
 import dagger.hilt.android.qualifiers.ApplicationContext
 import it.polimi.webeep.core.datastore.TokenProvider
 import it.polimi.webeep.feature.settings.domain.SettingsRepository
@@ -94,11 +96,11 @@ class SyncScheduler internal constructor(
             val running = oneShotWork().any { it.state == WorkInfo.State.RUNNING }
             val policy = if (running) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE
             val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-            enqueueOneShot(constraints, policy, tag = MANUAL_TAG)
+            enqueueOneShot(constraints, policy, workDataOf(CourseSyncWorker.INPUT_MANUAL_CHECK to true), tag = MANUAL_TAG)
         } else {
             if (settingsRepository.syncFrequency.first() == SyncFrequency.NEVER) return
             // KEEP: repeated calls (activity recreation, re-login) never restart a running sync.
-            enqueueOneShot(automaticConstraints(), ExistingWorkPolicy.KEEP)
+            enqueueOneShot(automaticConstraints(), ExistingWorkPolicy.KEEP, launchCheck())
         }
     }
 
@@ -110,15 +112,18 @@ class SyncScheduler internal constructor(
         when {
             !queued -> return
             frequency == SyncFrequency.NEVER -> workManager.cancelUniqueWork(UNIQUE_ONE_SHOT_WORK)
-            else -> enqueueOneShot(automaticConstraints(), ExistingWorkPolicy.REPLACE)
+            else -> enqueueOneShot(automaticConstraints(), ExistingWorkPolicy.REPLACE, launchCheck())
         }
     }
 
     private suspend fun oneShotWork(): List<WorkInfo> = workManager.getWorkInfosForUniqueWorkFlow(UNIQUE_ONE_SHOT_WORK).first()
 
-    private fun enqueueOneShot(constraints: Constraints, policy: ExistingWorkPolicy, tag: String? = null) {
+    private fun launchCheck(): Data = workDataOf(CourseSyncWorker.INPUT_LAUNCH_CHECK to true)
+
+    private fun enqueueOneShot(constraints: Constraints, policy: ExistingWorkPolicy, input: Data, tag: String? = null) {
         val builder = OneTimeWorkRequestBuilder<CourseSyncWorker>()
             .setConstraints(constraints)
+            .setInputData(input)
             .setBackoffCriteria(
                 BackoffPolicy.EXPONENTIAL,
                 BACKOFF_DELAY_MINUTES,

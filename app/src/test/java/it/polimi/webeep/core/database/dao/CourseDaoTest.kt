@@ -159,4 +159,14 @@ class CourseDaoTest : DaoTestBase() {
             assertEquals(0, it.getInt(0))
         }
     }
+
+    @Test
+    fun `a list that did not change only moves the time of every course`() = runTest {
+        dao.replaceAllCourses(listOf(course(1, sync = 10L), course(2, sync = 10L)))
+
+        dao.replaceAllCourses(listOf(course(1, sync = 20L), course(2, sync = 20L)))
+
+        assertEquals(listOf(20L, 20L), dao.getCoursesOnce().map { it.lastSyncTimestamp })
+        assertEquals(20L, dao.getLastSyncTimestamp().first())
+    }
 }

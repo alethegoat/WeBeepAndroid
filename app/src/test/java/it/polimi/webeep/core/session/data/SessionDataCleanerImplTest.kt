@@ -14,6 +14,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import it.polimi.webeep.core.common.AppDirectories
 import it.polimi.webeep.core.database.WeBeepDatabase
+import it.polimi.webeep.core.network.ServerFunctions
 import it.polimi.webeep.feature.download.domain.DownloadRepository
 import it.polimi.webeep.feature.sync.domain.SyncNotifications
 import it.polimi.webeep.feature.sync.domain.SyncStateRepository
@@ -50,6 +51,7 @@ class SessionDataCleanerImplTest {
     private val syncState: SyncStateRepository = mockk(relaxed = true)
     private val positions = FakeReadingPositionRepository()
     private val notifications: SyncNotifications = mockk(relaxed = true)
+    private val serverFunctions: ServerFunctions = mockk(relaxed = true)
     private val server = MockWebServer()
     private lateinit var application: Application
     private lateinit var httpCache: Cache
@@ -83,7 +85,17 @@ class SessionDataCleanerImplTest {
 
     private fun TestScope.cleaner(): SessionDataCleanerImpl {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
-        return SessionDataCleanerImpl(application, database, downloads, positions, syncState, notifications, { okHttpClient }, dispatcher)
+        return SessionDataCleanerImpl(
+            application,
+            database,
+            downloads,
+            positions,
+            syncState,
+            notifications,
+            { okHttpClient },
+            serverFunctions,
+            dispatcher
+        )
     }
 
     @Test
@@ -97,6 +109,7 @@ class SessionDataCleanerImplTest {
         coVerify(exactly = 1) { downloads.clearAll() }
         coVerify(exactly = 1) { syncState.clear() }
         verify(exactly = 1) { notifications.cancelAll() }
+        verify(exactly = 1) { serverFunctions.forget() }
         assertFalse(viewerCache.exists())
     }
 

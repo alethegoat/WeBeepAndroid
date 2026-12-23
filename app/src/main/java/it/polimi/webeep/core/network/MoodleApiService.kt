@@ -12,6 +12,7 @@ import it.polimi.webeep.core.common.MoodleException
 import it.polimi.webeep.core.network.dto.CourseDto
 import it.polimi.webeep.core.network.dto.CourseSectionDto
 import it.polimi.webeep.core.network.dto.SiteInfoDto
+import it.polimi.webeep.core.network.dto.UpdatesSinceDto
 import java.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -36,6 +37,13 @@ interface MoodleApiService {
 
     /** Fetches the sections, modules and file contents of [courseId]. */
     suspend fun getCourseContents(wsToken: String? = null, courseId: Int): List<CourseSectionDto>
+
+    /**
+     * Lists the activities of [courseId] changed after [since] (Unix time in seconds), looking only at the areas named in [filter].
+     * It does not report deleted or moved activities, renamed sections, activities that a date restriction has just opened,
+     * or the activity types that do not implement the check.
+     */
+    suspend fun getUpdatesSince(wsToken: String? = null, courseId: Int, since: Long, filter: List<String>): UpdatesSinceDto
 }
 
 /**
@@ -43,7 +51,7 @@ interface MoodleApiService {
  * never in the URL. The saved token is added by [TokenInterceptor] only for
  * the trusted host; an explicit `wsToken` is used for pre-login validation.
  */
-class MoodleApiServiceImpl(private val client: HttpClient) : MoodleApiService {
+class MoodleApiServiceImpl(private val client: HttpClient, private val onSiteInfo: (SiteInfoDto) -> Unit = {}) : MoodleApiService {
 
     /** Request marker and endpoint constants shared with the interceptors. */
     companion object {
@@ -63,6 +71,7 @@ class MoodleApiServiceImpl(private val client: HttpClient) : MoodleApiService {
     override suspend fun getSiteInfo(wsToken: String?): SiteInfoDto {
         val siteInfo = ws<SiteInfoDto>("core_webservice_get_site_info", wsToken)
         require(siteInfo.userid > 0) { "Invalid site info" }
+        onSiteInfo(siteInfo)
         return siteInfo
     }
 
@@ -76,6 +85,13 @@ class MoodleApiServiceImpl(private val client: HttpClient) : MoodleApiService {
     override suspend fun getCourseContents(wsToken: String?, courseId: Int): List<CourseSectionDto> =
         ws("core_course_get_contents", wsToken) {
             append("courseid", courseId.toString())
+        }
+
+    override suspend fun getUpdatesSince(wsToken: String?, courseId: Int, since: Long, filter: List<String>): UpdatesSinceDto =
+        ws("core_course_get_updates_since", wsToken) {
+            append("courseid", courseId.toString())
+            append("since", since.toString())
+            filter.forEachIndexed { index, area -> append("filter[$index]", area) }
         }
 
     private suspend inline fun <reified T> ws(

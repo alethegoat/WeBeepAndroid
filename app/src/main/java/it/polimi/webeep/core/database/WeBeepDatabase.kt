@@ -27,7 +27,7 @@ import it.polimi.webeep.core.database.entity.ModuleContentEntity
         DownloadEntity::class,
         CourseSyncMetaEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 abstract class WeBeepDatabase : RoomDatabase() {

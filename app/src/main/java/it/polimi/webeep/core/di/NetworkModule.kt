@@ -20,6 +20,8 @@ import it.polimi.webeep.core.network.MoodleApiServiceImpl
 import it.polimi.webeep.core.network.NoStoreAuthCacheInterceptor
 import it.polimi.webeep.core.network.PluginFileAuthInterceptor
 import it.polimi.webeep.core.network.RetryInterceptor
+import it.polimi.webeep.core.network.ServerFunctions
+import it.polimi.webeep.core.network.ServerFunctionsCache
 import it.polimi.webeep.core.network.TokenInterceptor
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -122,5 +124,9 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideMoodleApiService(httpClient: HttpClient): MoodleApiService = MoodleApiServiceImpl(httpClient)
+    fun provideMoodleApiService(httpClient: HttpClient, serverFunctions: ServerFunctionsCache): MoodleApiService =
+        MoodleApiServiceImpl(httpClient, serverFunctions::remember)
+
+    @Provides
+    fun provideServerFunctions(cache: ServerFunctionsCache): ServerFunctions = cache
 }

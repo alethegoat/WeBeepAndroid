@@ -18,6 +18,7 @@ import it.polimi.webeep.feature.dashboard.domain.model.UserProfile
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -39,7 +40,10 @@ class DashboardRepositoryImpl @Inject constructor(
             val courseImage = entity.courseImage?.let { MoodleFileUrlBuilder.stripAuthFromUrl(it) }
             entity.copy(courseImage = courseImage).toDomain()
         }
-    }.flowOn(defaultDispatcher)
+    }
+        // A refresh that changed nothing visible only moved the time, which has its own flow.
+        .distinctUntilChanged()
+        .flowOn(defaultDispatcher)
 
     override fun getLastSync(): Flow<Long?> = courseDao.getLastSyncTimestamp()
 

@@ -1,6 +1,7 @@
 package it.polimi.webeep.feature.course.data
 
 import android.database.Cursor
+import app.cash.turbine.test
 import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.core.common.MissingTokenException
 import it.polimi.webeep.core.common.MoodleException
@@ -12,6 +13,10 @@ import it.polimi.webeep.core.network.dto.CourseModuleDto
 import it.polimi.webeep.core.network.dto.CourseSectionDto
 import it.polimi.webeep.core.network.dto.ModuleContentDto
 import it.polimi.webeep.core.network.dto.SiteInfoDto
+import it.polimi.webeep.core.network.dto.UpdateWarningDto
+import it.polimi.webeep.core.network.dto.UpdatedInstanceDto
+import it.polimi.webeep.core.network.dto.UpdatesSinceDto
+import it.polimi.webeep.feature.course.domain.model.FetchTimes
 import it.polimi.webeep.util.fakes.FakeTokenProvider
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +41,18 @@ class CourseRepositoryImplTest : DaoTestBase() {
 
         /** Runs while the answer is in flight. */
         var whileWaiting: () -> Unit = {}
+
+        var updates = UpdatesSinceDto(instances = emptyList())
+        var askedSince = 0L
+        var askedFilter = emptyList<String>()
+
+        override suspend fun getUpdatesSince(wsToken: String?, courseId: Int, since: Long, filter: List<String>): UpdatesSinceDto {
+            askedSince = since
+            askedFilter = filter
+            whileWaiting()
+            failure?.let { throw it }
+            return updates
+        }
 
         override suspend fun getSiteInfo(wsToken: String?): SiteInfoDto = error("unused")
 
@@ -312,5 +329,72 @@ class CourseRepositoryImplTest : DaoTestBase() {
             }
         }
         return found
+    }
+
+    @Test
+    fun `asking for changes sends seconds and only the settings and file areas`() = runTest {
+        val answer = repository.hasChangedSince(1, since = 5_999L)
+
+        assertEquals(Resource.Success(false), answer)
+        assertEquals(5L, api.askedSince)
+        assertEquals(listOf("configuration", "fileareas"), api.askedFilter)
+    }
+
+    @Test
+    fun `any listed activity, unknown warning or incomplete answer counts as changed`() = runTest {
+        val changed = listOf(
+            UpdatesSinceDto(instances = listOf(UpdatedInstanceDto(id = 100))),
+            UpdatesSinceDto(instances = emptyList(), warnings = listOf(UpdateWarningDto(warningCode = "other"))),
+            UpdatesSinceDto(instances = null)
+        )
+
+        changed.forEach { updates ->
+            api.updates = updates
+            assertEquals(updates.toString(), Resource.Success(true), repository.hasChangedSince(1, 0L))
+        }
+        api.updates = UpdatesSinceDto(emptyList(), listOf(UpdateWarningDto(warningCode = "missingcallback")))
+        assertEquals(Resource.Success(false), repository.hasChangedSince(1, 0L))
+    }
+
+    @Test
+    fun `a check moves only the time the content was known to be current`() = runTest {
+        repository.markUpToDate(1, 50L)
+        assertNull(repository.getFetchTimes(1))
+        repository.getCourseContents(1)
+        val fetched = repository.getFetchTimes(1)!!
+
+        repository.markUpToDate(1, fetched.fullAt + 10)
+
+        assertEquals(FetchTimes(upToDateAt = fetched.fullAt + 10, fullAt = fetched.fullAt), repository.getFetchTimes(1))
+    }
+
+    @Test
+    fun `the time of a fetch is taken before the request`() = runTest {
+        var requestedAt = 0L
+        api.whileWaiting = {
+            Thread.sleep(5)
+            requestedAt = System.currentTimeMillis()
+        }
+
+        repository.getCourseContents(1)
+
+        assertTrue(repository.getFetchTimes(1)!!.fullAt < requestedAt)
+    }
+
+    @Test
+    fun `a refresh that changes nothing visible emits nothing`() = runTest {
+        api.sections = listOf(fileSection("https://webeep.polimi.it/pluginfile.php/1/slides.pdf"))
+        repository.getCourseContents(1)
+
+        repository.getCachedCourseContents(1).test {
+            awaitItem()
+            // A write of the tables that maps to the same content.
+            db.courseContentDao().insertSections(db.courseContentDao().getSectionsByCourseSync(1).map { it.section })
+            api.sections = listOf(api.sections.single().copy(id = 11))
+            repository.getCourseContents(1)
+
+            assertEquals(listOf(11), awaitItem().map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 }

@@ -19,6 +19,7 @@ import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.core.common.Resource
 import it.polimi.webeep.core.datastore.SessionState
 import it.polimi.webeep.core.datastore.TokenProvider
+import it.polimi.webeep.core.network.ServerFunctions
 import it.polimi.webeep.feature.course.domain.CourseRepository
 import it.polimi.webeep.feature.course.domain.model.FileResource
 import it.polimi.webeep.feature.course.domain.model.Module
@@ -26,6 +27,7 @@ import it.polimi.webeep.feature.course.domain.model.Section
 import it.polimi.webeep.feature.dashboard.domain.DashboardRepository
 import it.polimi.webeep.feature.dashboard.domain.model.Course
 import it.polimi.webeep.feature.sync.data.AndroidNotificationAccess
+import it.polimi.webeep.feature.sync.data.CourseChecker
 import it.polimi.webeep.feature.sync.data.SyncNotifier
 import it.polimi.webeep.feature.sync.data.SyncStateStore
 import it.polimi.webeep.feature.sync.domain.FileChangeDetector
@@ -86,6 +88,8 @@ class CourseSyncWorkerTest {
         store = SyncStateStore({ File(tempFolder.root, SyncStateStore.FILE_NAME) }, Dispatchers.IO)
         courseRepository = mockk()
         every { courseRepository.getCachedCourseContents(COURSE_ID) } answers { flowOf(cachedContents) }
+        // No fetch times: every course is downloaded, which is what these tests are about.
+        coEvery { courseRepository.getFetchTimes(any()) } returns null
         coEvery { courseRepository.getCourseContents(COURSE_ID) } answers { Resource.Success(remoteContents) }
         every { dashboardRepository.getCoursesFromCache() } returns flowOf(listOf(course()))
         coEvery { dashboardRepository.syncCourses() } returns Resource.Success(emptyList())
@@ -361,9 +365,11 @@ class CourseSyncWorkerTest {
         .setRunAttemptCount(runAttemptCount)
         .setWorkerFactory(object : WorkerFactory() {
             override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker =
-                CourseSyncWorker(appContext, workerParameters, courseRepository, dashboardRepository, tokenProvider, state, notifications)
+                CourseSyncWorker(appContext, workerParameters, checker(), dashboardRepository, tokenProvider, state, notifications)
         })
         .build()
+
+    private fun checker() = CourseChecker(courseRepository, mockk<ServerFunctions>())
 
     private fun postedNotifications(): List<Notification> {
         val manager = context.getSystemService(NotificationManager::class.java)

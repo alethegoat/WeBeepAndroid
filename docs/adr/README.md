@@ -12,5 +12,6 @@ Short records of decisions that shape the code, in [Nygard format](https://cogni
 | [0006](0006-jvm-first-testing.md) | JVM-first testing with Robolectric and a Kover ratchet | Accepted |
 | [0007](0007-keep-data-when-the-session-expires.md) | Keep the data when the session expires | Accepted |
 | [0008](0008-downloads-as-persistent-work.md) | Downloads as persistent, resumable work | Accepted |
+| [0009](0009-incremental-sync.md) | Download a course only when it may have changed | Accepted |
 
 To add one: copy the shape of an existing file, use the next number, and add a row here. Do not rewrite an accepted record; add a new one that supersedes it.

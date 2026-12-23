@@ -9,6 +9,8 @@ class FakeSyncStateRepository : SyncStateRepository {
     var state = SyncState()
     var updateCount = 0
 
+    override suspend fun read(): SyncState = state
+
     override suspend fun <T> update(block: (SyncState) -> Pair<SyncState, T>): T {
         updateCount++
         val (next, result) = block(state)

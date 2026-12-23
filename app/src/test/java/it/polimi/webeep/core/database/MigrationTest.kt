@@ -113,8 +113,29 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate7To8_addsTheFullFetchTimeAsNeverDone() {
+        helper.createDatabase(testDb, 7).apply {
+            execSQL(
+                "INSERT INTO courses (id, shortname, fullname, startdate, enddate, isFavourite, lastSyncTimestamp) " +
+                    "VALUES (10, 'ACA', 'Advanced Computer Architectures', 0, 0, 0, 5)"
+            )
+            execSQL("INSERT INTO course_sync_meta (courseId, lastSyncedAt) VALUES (10, 99)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDb, 8, true, DatabaseMigrations.MIGRATION_7_8)
+
+        db.query("SELECT lastSyncedAt, lastFullSyncAt FROM course_sync_meta WHERE courseId = 10").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(99L, cursor.getLong(0))
+            assertEquals(0L, cursor.getLong(1))
+        }
+        db.close()
+    }
+
+    @Test
     fun migrateFromEveryEarlierVersion_keepsTheCourses() {
-        (1..6).forEach { version ->
+        (1..7).forEach { version ->
             val name = "$testDb-$version"
             helper.createDatabase(name, version).apply {
                 execSQL(
@@ -124,7 +145,7 @@ class MigrationTest {
                 close()
             }
 
-            val db = helper.runMigrationsAndValidate(name, 7, true, *DatabaseMigrations.ALL)
+            val db = helper.runMigrationsAndValidate(name, 8, true, *DatabaseMigrations.ALL)
 
             assertEquals("from $version", 1, db.count("courses"))
             assertEquals("from $version", 0, db.count("course_sync_meta"))
@@ -148,7 +169,7 @@ class MigrationTest {
             close()
         }
 
-        val db = helper.runMigrationsAndValidate(testDb, 7, true, *DatabaseMigrations.ALL)
+        val db = helper.runMigrationsAndValidate(testDb, 8, true, *DatabaseMigrations.ALL)
 
         db.query("SELECT fullname, isFavourite FROM courses WHERE id = 10").use { cursor ->
             assertTrue(cursor.moveToFirst())
@@ -180,7 +201,7 @@ class MigrationTest {
             .addMigrations(*DatabaseMigrations.ALL)
             .build()
         // Opening validates the migrated schema against the Room entities.
-        assertEquals(7, database.openHelper.writableDatabase.version)
+        assertEquals(8, database.openHelper.writableDatabase.version)
         database.close()
     }
 }
