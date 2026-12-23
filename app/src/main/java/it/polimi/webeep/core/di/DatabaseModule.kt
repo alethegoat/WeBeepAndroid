@@ -14,6 +14,7 @@ import it.polimi.webeep.core.database.dao.CourseContentDao
 import it.polimi.webeep.core.database.dao.CourseDao
 import it.polimi.webeep.core.database.dao.DeadlineDao
 import it.polimi.webeep.core.database.dao.DownloadDao
+import it.polimi.webeep.core.database.dao.SearchDao
 import javax.inject.Singleton
 
 /** Provides the Room database and its DAOs. */
@@ -64,4 +65,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDeadlineDao(database: WeBeepDatabase): DeadlineDao = database.deadlineDao()
+
+    @Provides
+    @Singleton
+    fun provideSearchDao(database: WeBeepDatabase): SearchDao = database.searchDao()
 }

@@ -13,6 +13,7 @@ fun NavGraphBuilder.dashboardDestination(
     onOpenCourse: (courseId: Int) -> Unit,
     onOpenNews: () -> Unit,
     onOpenDeadlines: () -> Unit,
+    onOpenSearch: (query: String) -> Unit,
     onOpenSettings: () -> Unit
 ) {
     composable<Dashboard> {
@@ -21,6 +22,7 @@ fun NavGraphBuilder.dashboardDestination(
                 onCourseClick = dropUnlessResumedWith(onOpenCourse),
                 onNewsClick = dropUnlessResumed(block = onOpenNews),
                 onDeadlinesClick = dropUnlessResumed(block = onOpenDeadlines),
+                onSearchClick = dropUnlessResumedWith(onOpenSearch),
                 onSettingsClick = dropUnlessResumed(block = onOpenSettings)
             )
         }

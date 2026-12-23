@@ -99,4 +99,15 @@ class NavigationActionsTest {
         controller.navigateUp()
         assertTrue(controller.currentDestination!!.hasRoute<Dashboard>())
     }
+
+    @Test
+    fun `the search gets the query as typed, whatever is in it`() {
+        val controller = NavTestSupport.newController(Dashboard)
+
+        listOf("", "a/b & c?d=100% #1 è").forEach { query ->
+            controller.navigate(Search(query))
+
+            assertEquals(Search(query), controller.currentBackStackEntry!!.toRoute<Search>())
+        }
+    }
 }

@@ -28,6 +28,7 @@ import it.polimi.webeep.feature.dashboard.presentation.DashboardAction
 import it.polimi.webeep.feature.dashboard.presentation.DashboardContent
 import it.polimi.webeep.feature.dashboard.presentation.DashboardUiState
 import it.polimi.webeep.feature.dashboard.presentation.components.CourseCard
+import it.polimi.webeep.feature.search.domain.isSearchable
 import kotlinx.coroutines.flow.filter
 
 /** Cards that take part in the first-load entrance (about one screenful). */
@@ -44,6 +45,7 @@ fun DashboardCourseGrid(
     onCourseClick: (courseId: Int) -> Unit,
     onNewsClick: () -> Unit,
     onDeadlinesClick: () -> Unit,
+    onSearchClick: (query: String) -> Unit,
     playEntrance: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -81,8 +83,15 @@ fun DashboardCourseGrid(
                     nextDeadline = state.nextDeadline,
                     onDeadlinesClick = onDeadlinesClick,
                     unseenNews = state.unseenNews,
-                    onNewsClick = onNewsClick
+                    onNewsClick = onNewsClick,
+                    onSearchClick = { onSearchClick(state.searchQuery.trim()) }
                 )
+            }
+            if (isSearchable(state.searchQuery)) {
+                item(key = "search_everywhere", span = { GridItemSpan(maxLineSpan) }, contentType = "search_everywhere") {
+                    val query = state.searchQuery.trim()
+                    SearchEverywhereRow(query = query, onClick = { onSearchClick(query) })
+                }
             }
             if (content.visibleCourses.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {

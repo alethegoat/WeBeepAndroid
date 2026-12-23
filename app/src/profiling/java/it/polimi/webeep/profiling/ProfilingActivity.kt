@@ -65,6 +65,7 @@ private fun ProfilingGraph() {
                             onCourseClick = { navController.navigate(CourseDetail(it)) },
                             onNewsClick = {},
                             onDeadlinesClick = {},
+                            onSearchClick = {},
                             onSettingsClick = {}
                         )
                     }
