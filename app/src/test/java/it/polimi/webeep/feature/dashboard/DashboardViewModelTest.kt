@@ -510,6 +510,7 @@ class DashboardViewModelTest {
     @Test
     fun `without courses the refresh decides between loading, empty and error`() = runTest {
         fakeDashboardRepository.cachedCoursesFlow.value = emptyList()
+        fakeDashboardRepository.syncResult = Resource.Success(emptyList())
         val gate = CompletableDeferred<Unit>()
         fakeDashboardRepository.syncGate = gate
         initViewModel()
@@ -556,6 +557,7 @@ class DashboardViewModelTest {
     @Test
     fun `an empty list stays on screen while it is refreshed`() = runTest {
         fakeDashboardRepository.cachedCoursesFlow.value = emptyList()
+        fakeDashboardRepository.syncResult = Resource.Success(emptyList())
         initViewModel()
         fakeDashboardRepository.syncGate = CompletableDeferred()
 
