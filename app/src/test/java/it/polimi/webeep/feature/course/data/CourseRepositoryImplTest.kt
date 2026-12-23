@@ -400,8 +400,9 @@ class CourseRepositoryImplTest : DaoTestBase() {
 
         repository.getCachedCourseContents(1).test {
             awaitItem()
-            // A write of the tables that maps to the same content.
-            db.courseContentDao().insertSections(db.courseContentDao().getSectionsByCourseSync(1).map { it.section })
+            // A write of the tables that maps to the same content. Of the files: replacing a section deletes its modules.
+            val stored = db.courseContentDao().getSectionsByCourseSync(1).single().modules.single().contents
+            db.courseContentDao().insertContents(stored)
             api.sections = listOf(api.sections.single().copy(id = 11))
             repository.getCourseContents(1)
 
