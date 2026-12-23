@@ -302,7 +302,7 @@ class CourseSyncWorkerTest {
     }
 
     @Test
-    fun `two runs that overlap do not lose changes`() = runTest {
+    fun `two runs that overlap work one after the other`() = runTest {
         val state = FakeSyncStateRepository()
         state.state = SyncState(
             snapshots = mapOf(
@@ -311,10 +311,14 @@ class CourseSyncWorkerTest {
             )
         )
         givenTwoCourses()
+        // The teacher adds b.pdf after the slow run has read the first course.
+        var published = false
         val release = CompletableDeferred<Unit>()
         var otherCalls = 0
-        coEvery { courseRepository.getCourseContents(COURSE_ID) } returns
-            Resource.Success(contents(file("a.pdf", time = 100), file("b.pdf", time = 200)))
+        coEvery { courseRepository.getCourseContents(COURSE_ID) } coAnswers {
+            val files = listOfNotNull(file("a.pdf", time = 100), file("b.pdf", time = 200).takeIf { published })
+            Resource.Success(contents(*files.toTypedArray()))
+        }
         coEvery { courseRepository.getCourseContents(OTHER_COURSE_ID) } coAnswers {
             if (++otherCalls == 1) release.await()
             Resource.Success(contents(file("x.pdf", time = 100), file("y.pdf", time = 200)))
@@ -322,9 +326,15 @@ class CourseSyncWorkerTest {
 
         val slow = launch { worker(state = state, notifications = FakeSyncNotifications()).doWork() }
         runCurrent()
-        worker(state = state, notifications = FakeSyncNotifications()).doWork()
+        published = true
+        val manual = launch { worker(state = state, notifications = FakeSyncNotifications()).doWork() }
+        runCurrent()
+        assertEquals("The second run waits for the first", 1, otherCalls)
         release.complete(Unit)
         slow.join()
+        manual.join()
+
+        assertEquals(snapshotOf(file("a.pdf", time = 100), file("b.pdf", time = 200)), state.state.snapshots[COURSE_ID])
 
         val undelivered = state.state.undelivered.associate { course -> course.courseId to course.changes.map { it.filename } }
         assertEquals(mapOf(COURSE_ID to listOf("b.pdf"), OTHER_COURSE_ID to listOf("y.pdf")), undelivered)

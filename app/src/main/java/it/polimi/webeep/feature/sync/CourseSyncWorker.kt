@@ -31,7 +31,9 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
@@ -66,7 +68,7 @@ class CourseSyncWorker @AssistedInject constructor(
             return Result.failure()
         }
 
-        val outcome = resourceOf { syncAllCourses() }
+        val outcome = resourceOf { runLock.withLock { syncAllCourses() } }
         // Retrying cannot help without a new login. Later runs find no token above, so this is said once.
         if (tokenProvider.sessionState.value == SessionState.EXPIRED) {
             notifications.notifySessionExpired()
@@ -153,8 +155,7 @@ class CourseSyncWorker @AssistedInject constructor(
 
     /**
      * Stores the new snapshots together with the changes to notify, forgets the courses the user left and stamps the check
-     * time if anything was fetched. Changes are detected against the state as it is now, not as it was when the run started:
-     * the periodic and the one-off work can overlap.
+     * time if anything was fetched. Changes are detected against the state as it is now, not as it was when the run started.
      */
     private suspend fun recordRun(courses: List<Course>, fetched: List<FetchedCourse>) {
         val enrolledIds = courses.map { it.id }.toSet()
@@ -184,5 +185,11 @@ class CourseSyncWorker @AssistedInject constructor(
         const val MAX_CONCURRENT_COURSE_SYNCS = 2
         const val MILLIS_PER_SECOND = 1000L
         const val MAX_ATTEMPTS = 5
+
+        /**
+         * The periodic and the one-off work can overlap. One at a time: a slow run would otherwise store contents older than
+         * those of the other, and the next one would report the same file again.
+         */
+        val runLock = Mutex()
     }
 }
