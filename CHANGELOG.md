@@ -16,6 +16,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The course list and each course say when they were last updated.
 - Pull down in a course to refresh it.
 - Settings show the app version.
+- Opening a course keeps the colour and cover of its card: the course screen starts with the cover, or the course photo, behind the status bar.
+- Course sections say how many files they hold.
 - New graphics: file icons that tell the types apart, a cover of its own for every course, drawings for empty and error screens and a short splash animation (Android 12+).
 
 ### Changed
@@ -33,6 +35,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - "Check now" starts at once, on any network and with a low battery.
 - New course list: every course has its cover at the side, the progress is also written as a percentage and the filters are chips.
 - What could not be refreshed for lack of a connection is refreshed when it returns.
+- File rows show the type, size and date of each file, and links that open in the browser are marked and name their site.
+- File sizes use the decimal separator of the device's language.
 
 ### Fixed
 
@@ -42,6 +46,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A refresh that fails is shown, with a button to retry, also when saved content is on screen.
 - Downloaded images, audio and video open without a connection.
 - A failed share or "open with" shows a message instead of doing nothing.
+- Tapping a downloaded file that no installed app can open shows a message instead of an empty list of apps.
+- Screen readers say whether a section or folder of a course is open or closed.
+- With large text the name of a course is no longer cut.
 - Course materials are listed in the order set by the teacher instead of by internal id; courses already cached are reordered the next time they are refreshed.
 - A permission denied by WeBeep on a single request no longer signs the user out and deletes the local data; only a rejected token does.
 - A late answer to a request made with an older token no longer ends the current session.

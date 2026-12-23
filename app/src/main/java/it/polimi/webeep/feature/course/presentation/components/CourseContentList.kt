@@ -1,11 +1,9 @@
 package it.polimi.webeep.feature.course.presentation.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -16,10 +14,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import it.polimi.webeep.R
-import it.polimi.webeep.core.common.CourseTitle
 import it.polimi.webeep.core.ui.components.EmptyStateView
 import it.polimi.webeep.core.ui.components.GroupPosition
 import it.polimi.webeep.core.ui.components.GroupedListGap
@@ -32,6 +31,7 @@ import it.polimi.webeep.core.ui.util.LocalReduceMotion
 import it.polimi.webeep.core.ui.util.RefreshProblem
 import it.polimi.webeep.feature.course.presentation.BulkAction
 import it.polimi.webeep.feature.course.presentation.CourseDetailAction
+import it.polimi.webeep.feature.course.presentation.CourseHeaderUiModel
 import it.polimi.webeep.feature.course.presentation.CourseListContent
 import it.polimi.webeep.feature.course.presentation.CourseListItem
 import it.polimi.webeep.feature.course.presentation.FileUiModel
@@ -44,11 +44,14 @@ import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 internal val MaxContentWidth = 840.dp
 private val EmptySearchHeight = 320.dp
 
-/** Header, search field and the flattened rows of the course, in one lazy column. */
+/**
+ * Header, search field and the flattened rows of the course, in one lazy column. The column is as wide as the window,
+ * for the cover; what follows it is no wider than [MaxContentWidth].
+ */
 @Composable
 internal fun CourseContentList(
     content: CourseListContent,
-    courseTitle: CourseTitle,
+    header: CourseHeaderUiModel?,
     searchQuery: String,
     downloads: DownloadSnapshot,
     refreshProblem: RefreshProblem?,
@@ -56,48 +59,55 @@ internal fun CourseContentList(
     lazyListState: LazyListState,
     contentPadding: PaddingValues,
     onAction: (CourseDetailAction) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onTitleBottom: (Int) -> Unit = {}
 ) {
     val onSearchQueryChange = { query: String -> onAction(CourseDetailAction.SearchQueryChange(query)) }
-    Box(
+    val topPadding = contentPadding.calculateTopPadding()
+    LazyColumn(
+        state = lazyListState,
         modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(GroupedListGap),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        LazyColumn(
-            state = lazyListState,
-            modifier = Modifier
-                .fillMaxHeight()
-                .widthIn(max = MaxContentWidth),
-            contentPadding = contentPadding,
-            verticalArrangement = Arrangement.spacedBy(GroupedListGap)
-        ) {
-            item(key = "course_header", contentType = "course_header") {
-                // One item, so that there is no extra gap when there is nothing to say about the refresh.
-                Column(
-                    modifier = Modifier
-                        .padding(horizontal = WeBeepSpacing.md)
-                        .padding(top = WeBeepSpacing.xs)
-                ) {
-                    CourseHeader(title = courseTitle)
-                    RefreshStatus(
-                        problem = refreshProblem,
-                        lastUpdatedAt = lastUpdatedAt,
-                        hasContent = true,
-                        onRetry = { onAction(CourseDetailAction.Refresh) },
-                        modifier = Modifier.padding(top = WeBeepSpacing.xxs)
-                    )
-                }
-            }
-            item(key = "course_search", contentType = "course_search") {
-                CourseSearchBar(query = searchQuery, onQueryChange = onSearchQueryChange)
-            }
-            if (content.noMatches) {
-                noMatchesItem(onReset = { onSearchQueryChange("") })
-            } else {
-                courseRows(content.items, downloads, onAction)
+        item(key = "course_header", contentType = "course_header") {
+            // One item, so that there is no extra gap when there is nothing to say about the refresh.
+            CourseHeader(
+                header = header,
+                topPadding = topPadding,
+                modifier = Modifier.startAtScreenTop(topPadding),
+                onTitleBottom = onTitleBottom
+            ) {
+                RefreshStatus(
+                    problem = refreshProblem,
+                    lastUpdatedAt = lastUpdatedAt,
+                    hasContent = true,
+                    onRetry = { onAction(CourseDetailAction.Refresh) },
+                    modifier = Modifier.padding(top = WeBeepSpacing.xxs)
+                )
             }
         }
+        item(key = "course_search", contentType = "course_search") {
+            CourseSearchBar(query = searchQuery, onQueryChange = onSearchQueryChange, modifier = contentWidth)
+        }
+        if (content.noMatches) {
+            noMatchesItem(onReset = { onSearchQueryChange("") })
+        } else {
+            courseRows(content.items, downloads, onAction)
+        }
     }
+}
+
+private val contentWidth = Modifier
+    .widthIn(max = MaxContentWidth)
+    .fillMaxWidth()
+
+/** Draws the item up into the list's top padding, so that the cover starts at the top of the screen, behind the app bar. */
+private fun Modifier.startAtScreenTop(topPadding: Dp) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val up = topPadding.roundToPx()
+    layout(placeable.width, (placeable.height - up).coerceAtLeast(0)) { placeable.place(0, -up) }
 }
 
 private fun LazyListScope.noMatchesItem(onReset: () -> Unit) {
@@ -108,7 +118,7 @@ private fun LazyListScope.noMatchesItem(onReset: () -> Unit) {
             subtitle = stringResource(R.string.try_changing_filters),
             actionLabel = stringResource(R.string.reset_filters),
             onAction = onReset,
-            modifier = Modifier.heightIn(min = EmptySearchHeight)
+            modifier = contentWidth.heightIn(min = EmptySearchHeight)
         )
     }
 }
@@ -134,6 +144,7 @@ private fun LazyListScope.courseRows(rows: List<CourseListItem>, downloads: Down
                     )
                 }
             )
+            .then(contentWidth)
             .padding(horizontal = WeBeepSpacing.md)
             .padding(top = if (startsGroup) GroupedListSectionGap else 0.dp)
         CourseListRow(

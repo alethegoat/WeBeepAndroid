@@ -1,10 +1,12 @@
 package it.polimi.webeep.feature.course.presentation
 
-import it.polimi.webeep.core.common.CourseTitleParser
+import it.polimi.webeep.feature.course.domain.model.CourseSummary
 import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadState
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.feature.download.domain.model.DownloadedCopy
+
+private const val PREVIEW_COURSE_NAME = "052537 - TECHNOLOGIES FOR INFORMATION SYSTEMS (TANCA LETIZIA) [2026-27]"
 
 /** Sample course shared by the screen previews. */
 private val previewSections = listOf(
@@ -49,7 +51,7 @@ private fun previewFile(name: String, path: String) = FileUiModel(
     fileUrl = previewUrl(name),
     fileSize = 204_800L,
     mimeType = null,
-    formattedSize = "200.0 KB"
+    meta = "200.0 KB"
 )
 
 // A WeBeep file URL: anything else counts as a web link, which "download all" leaves out.
@@ -69,7 +71,7 @@ internal fun previewList(folders: Set<String> = emptySet(), query: String = "") 
 
 internal fun previewCourseState(content: CourseDetailContent, query: String = "", folders: Set<String> = emptySet()) = CourseDetailUiState(
     courseId = 1,
-    courseTitle = CourseTitleParser.parse("052537 - TECHNOLOGIES FOR INFORMATION SYSTEMS (TANCA LETIZIA) [2026-27]"),
+    header = courseHeaderOf(courseId = 1, summary = CourseSummary(PREVIEW_COURSE_NAME, imageUrl = null)),
     content = content,
     searchQuery = query,
     expandedFolders = folders,

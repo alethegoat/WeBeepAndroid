@@ -12,6 +12,7 @@ import it.polimi.webeep.core.network.dto.CourseModuleDto
 import it.polimi.webeep.core.network.dto.CourseSectionDto
 import it.polimi.webeep.core.network.dto.ModuleContentDto
 import it.polimi.webeep.core.network.dto.SiteInfoDto
+import it.polimi.webeep.feature.course.domain.model.CourseSummary
 import it.polimi.webeep.util.fakes.FakeTokenProvider
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -288,9 +289,20 @@ class CourseRepositoryImplTest : DaoTestBase() {
     }
 
     @Test
-    fun `getCourseName returns the stored fullname or null`() = runTest {
-        assertEquals("Algebra", repository.getCourseName(1))
-        assertNull(repository.getCourseName(99))
+    fun `getCourseSummary returns the stored name or null`() = runTest {
+        assertEquals(CourseSummary("Algebra", imageUrl = null), repository.getCourseSummary(1))
+        assertNull(repository.getCourseSummary(99))
+    }
+
+    @Test
+    fun `the photo of a course never carries a token`() = runTest {
+        val url = "https://webeep.polimi.it/pluginfile.php/1/course/overviewfiles/photo.jpg?token=secret-token"
+        db.courseDao().insertCourse(course(2, fullname = "Analysis").copy(courseImage = url))
+
+        assertEquals(
+            "https://webeep.polimi.it/webservice/pluginfile.php/1/course/overviewfiles/photo.jpg",
+            repository.getCourseSummary(2)?.imageUrl
+        )
     }
 
     private fun assertNoSecretInDatabase() {

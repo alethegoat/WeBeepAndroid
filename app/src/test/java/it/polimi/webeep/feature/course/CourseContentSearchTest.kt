@@ -79,6 +79,6 @@ class CourseContentSearchTest {
         fileUrl = "https://webeep.polimi.it/$name",
         fileSize = 1L,
         mimeType = "application/octet-stream",
-        formattedSize = "1 B"
+        meta = "1 B"
     )
 }
