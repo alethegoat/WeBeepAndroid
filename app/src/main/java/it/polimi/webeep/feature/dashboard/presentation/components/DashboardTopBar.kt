@@ -42,8 +42,6 @@ import it.polimi.webeep.core.ui.components.CountBadge
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.feature.dashboard.presentation.components.CourseCard
 
-private const val MAX_BADGE_FONT_SCALE = 1.3f
-
 /**
  * Greeting lives in the app bar so there is no empty band above it; the bar
  * turns opaque once content scrolls underneath (no see-through collapsed bar).
@@ -104,10 +102,8 @@ private fun NewsButton(count: Int, onClick: () -> Unit) {
         }
         // Over the button and not in it, where its round shape would cut the badge.
         if (count > 0) {
-            val density = LocalDensity.current
-            // The bar does not grow with the text: a larger badge would hide the bell. The card below has the number too.
-            val capped = Density(density.density, density.fontScale.coerceAtMost(MAX_BADGE_FONT_SCALE))
-            CompositionLocalProvider(LocalDensity provides capped) {
+            // The bell does not grow with the text, and a badge that did would hide it. The card below has the number too.
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1f)) {
                 CountBadge(
                     count = count,
                     modifier = Modifier

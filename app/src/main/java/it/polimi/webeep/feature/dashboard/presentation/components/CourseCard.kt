@@ -29,7 +29,10 @@ import it.polimi.webeep.feature.dashboard.presentation.CourseUiModel
 /** Room the first line leaves to the star, on top of the padding of the text. */
 private val StarInset = WeBeepSpacing.xl
 
-/** A course of the dashboard: its cover on the left, edge to edge, and its title and progress on the right. [newsCount] files in it are news. */
+/**
+ * A course of the dashboard: its cover on the left, edge to edge, and its title and progress on the right.
+ * [newsCount] files in it are news.
+ */
 @Composable
 fun CourseCard(
     course: CourseUiModel,
