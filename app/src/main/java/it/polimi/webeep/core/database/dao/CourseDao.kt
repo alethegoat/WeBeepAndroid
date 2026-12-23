@@ -70,6 +70,10 @@ interface CourseDao {
         courses.maxOfOrNull { it.lastSyncTimestamp }?.let { updateLastSyncTimestamp(it) }
     }
 
+    /** Marks or unmarks a course as a favourite, leaving the rest of its row alone. */
+    @Query("UPDATE courses SET isFavourite = :favourite WHERE id = :courseId")
+    suspend fun setFavourite(courseId: Int, favourite: Boolean)
+
     /** The cached course, or `null` if absent. */
     @Query("SELECT * FROM courses WHERE id = :courseId")
     suspend fun getCourseById(courseId: Int): CourseEntity?

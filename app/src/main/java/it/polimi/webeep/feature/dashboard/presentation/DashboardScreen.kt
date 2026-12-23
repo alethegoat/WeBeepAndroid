@@ -10,12 +10,14 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -31,6 +33,7 @@ import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.core.common.RefreshState
 import it.polimi.webeep.core.ui.components.AuroraBackground
 import it.polimi.webeep.core.ui.components.EmptyStateView
+import it.polimi.webeep.core.ui.components.WeBeepSnackbarHost
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
@@ -54,7 +57,8 @@ fun DashboardScreen(
     onAction: (DashboardAction) -> Unit,
     onCourseClick: (courseId: Int) -> Unit,
     onSettingsClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val lazyGridState = rememberLazyGridState()
     HideKeyboardOnScroll(lazyGridState)
@@ -75,7 +79,8 @@ fun DashboardScreen(
                     scrollBehavior = scrollBehavior,
                     onSettingsClick = onSettingsClick
                 )
-            }
+            },
+            snackbarHost = { WeBeepSnackbarHost(hostState = snackbarHostState) }
         ) { innerPadding ->
             AnimatedContent(
                 targetState = state.content,
@@ -181,7 +186,7 @@ private fun DashboardScreenPreviewLoading() {
 @Preview(name = "Content")
 @Composable
 private fun DashboardScreenPreviewContent() {
-    PreviewScreen(previewContentState(previewCourses))
+    PreviewScreen(previewContentState(previewCourses).copy(canChangeFavourites = true))
 }
 
 @Preview(name = "Empty")

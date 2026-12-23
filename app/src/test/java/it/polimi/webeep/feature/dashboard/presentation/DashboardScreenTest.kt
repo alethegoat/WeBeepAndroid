@@ -353,4 +353,20 @@ class DashboardScreenTest {
 
     private fun columnsOf(cards: SemanticsMatcher): Int =
         composeRule.onAllNodes(cards).fetchSemanticsNodes().map { it.boundsInRoot.left }.distinct().size
+
+    @Test
+    fun `the star of a card sends the course to toggle`() {
+        show(previewContentState(previewCourses.take(1)).copy(canChangeFavourites = true))
+
+        composeRule.onNodeWithContentDescription(string(R.string.cd_favourite)).performClick()
+
+        assertEquals(listOf<DashboardAction>(DashboardAction.ToggleFavourite(previewCourses.first().id)), actions)
+    }
+
+    @Test
+    fun `without the server function there is no star`() {
+        show(previewContentState(previewCourses.take(1)))
+
+        composeRule.onNodeWithContentDescription(string(R.string.cd_favourite)).assertDoesNotExist()
+    }
 }

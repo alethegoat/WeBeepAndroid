@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Assignments, quizzes, forums, pages and the other activities are listed in the course and open in WeBeep.
+- Mark courses as favourites: they come first.
 - Releases carry a signed proof of where they were built.
 - Downloads show their progress, can be cancelled, and a file the teacher has replaced is marked as having a new version.
 - Settings show the space used by downloads, per course, and let you delete them.
@@ -46,6 +48,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- Subsections are shown where the teacher put them.
 - A download interrupted by closing the app or losing the connection is no longer lost.
 - The logo and the card of the sign-in screen are no longer cut while they come in.
 - A background check that cannot refresh the course list tries again instead of ending as done.

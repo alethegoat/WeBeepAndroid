@@ -36,7 +36,7 @@ private val kindByExtension: Map<String, FileKind> =
 fun fileKindOf(filename: String): FileKind = kindByExtension[filename.substringAfterLast('.', "").lowercase()] ?: FileKind.Generic
 
 /**
- * Icons of the file kinds on a 24 dp grid. They have one colour, chosen by the caller's tint:
+ * Icons of the file kinds and of the course activities on a 24 dp grid. They have one colour, chosen by the caller's tint:
  * the second tone is the same colour at [BODY_ALPHA], so they work on every surface and theme.
  */
 object FileIcons {
@@ -227,6 +227,86 @@ object FileIcons {
                 moveTo(3f, 10.5f)
                 horizontalLineTo(21f)
             }
+        }
+    }
+
+    val Assignment: ImageVector by lazy {
+        fileIcon("Assignment") {
+            // A clipboard with its clip and a tick.
+            body { roundRect(left = 4f, top = 4.5f, right = 20f, bottom = 21f, radius = 2.5f) }
+            solid { roundRect(left = 8.5f, top = 2.75f, right = 15.5f, bottom = 6.5f, radius = 1.25f) }
+            line {
+                moveTo(8.5f, 13.75f)
+                lineTo(11f, 16.25f)
+                lineTo(15.5f, 11.25f)
+            }
+        }
+    }
+
+    val Quiz: ImageVector by lazy {
+        fileIcon("Quiz") {
+            body { circle(centerX = 12f, centerY = 12f, radius = 9f) }
+            // A question mark and its dot.
+            line {
+                moveTo(9.25f, 9.5f)
+                arcTo(2.75f, 2.75f, 0f, false, true, 14.75f, 9.5f)
+                curveTo(14.75f, 11.5f, 12f, 11.5f, 12f, 13.5f)
+            }
+            solid { circle(centerX = 12f, centerY = 17f, radius = 1.15f) }
+        }
+    }
+
+    val Forum: ImageVector by lazy {
+        fileIcon("Forum") {
+            // Two speech bubbles, the second behind the first.
+            body {
+                moveTo(3f, 6f)
+                arcTo(2f, 2f, 0f, false, true, 5f, 4f)
+                horizontalLineTo(14f)
+                arcTo(2f, 2f, 0f, false, true, 16f, 6f)
+                verticalLineTo(11.5f)
+                arcTo(2f, 2f, 0f, false, true, 14f, 13.5f)
+                horizontalLineTo(7f)
+                lineTo(3f, 17f)
+                close()
+            }
+            line {
+                moveTo(19f, 9f)
+                arcTo(2f, 2f, 0f, false, true, 21f, 11f)
+                verticalLineTo(20.5f)
+                lineTo(17.5f, 17.5f)
+                horizontalLineTo(11f)
+                arcTo(2f, 2f, 0f, false, true, 9f, 16.5f)
+            }
+        }
+    }
+
+    val Page: ImageVector by lazy {
+        fileIcon("Page") {
+            // A window with its title bar and two lines of text.
+            body { roundRect(left = 3f, top = 4f, right = 21f, bottom = 20f, radius = 2.5f) }
+            line {
+                moveTo(3f, 8.75f)
+                horizontalLineTo(21f)
+                moveTo(7f, 12.5f)
+                horizontalLineTo(17f)
+                moveTo(7f, 16f)
+                horizontalLineTo(13f)
+            }
+        }
+    }
+
+    val Activity: ImageVector by lazy {
+        fileIcon("Activity") {
+            // Three different shapes, for whatever else a course holds.
+            body {
+                moveTo(12f, 3f)
+                lineTo(16.75f, 10.5f)
+                horizontalLineTo(7.25f)
+                close()
+            }
+            body { circle(centerX = 7.25f, centerY = 17f, radius = 3.75f) }
+            body { roundRect(left = 13.5f, top = 13.5f, right = 20.5f, bottom = 20.5f, radius = 1.5f) }
         }
     }
 }

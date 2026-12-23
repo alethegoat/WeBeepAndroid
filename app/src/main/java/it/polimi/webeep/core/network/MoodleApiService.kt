@@ -11,6 +11,7 @@ import io.ktor.http.parameters
 import it.polimi.webeep.core.common.MoodleException
 import it.polimi.webeep.core.network.dto.CourseDto
 import it.polimi.webeep.core.network.dto.CourseSectionDto
+import it.polimi.webeep.core.network.dto.SetFavouriteCoursesDto
 import it.polimi.webeep.core.network.dto.SiteInfoDto
 import it.polimi.webeep.core.network.dto.UpdatesSinceDto
 import java.io.IOException
@@ -44,6 +45,12 @@ interface MoodleApiService {
      * or the activity types that do not implement the check.
      */
     suspend fun getUpdatesSince(wsToken: String? = null, courseId: Int, since: Long, filter: List<String>): UpdatesSinceDto
+
+    /**
+     * Marks or unmarks [courseId] as a favourite of the session's user. The only call that writes: it is never repeated by
+     * itself. A warning in the answer is a failure, unless it says the course already is as asked.
+     */
+    suspend fun setFavouriteCourse(courseId: Int, favourite: Boolean)
 }
 
 /**
@@ -60,6 +67,8 @@ class MoodleApiServiceImpl(private val client: HttpClient, private val onSiteInf
 
         private const val SERVER_PATH = "webservice/rest/server.php"
         private const val DEFAULT_FORMAT = "json"
+        private const val ALREADY_FAVOURITE = "coursealreadyfavourited"
+        private const val ALREADY_NOT_FAVOURITE = "cannotdeletefavourite"
 
         private val json = Json {
             ignoreUnknownKeys = true
@@ -94,9 +103,20 @@ class MoodleApiServiceImpl(private val client: HttpClient, private val onSiteInf
             filter.forEachIndexed { index, area -> append("filter[$index]", area) }
         }
 
+    override suspend fun setFavouriteCourse(courseId: Int, favourite: Boolean) {
+        val answer = ws<SetFavouriteCoursesDto>("core_course_set_favourite_courses", explicitToken = null, readOnly = false) {
+            append("courses[0][id]", courseId.toString())
+            append("courses[0][favourite]", if (favourite) "1" else "0")
+        }
+        // Moodle also warns when there is nothing to change, e.g. after the same choice was made on the website.
+        val nothingToChange = if (favourite) ALREADY_FAVOURITE else ALREADY_NOT_FAVOURITE
+        answer.warnings.firstOrNull { it.warningCode != nothingToChange }?.let { throw MoodleException(it.warningCode, it.message) }
+    }
+
     private suspend inline fun <reified T> ws(
         function: String,
         explicitToken: String?,
+        readOnly: Boolean = true,
         crossinline extra: ParametersBuilder.() -> Unit = {}
     ): T {
         val response = client.submitForm(
@@ -108,7 +128,7 @@ class MoodleApiServiceImpl(private val client: HttpClient, private val onSiteInf
                 extra()
             }
         ) {
-            header(READ_ONLY_WS_HEADER, "1")
+            if (readOnly) header(READ_ONLY_WS_HEADER, "1")
         }
         return json.decodeFromJsonElement(response.moodleJson())
     }

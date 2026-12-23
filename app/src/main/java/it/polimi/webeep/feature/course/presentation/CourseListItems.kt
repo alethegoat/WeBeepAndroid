@@ -8,11 +8,12 @@ import it.polimi.webeep.feature.course.domain.model.ModuleType
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 
 /** How a module row looks and what tapping it does. */
-enum class ModuleKind { FOLDER, LINK, SINGLE_FILE, MULTI_FILE, OTHER }
+enum class ModuleKind { FOLDER, LINK, ACTIVITY, SINGLE_FILE, MULTI_FILE, OTHER }
 
 internal fun ModuleUiModel.kind(): ModuleKind = when {
     type == ModuleType.FOLDER -> ModuleKind.FOLDER
     type in ModuleType.Link -> ModuleKind.LINK
+    type in ModuleType.Activity -> ModuleKind.ACTIVITY
     files.size == 1 -> ModuleKind.SINGLE_FILE
     files.size > 1 -> ModuleKind.MULTI_FILE
     else -> ModuleKind.OTHER

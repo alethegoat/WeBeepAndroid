@@ -12,6 +12,7 @@ import it.polimi.webeep.core.common.CachedList
 import it.polimi.webeep.core.common.ConnectivityObserver
 import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.core.common.RefreshState
+import it.polimi.webeep.core.common.Resource
 import it.polimi.webeep.core.common.onSuccess
 import it.polimi.webeep.core.common.waitsForNetwork
 import it.polimi.webeep.core.ui.util.toMessageRes
@@ -39,7 +40,7 @@ private const val FILTER_KEY = "dashboard_filter"
 /**
  * Loads courses (cache first), applies search and filter and keeps both in the saved state; the filtered list is part
  * of [DashboardUiState]. A load that lacked the network is repeated when the connection returns. It also offers, once,
- * to turn notifications on.
+ * to turn notifications on. Favourites are written through the repository, whose cache is what the list shows.
  */
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
@@ -75,6 +76,12 @@ class DashboardViewModel @Inject constructor(
 
     private val notificationsEnabled = MutableStateFlow(notificationAccess.isEnabled())
 
+    /** Not a data class: two taps that ask for the same value are still two requests. */
+    private class FavouriteRequest(val favourite: Boolean)
+
+    /** The latest favourite asked for, per course, until its call ends. */
+    private val favouriteRequests = mutableMapOf<Int, FavouriteRequest>()
+
     init {
         viewModelScope.launch {
             connectivityObserver.isOnline.collect(::onConnectivity)
@@ -84,6 +91,8 @@ class DashboardViewModel @Inject constructor(
         }
         viewModelScope.launch {
             loadUserInfo()
+            // After the profile: its answer also says what the server can do.
+            checkFavouriteSupport()
         }
         viewModelScope.launch {
             observeNotificationOffer()
@@ -101,6 +110,7 @@ class DashboardViewModel @Inject constructor(
             DashboardAction.ScreenResumed -> notificationsEnabled.value = notificationAccess.isEnabled()
             DashboardAction.EnableNotifications -> answerNotificationPrompt(askPermission = true)
             DashboardAction.DismissNotificationPrompt -> answerNotificationPrompt(askPermission = false)
+            is DashboardAction.ToggleFavourite -> toggleFavourite(action.courseId)
         }
     }
 
@@ -118,6 +128,28 @@ class DashboardViewModel @Inject constructor(
     private fun answerNotificationPrompt(askPermission: Boolean) {
         if (askPermission) _effects.trySend(DashboardEffect.RequestNotificationPermission)
         viewModelScope.launch { settingsRepository.setNotificationPromptAnswered() }
+    }
+
+    private suspend fun checkFavouriteSupport() {
+        if (_uiState.value.canChangeFavourites) return
+        val supported = dashboardRepository.canSetFavourite()
+        _uiState.update { it.copy(canChangeFavourites = it.canChangeFavourites || supported) }
+    }
+
+    private fun toggleFavourite(courseId: Int) {
+        val state = _uiState.value
+        val course = (state.content as? DashboardContent.Success)?.courses?.firstOrNull { it.id == courseId } ?: return
+        if (!state.canChangeFavourites) return
+        // The card may not show the last tap yet: the next one starts from what was asked, not from what is drawn.
+        val request = FavouriteRequest(favourite = !(favouriteRequests[courseId]?.favourite ?: course.isFavourite))
+        favouriteRequests[courseId] = request
+        viewModelScope.launch {
+            val result = dashboardRepository.setFavourite(courseId, request.favourite)
+            // A newer tap replaced this one: only the last outcome matters.
+            if (favouriteRequests[courseId] !== request) return@launch
+            favouriteRequests.remove(courseId)
+            if (result is Resource.Error) _effects.send(DashboardEffect.ShowError(result.error.toMessageRes()))
+        }
     }
 
     private fun applyFilters(query: String, filter: CourseFilter) {
@@ -171,6 +203,9 @@ class DashboardViewModel @Inject constructor(
     private fun showCourses(result: CachedList<Course>) {
         val models = result.items.map { it.toUiModel() }
         val refresh = result.refresh
+        // The server could be reached: what it can do may have been unknown until now.
+        val justRefreshed = refresh == RefreshState.Done && _uiState.value.refresh != RefreshState.Done
+        if (justRefreshed) viewModelScope.launch { checkFavouriteSupport() }
         _uiState.update {
             it.copy(
                 content = it.contentFor(models, refresh),

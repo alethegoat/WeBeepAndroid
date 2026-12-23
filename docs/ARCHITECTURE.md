@@ -65,7 +65,7 @@ Moodle REST (webservice/rest/server.php)
   -> MoodleApiServiceImpl        POST form, Ktor over the OkHttp client
   -> interceptors                Retry, PluginFileAuth, Token, Logging; NoStoreAuthCache (network level)
   -> CourseSectionDto            core/network/dto
-  -> CourseContentMapper.map     feature/course/data; filters modules, strips tokens from URLs
+  -> CourseContentMapper.map     feature/course/data; orders subsections, filters modules, strips tokens from URLs
   -> Course*Entity               Room, written by CourseContentDao.replaceCourseContent
   -> toDomain() (CourseEntityMapper.kt)   Room entities to Section / Module / FileResource
   -> GetCourseContentsUseCase    cacheThenRefresh: CachedList (sections and state of the refresh)
@@ -75,11 +75,14 @@ Moodle REST (webservice/rest/server.php)
 
 Details:
 
-- `MoodleApiService` has four calls: `getSiteInfo`, `getEnrolledCourses`, `getCourseContents`, `getUpdatesSince`. Requests are `POST` forms. `TokenInterceptor` adds `wstoken` to the form body for the trusted host (`MoodleFileUrlBuilder.TRUSTED_HOST`). It ends the session only when the token actually sent is rejected (401, or a 2xx/403 body with `invalidtoken`) and is still the current one. `accessexception` can also be a plain permission denial, so it is first confirmed with one `core_webservice_get_site_info` call: an expired token answers `invalidtoken` to it.
+- `MoodleApiService` has five calls: `getSiteInfo`, `getEnrolledCourses`, `getCourseContents`, `getUpdatesSince`, which read, and `setFavouriteCourse`, the only one that writes: it is not marked read-only, so it is never repeated by itself. Requests are `POST` forms. `TokenInterceptor` adds `wstoken` to the form body for the trusted host (`MoodleFileUrlBuilder.TRUSTED_HOST`). It ends the session only when the token actually sent is rejected (401, or a 2xx/403 body with `invalidtoken`) and is still the current one. `accessexception` can also be a plain permission denial, so it is first confirmed with one `core_webservice_get_site_info` call: an expired token answers `invalidtoken` to it.
+- Module types (`ModuleType`) fall in three groups. `FileBearing` (`resource`, `folder`) holds files: they are counted, downloaded, shown in the viewer and watched by the background sync. `Link` (`url`, `lti`, `webex`) opens an address. `Activity` is every other module with a page, except `label` and `subsection`: it has no files and opens on WeBeep. Activities without a page are left out.
+- A Moodle 4.5 subsection is a `subsection` module in its parent plus a section of its own at the end of the list. `CourseContentMapper` moves that section after its parent; `CourseSectionEntity.section` stores the resulting order.
 - `RetryInterceptor` retries only idempotent methods and POSTs marked read-only by `MoodleApiServiceImpl.READ_ONLY_WS_HEADER`, up to 3 attempts, on network errors, 429 and 5xx. It waits as `Retry-After` asks (beyond 10 s it returns the response), otherwise it backs off with jitter. Protocol and certificate failures are not retried. REST calls have a 60 s overall timeout covering all attempts; file downloads have none.
 - `PluginFileAuthInterceptor` appends `token=` to `pluginfile.php` file requests, because Moodle requires it there. `NoStoreAuthCacheInterceptor` marks such responses `no-store` so they never reach the OkHttp disk cache.
 - Moodle errors in a 200 response become `MoodleException`. `toDataError()` (`core/common/DataErrorMapper.kt`) classifies them.
 - The dashboard follows the same shape: `DashboardRepositoryImpl.syncCourses` maps `CourseDto` to `CourseEntity` and calls `CourseDao.replaceAllCourses`. `GetCoursesUseCase` wraps it in `cacheThenRefresh`.
+- Favourites are written to the cache first and then to Moodle (`DashboardRepositoryImpl.setFavourite`); a failure puts the old value back. A list asked for before a change does not overwrite it. The star is shown only if the site has `core_course_set_favourite_courses` (`ServerFunctions`).
 - Mappers are the single place where URLs are stripped (`stripAuthFromUrl`) before they reach Room.
 - Repositories switch to the injected `@DefaultDispatcher` for mapping. Dispatchers come from `core/di/DispatcherModule.kt`; do not hard-code `Dispatchers.*` in new code.
 
@@ -128,7 +131,7 @@ Every screen follows the same pattern. `feature/course/presentation` is the full
 
 - **UiState.** One `StateFlow<XUiState>` per ViewModel. State is immutable (`@Immutable` data classes, sealed interfaces for mutually exclusive stages such as `DashboardContent`). Strings in state are `@StringRes` ids, not text.
 - **Action.** `XAction` is a sealed interface of user intents. The ViewModel exposes `onAction(action)`. Screens that need only one or two callbacks may pass lambdas instead (`DashboardScreen` takes navigation lambdas next to `onAction`).
-- **Effect.** One-shot events that need an Activity or navigation use `Channel<XEffect>(Channel.BUFFERED)` exposed as a flow. Features with effects: auth, course, fileviewer, settings. The dashboard has none.
+- **Effect.** One-shot events that need an Activity or navigation use `Channel<XEffect>(Channel.BUFFERED)` exposed as a flow. Features with effects: auth, course, dashboard, fileviewer, settings.
 - **Route / Screen split.**
   - `XRoute` owns the `hiltViewModel()`, collects state with `collectAsStateWithLifecycle`, and handles effects with `ObserveEffects` (`core/ui/util/ObserveEffects.kt`, which collects only while the screen is STARTED).
   - `XScreen(state, onAction, ...)` is stateless. It gets everything as parameters, which is what makes Compose UI tests and previews cheap.

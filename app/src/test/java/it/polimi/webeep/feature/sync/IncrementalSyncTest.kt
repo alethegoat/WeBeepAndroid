@@ -98,6 +98,8 @@ class IncrementalSyncTest : DaoTestBase() {
             return UpdatesSinceDto(instances = if (changed) listOf(UpdatedInstanceDto(id = courseId * 10)) else emptyList())
         }
 
+        override suspend fun setFavouriteCourse(courseId: Int, favourite: Boolean) = error("unused")
+
         private fun course(id: Int) = remote.first { it.id == id }
     }
 
@@ -353,7 +355,7 @@ class IncrementalSyncTest : DaoTestBase() {
         functions: ServerFunctionsCache = ServerFunctionsCache({ moodle }, tokens)
     ): ListenableWorker.Result {
         val checker = CourseChecker(courseRepository(), functions)
-        val dashboard = DashboardRepositoryImpl(moodle, db.courseDao(), tokens, { "it" }, Dispatchers.Unconfined)
+        val dashboard = DashboardRepositoryImpl(moodle, db.courseDao(), tokens, { "it" }, mockk(), Dispatchers.Unconfined)
         return TestListenableWorkerBuilder.from(context, CourseSyncWorker::class.java)
             .setInputData(
                 workDataOf(CourseSyncWorker.INPUT_MANUAL_CHECK to manual, CourseSyncWorker.INPUT_LAUNCH_CHECK to launch)
