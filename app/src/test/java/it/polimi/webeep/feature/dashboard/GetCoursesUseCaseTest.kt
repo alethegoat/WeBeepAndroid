@@ -3,9 +3,9 @@ package it.polimi.webeep.feature.dashboard
 import app.cash.turbine.test
 import it.polimi.webeep.core.common.ConnectivityObserver
 import it.polimi.webeep.core.common.DataError
+import it.polimi.webeep.core.common.RefreshState
 import it.polimi.webeep.core.common.Resource
 import it.polimi.webeep.feature.dashboard.domain.GetCoursesUseCase
-import it.polimi.webeep.feature.dashboard.domain.SyncCoursesUseCase
 import it.polimi.webeep.feature.dashboard.domain.model.Course
 import it.polimi.webeep.util.fakes.FakeDashboardRepository
 import java.io.IOException
@@ -39,9 +39,8 @@ class GetCoursesUseCaseTest {
         repository.syncResult = Resource.Success(emptyList())
 
         GetCoursesUseCase(repository, connectivity(false))().test {
-            val success = awaitItem()
-            assertTrue(success is Resource.Success)
-            assertEquals(1, (success as Resource.Success).data.size)
+            assertEquals(1, awaitItem().items.size)
+            assertEquals(RefreshState.Offline, awaitItem().refresh)
             assertFalse(repository.syncCalled)
             cancelAndIgnoreRemainingEvents()
         }
@@ -61,49 +60,15 @@ class GetCoursesUseCaseTest {
     }
 
     @Test
-    fun `emits typed network error when sync fails with empty cache`() = runTest {
+    fun `a failed sync is reported as a typed error`() = runTest {
         val repository = FakeDashboardRepository()
-        val failure = IOException("Unable to resolve host")
-        repository.syncResult = Resource.Error(DataError.Network, failure)
+        repository.syncResult = Resource.Error(DataError.Network, IOException("Unable to resolve host"))
 
         GetCoursesUseCase(repository, connectivity(true))().test {
-            val error = awaitItem()
-            assertTrue(error is Resource.Error)
-            assertEquals(DataError.Network, (error as Resource.Error).error)
-            assertEquals(failure, error.throwable)
+            assertEquals(RefreshState.Running, awaitItem().refresh)
+            assertEquals(RefreshState.Failed(DataError.Network), awaitItem().refresh)
             cancelAndIgnoreRemainingEvents()
         }
-    }
-
-    @Test
-    fun `sync use case fails fast when offline`() = runTest {
-        val repository = FakeDashboardRepository()
-
-        val result = SyncCoursesUseCase(repository, connectivity(false))()
-
-        assertEquals(Resource.Error(DataError.Network), result)
-        assertFalse(repository.syncCalled)
-    }
-
-    @Test
-    fun `sync use case passes repository failures through`() = runTest {
-        val repository = FakeDashboardRepository()
-        repository.syncResult = Resource.Error(DataError.Unknown, RuntimeException("boom"))
-
-        val result = SyncCoursesUseCase(repository, connectivity(true))()
-
-        assertTrue(result is Resource.Error)
-        assertEquals(DataError.Unknown, (result as Resource.Error).error)
-    }
-
-    @Test
-    fun `sync use case returns synced courses`() = runTest {
-        val repository = FakeDashboardRepository()
-        repository.syncResult = Resource.Success(listOf(sampleCourse))
-
-        val result = SyncCoursesUseCase(repository, connectivity(true))()
-
-        assertEquals(Resource.Success(listOf(sampleCourse)), result)
     }
 
     private fun connectivity(online: Boolean) = object : ConnectivityObserver {

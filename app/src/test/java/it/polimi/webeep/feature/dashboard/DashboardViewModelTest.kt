@@ -8,9 +8,10 @@ import it.polimi.webeep.R
 import it.polimi.webeep.core.common.ConnectivityObserver
 import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.core.common.MissingTokenException
+import it.polimi.webeep.core.common.RefreshState
 import it.polimi.webeep.core.common.Resource
+import it.polimi.webeep.core.ui.util.RefreshProblem
 import it.polimi.webeep.feature.dashboard.domain.GetCoursesUseCase
-import it.polimi.webeep.feature.dashboard.domain.SyncCoursesUseCase
 import it.polimi.webeep.feature.dashboard.domain.model.Course
 import it.polimi.webeep.feature.dashboard.domain.model.UserProfile
 import it.polimi.webeep.feature.dashboard.presentation.CourseFilter
@@ -24,11 +25,13 @@ import it.polimi.webeep.util.fakes.FakeDashboardRepository
 import it.polimi.webeep.util.fakes.FakeNotificationAccess
 import it.polimi.webeep.util.fakes.FakeSettingsRepository
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -45,7 +48,6 @@ class DashboardViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private lateinit var getCoursesUseCase: GetCoursesUseCase
-    private lateinit var syncCoursesUseCase: SyncCoursesUseCase
     private lateinit var fakeDashboardRepository: FakeDashboardRepository
     private lateinit var fakeConnectivity: FakeConnectivityObserver
     private lateinit var viewModel: DashboardViewModel
@@ -73,7 +75,6 @@ class DashboardViewModelTest {
         fakeConnectivity = FakeConnectivityObserver()
 
         getCoursesUseCase = GetCoursesUseCase(fakeDashboardRepository, fakeConnectivity)
-        syncCoursesUseCase = SyncCoursesUseCase(fakeDashboardRepository, fakeConnectivity)
 
         fakeDashboardRepository.userInfoResult = Resource.Success(UserProfile("Alessio", "avatar.png"))
         fakeDashboardRepository.cachedCoursesFlow.value = sampleCourses
@@ -83,7 +84,6 @@ class DashboardViewModelTest {
     private fun initViewModel(savedStateHandle: SavedStateHandle = SavedStateHandle()) {
         viewModel = DashboardViewModel(
             getCoursesUseCase,
-            syncCoursesUseCase,
             fakeDashboardRepository,
             fakeConnectivity,
             settings,
@@ -452,6 +452,200 @@ class DashboardViewModelTest {
         viewModel.onAction(DashboardAction.ScreenResumed)
 
         assertFalse(viewModel.uiState.value.showNotificationPrompt)
+    }
+
+    private fun content() = viewModel.uiState.value.content
+
+    private fun courses() = (content() as DashboardContent.Success).courses
+
+    private fun errorMessage() = (content() as DashboardContent.Error).messageRes
+
+    private val failures = listOf(
+        DataError.Network to R.string.error_data_network,
+        DataError.Server("x") to R.string.error_data_server,
+        DataError.Unauthorized to R.string.error_session_expired
+    )
+
+    @Test
+    fun `cached courses are shown while the refresh runs and after it succeeds`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        fakeDashboardRepository.syncGate = gate
+        initViewModel()
+
+        assertEquals(1, courses().size)
+        assertEquals(RefreshState.Running, viewModel.uiState.value.refresh)
+        assertNull(viewModel.uiState.value.refreshProblem)
+
+        gate.complete(Unit)
+
+        assertEquals(1, courses().size)
+        assertEquals(RefreshState.Done, viewModel.uiState.value.refresh)
+        assertNull(viewModel.uiState.value.refreshProblem)
+    }
+
+    @Test
+    fun `a failed refresh says why next to the cached courses, except for an expired session`() = runTest {
+        failures.forEach { (error, message) ->
+            fakeDashboardRepository.syncResult = Resource.Error(error)
+
+            initViewModel()
+
+            assertEquals(1, courses().size)
+            val expected = RefreshProblem.Failed(message).takeIf { error != DataError.Unauthorized }
+            assertEquals(expected, viewModel.uiState.value.refreshProblem)
+        }
+    }
+
+    @Test
+    fun `offline the cached courses are shown with the offline notice`() = runTest {
+        fakeConnectivity.online.value = false
+
+        initViewModel()
+
+        assertEquals(1, courses().size)
+        assertEquals(RefreshProblem.Offline, viewModel.uiState.value.refreshProblem)
+        assertFalse(fakeDashboardRepository.syncCalled)
+    }
+
+    @Test
+    fun `without courses the refresh decides between loading, empty and error`() = runTest {
+        fakeDashboardRepository.cachedCoursesFlow.value = emptyList()
+        val gate = CompletableDeferred<Unit>()
+        fakeDashboardRepository.syncGate = gate
+        initViewModel()
+        assertEquals(DashboardContent.Loading, content())
+
+        gate.complete(Unit)
+        assertEquals(emptyList<Any>(), courses())
+
+        fakeDashboardRepository.syncGate = null
+        failures.forEach { (error, message) ->
+            fakeDashboardRepository.syncResult = Resource.Error(error)
+            initViewModel()
+            assertEquals(message, errorMessage())
+        }
+
+        fakeConnectivity.online.value = false
+        initViewModel()
+        assertEquals(R.string.error_data_network, errorMessage())
+    }
+
+    @Test
+    fun `pulling keeps the courses on screen and the indicator ends on every outcome`() = runTest {
+        initViewModel()
+
+        (listOf(Resource.Success(sampleCourses)) + failures.map { Resource.Error(it.first) }).forEach { outcome ->
+            val gate = CompletableDeferred<Unit>()
+            fakeDashboardRepository.syncGate = gate
+            fakeDashboardRepository.syncResult = outcome
+
+            viewModel.onAction(DashboardAction.Refresh)
+            assertTrue(viewModel.uiState.value.isRefreshing)
+            assertEquals(1, courses().size)
+
+            gate.complete(Unit)
+            assertFalse(viewModel.uiState.value.isRefreshing)
+            assertEquals(1, courses().size)
+        }
+
+        fakeConnectivity.online.value = false
+        viewModel.onAction(DashboardAction.Refresh)
+        assertFalse(viewModel.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `an empty list stays on screen while it is refreshed`() = runTest {
+        fakeDashboardRepository.cachedCoursesFlow.value = emptyList()
+        initViewModel()
+        fakeDashboardRepository.syncGate = CompletableDeferred()
+
+        viewModel.onAction(DashboardAction.Refresh)
+
+        assertEquals(emptyList<Any>(), courses())
+        assertTrue(viewModel.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `a refresh during a refresh cancels the one in flight`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        fakeDashboardRepository.syncGate = gate
+        initViewModel()
+
+        viewModel.onAction(DashboardAction.Refresh)
+
+        assertEquals(1, fakeDashboardRepository.cancelledSyncs)
+        assertEquals(2, fakeDashboardRepository.syncCount)
+        assertTrue(viewModel.uiState.value.isRefreshing)
+
+        gate.complete(Unit)
+        assertFalse(viewModel.uiState.value.isRefreshing)
+        assertEquals(RefreshState.Done, viewModel.uiState.value.refresh)
+    }
+
+    private fun reconnect() {
+        fakeConnectivity.online.value = false
+        fakeConnectivity.online.value = true
+    }
+
+    @Test
+    fun `back online what was skipped offline is refreshed once`() = runTest {
+        fakeConnectivity.online.value = false
+        initViewModel()
+
+        fakeConnectivity.online.value = true
+
+        assertEquals(1, fakeDashboardRepository.syncCount)
+        assertEquals(RefreshState.Done, viewModel.uiState.value.refresh)
+        assertNull(viewModel.uiState.value.refreshProblem)
+        assertFalse(viewModel.uiState.value.isRefreshing)
+
+        reconnect()
+        assertEquals(1, fakeDashboardRepository.syncCount)
+    }
+
+    @Test
+    fun `back online a refresh that failed for the network is tried again`() = runTest {
+        fakeDashboardRepository.cachedCoursesFlow.value = emptyList()
+        fakeDashboardRepository.syncResult = Resource.Error(DataError.Network)
+        fakeDashboardRepository.userInfoResult = Resource.Error(DataError.Network)
+        initViewModel()
+        fakeDashboardRepository.cachedCoursesFlow.value = sampleCourses
+        fakeDashboardRepository.syncResult = Resource.Success(sampleCourses)
+        fakeDashboardRepository.userInfoResult = Resource.Success(UserProfile("Alessio", "avatar.png"))
+
+        reconnect()
+
+        assertEquals(2, fakeDashboardRepository.syncCount)
+        assertEquals(1, courses().size)
+        assertEquals("Alessio", viewModel.uiState.value.userName)
+    }
+
+    @Test
+    fun `back online nothing happens after other outcomes`() = runTest {
+        val outcomes = listOf(
+            Resource.Success(sampleCourses),
+            Resource.Error(DataError.Server("x")),
+            Resource.Error(DataError.Unauthorized)
+        )
+        outcomes.forEach { outcome ->
+            fakeDashboardRepository.syncResult = outcome
+            fakeDashboardRepository.syncCount = 0
+            initViewModel()
+
+            reconnect()
+
+            assertEquals(outcome.toString(), 1, fakeDashboardRepository.syncCount)
+        }
+    }
+
+    @Test
+    fun `the time of the last update follows the repository`() = runTest {
+        initViewModel()
+        assertNull(viewModel.uiState.value.lastUpdatedAt)
+
+        fakeDashboardRepository.lastSyncFlow.value = 42L
+
+        assertEquals(42L, viewModel.uiState.value.lastUpdatedAt)
     }
 
     private class FakeConnectivityObserver : ConnectivityObserver {

@@ -2,7 +2,7 @@ package it.polimi.webeep.feature.dashboard.presentation
 
 /** User intents the dashboard sends to its ViewModel. */
 sealed interface DashboardAction {
-    /** Pull-to-refresh: sync from the network now. */
+    /** Pull-to-refresh, or "retry" on the notice: sync from the network now, keeping what is on screen. */
     data object Refresh : DashboardAction
 
     /** Reload after an error. */

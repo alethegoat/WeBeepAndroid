@@ -12,6 +12,12 @@ interface CourseRepository {
     /** Cached sections of [courseId], re-emitted whenever the cache changes; empty when nothing was fetched yet. */
     fun getCachedCourseContents(courseId: Int): Flow<List<Section>>
 
+    /**
+     * When the cached content of [courseId] was fetched from Moodle, in epoch milliseconds; `null` when it was never
+     * fetched, or was fetched by a version of the app that did not record it.
+     */
+    fun getLastSync(courseId: Int): Flow<Long?>
+
     /** Cached full name of [courseId], or `null` if the course is not cached. */
     suspend fun getCourseName(courseId: Int): String?
 }

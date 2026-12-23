@@ -8,6 +8,7 @@ import it.polimi.webeep.core.database.dao.DownloadDao
 import it.polimi.webeep.core.database.entity.CourseEntity
 import it.polimi.webeep.core.database.entity.CourseModuleEntity
 import it.polimi.webeep.core.database.entity.CourseSectionEntity
+import it.polimi.webeep.core.database.entity.CourseSyncMetaEntity
 import it.polimi.webeep.core.database.entity.DownloadEntity
 import it.polimi.webeep.core.database.entity.ModuleContentEntity
 
@@ -23,9 +24,10 @@ import it.polimi.webeep.core.database.entity.ModuleContentEntity
         CourseSectionEntity::class,
         CourseModuleEntity::class,
         ModuleContentEntity::class,
-        DownloadEntity::class
+        DownloadEntity::class,
+        CourseSyncMetaEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class WeBeepDatabase : RoomDatabase() {

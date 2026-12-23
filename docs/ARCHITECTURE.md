@@ -10,7 +10,7 @@ All paths are relative to `app/src/main/java/it/polimi/webeep`.
 
 | Package | Contents |
 |---|---|
-| `core/common` | `Resource`, `DataError`, `resourceOf`, `runCatchingCancellable`, `cacheThenRefresh`, `ConnectivityObserver`, `stripAuthFromUrl` (`MoodleUrls.kt`), Moodle text and exception helpers. Pure Kotlin. |
+| `core/common` | `Resource`, `DataError`, `resourceOf`, `runCatchingCancellable`, `cacheThenRefresh`, `updateDayOf`, `ConnectivityObserver`, `stripAuthFromUrl` (`MoodleUrls.kt`), Moodle text and exception helpers. Pure Kotlin. |
 | `core/network` | `MoodleApiService` (Ktor over OkHttp), the interceptors, DTOs in `dto/`, `LogRedactor`, `NetworkMonitor`, `MoodleFileUrlBuilder`, `MoodleBinaryDownload`. |
 | `core/database` | `WeBeepDatabase` (Room), `DatabaseMigrations`, `dao/`, `entity/`. |
 | `core/datastore` | `TokenProvider` / `TokenManager`, `SecureStore` (Tink), `LegacySecurePrefsCleanup`. |
@@ -68,7 +68,7 @@ Moodle REST (webservice/rest/server.php)
   -> CourseContentMapper.map     feature/course/data; filters modules, strips tokens from URLs
   -> Course*Entity               Room, written by CourseContentDao.replaceCourseContent
   -> toDomain() (CourseEntityMapper.kt)   Room entities to Section / Module / FileResource
-  -> GetCourseContentsUseCase    cacheThenRefresh
+  -> GetCourseContentsUseCase    cacheThenRefresh: CachedList (sections and state of the refresh)
   -> CourseDetailViewModel       combines the flow with search and folder state
   -> CourseDetailUiState         rendered by CourseDetailScreen
 ```
@@ -85,19 +85,33 @@ Details:
 
 ## Offline-first
 
-`cacheThenRefresh` (`core/common/CacheThenRefresh.kt`) is shared by `GetCoursesUseCase` and `GetCourseContentsUseCase`.
+`cacheThenRefresh` (`core/common/CacheThenRefresh.kt`) is shared by `GetCoursesUseCase` and `GetCourseContentsUseCase`. It emits `CachedList(items, refresh)`: every cache change, with where the one network refresh stands.
 
-1. It collects the Room flow and emits every cache change as `Resource.Success`.
-2. If `ConnectivityObserver.isOnline` is true, it runs the refresh. If the check itself fails, it assumes online.
-3. While the refresh runs, an empty cache emits nothing, so the UI does not flash an empty state.
-4. A refresh error is emitted only when the cache is empty. With cached data, the error is dropped and the user keeps the cached list.
-5. After the refresh, an empty cache is reported as an empty list. `emitEmptyAfterError` controls whether that also follows an error (the course detail needs a final "loaded" state; the dashboard does not).
+1. The first emission is the cache with `RefreshState.Running`.
+2. If `ConnectivityObserver.isOnline` is true, it runs the refresh. If the check itself fails, it assumes online. Offline nothing is requested and the state is `Offline`.
+3. The refresh ends in `Done` or `Failed(DataError)`. A failure never hides the cached items. `Done` waits for Room to report what was just written, so the first load does not flash an empty state.
 
-Offline, the refresh is skipped. The cache is shown as is. `SyncCoursesUseCase` (pull-to-refresh) is the opposite: it fails fast with `DataError.Network` when offline. Downloaded files and the viewer cache are plain files in app-private storage, so they open without a network.
+The ViewModels of the dashboard and of the course map it the same way:
+
+| Items | Refresh | Screen |
+|---|---|---|
+| some | any | content, plus the notice below |
+| none | `Running` | loading; an empty state already shown stays |
+| none | `Done` | empty |
+| none | `Offline` | network error |
+| none | `Failed` | that error |
+
+- **One way to load.** The first load, pull-to-refresh, "retry" and reconnection all call the same function, which cancels the load in flight and keeps the content on screen. Only a refresh the user asked for shows the pull indicator, until any outcome.
+- **Reconnection.** When the device goes back online and the last outcome was `Offline` or `Failed(Network)` (`waitsForNetwork`), the screen refreshes once. Never after `Done`.
+- **Expired session.** The repositories throw before any request when there is no token, and `Failed(Unauthorized)` shows no notice: the session banner already says it.
+- **Notice.** `refreshProblemOf` (`core/ui/util/RefreshProblem.kt`) turns the state and the connectivity into "offline" or "failed". `RefreshStatus` (`core/ui/components`) draws it in the list header of both screens, with the time of the last update.
+- **Last update.** The dashboard reads `courses.lastSyncTimestamp`, the course reads `course_sync_meta`, written by `CourseContentDao.replaceCourseContent` in the same transaction as the contents (also by the background worker). Courses cached before database version 7 have no row and show no time. `updateDayOf` chooses between time, "yesterday" and date by calendar day in the device's zone.
+
+Downloaded files and the viewer cache are plain files in app-private storage, so they open without a network.
 
 The file viewer looks for every type of file in the downloads first, then in its cache, and only then on the network, which is the only step that needs a session. Audio and video without a local copy are streamed and not cached. The cache (80 MB) is trimmed after a successful download, least recently used first. One mutex per cache entry keeps the page and "share" from downloading the same file twice. The last page of each PDF is in its own DataStore file, `reading_positions`, keyed by a hash of the download key. While a PDF is zoomed and still, the visible part of each page is rendered again at screen resolution (`PdfRegionGeometry.kt`, `PdfZoomRegions.kt`).
 
-Room is the source of truth. Its schema version is 6 (`WeBeepDatabase`). Migrations are in `DatabaseMigrations.ALL`. Release builds fall back to a destructive reset only on downgrade; debug builds also reset on a missing migration (`core/di/DatabaseModule.kt`).
+Room is the source of truth. Its schema version is 7 (`WeBeepDatabase`); version 7 added the table `course_sync_meta` (`courseId`, `lastSyncedAt`), whose rows go away with their course. Migrations are in `DatabaseMigrations.ALL`. Release builds fall back to a destructive reset only on downgrade; debug builds also reset on a missing migration (`core/di/DatabaseModule.kt`).
 
 ## Error model
 
@@ -146,7 +160,7 @@ A download is WorkManager work, so it survives the death of the process and wait
 
 `feature/sync` refreshes courses periodically and notifies about new or updated files. It never downloads files by itself.
 
-- `CourseSyncWorker` (`it.polimi.webeep.feature.sync.CourseSyncWorker`) is a Hilt `@HiltWorker` `CoroutineWorker`. **Its fully qualified name is stored in WorkManager's queue on installed apps. Do not move or rename it.** `WeBeepApplication` supplies the `HiltWorkerFactory`.
+- `CourseSyncWorker` (`it.polimi.webeep.feature.sync.CourseSyncWorker`) is a Hilt `@HiltWorker` `CoroutineWorker`. **Its fully qualified name is stored in WorkManager's queue on installed apps. Do not move or rename it.** `WeBeepApplication` supplies the `HiltWorkerFactory`. The periodic and the one-shot run can be due together: they work one after the other, so an older answer never replaces a newer snapshot.
 - `SyncScheduler` (implements `SyncScheduling`) enqueues unique periodic work `"CourseSyncWorker"` and unique one-shot work `"CourseSyncWorkerImmediate"`. Interval comes from `SyncFrequency`. Automatic work needs a connected or unmetered network (Wi-Fi only setting) and battery not low. A check the user asks for (tagged `manual_check`) only needs a network and replaces a one-shot that is not running yet. Changing the settings also re-enqueues a queued automatic one-shot, or cancels it when checks are turned off. With no token, it cancels everything.
 - The worker: delivers changes left over from an interrupted run, refreshes the course list, fetches courses (2 at a time, current courses first via `CourseSyncOrder`), records the run, then delivers notifications. What was fetched is recorded in a single `SyncState` update at the end, also when the run is stopped halfway, unless a logout stopped it. It returns `retry` when the course list cannot be refreshed, on a fatal error or when every course failed, up to 5 attempts, then `failure`. Partial success counts as success. If the token is rejected during a run, it posts one "session expired" notification and returns `failure`; later runs have no token and stop at once.
 - `FileChangeDetector` compares two snapshots. Files are identified by module id, path and name, never by URL, because Moodle puts a revision number in pluginfile URLs. A file is `UPDATED` when `timeModified` grew, or its size changed when times are unknown. A course with no previous snapshot only sets the baseline.

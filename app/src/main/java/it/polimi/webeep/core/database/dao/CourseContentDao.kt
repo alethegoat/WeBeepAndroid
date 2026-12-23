@@ -9,6 +9,7 @@ import androidx.room.Relation
 import androidx.room.Transaction
 import it.polimi.webeep.core.database.entity.CourseModuleEntity
 import it.polimi.webeep.core.database.entity.CourseSectionEntity
+import it.polimi.webeep.core.database.entity.CourseSyncMetaEntity
 import it.polimi.webeep.core.database.entity.ModuleContentEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -73,20 +74,30 @@ abstract class CourseContentDao {
     @Query("DELETE FROM course_sections WHERE courseId = :courseId")
     abstract suspend fun deleteSectionsByCourse(courseId: Int)
 
+    /** Records when a course was fetched, replacing the previous time. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertSyncMeta(meta: CourseSyncMetaEntity)
+
+    /** When [courseId] was last fetched, or `null`; re-emits on every change. */
+    @Query("SELECT lastSyncedAt FROM course_sync_meta WHERE courseId = :courseId")
+    abstract fun getLastSyncedAt(courseId: Int): Flow<Long?>
+
     /**
      * Replaces the whole content of [courseId] in one transaction, so collectors never see a half-written
-     * course (which would flicker the UI).
+     * course (which would flicker the UI), and the time of the fetch never disagrees with the content.
      */
     @Transaction
     open suspend fun replaceCourseContent(
         courseId: Int,
         sections: List<CourseSectionEntity>,
         modules: List<CourseModuleEntity>,
-        contents: List<ModuleContentEntity>
+        contents: List<ModuleContentEntity>,
+        syncedAt: Long
     ) {
         deleteSectionsByCourse(courseId)
         insertSections(sections)
         insertModules(modules)
         insertContents(contents)
+        insertSyncMeta(CourseSyncMetaEntity(courseId, syncedAt))
     }
 }

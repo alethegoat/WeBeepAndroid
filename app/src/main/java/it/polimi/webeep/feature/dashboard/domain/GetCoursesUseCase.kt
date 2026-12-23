@@ -1,7 +1,7 @@
 package it.polimi.webeep.feature.dashboard.domain
 
+import it.polimi.webeep.core.common.CachedList
 import it.polimi.webeep.core.common.ConnectivityObserver
-import it.polimi.webeep.core.common.Resource
 import it.polimi.webeep.core.common.cacheThenRefresh
 import it.polimi.webeep.feature.dashboard.domain.model.Course
 import javax.inject.Inject
@@ -14,11 +14,10 @@ class GetCoursesUseCase @Inject constructor(
     private val repository: DashboardRepository,
     private val connectivityObserver: ConnectivityObserver
 ) {
-    /** Emits cached courses, then the refreshed list; a failed refresh is reported only if the cache is empty (see [cacheThenRefresh]). */
-    operator fun invoke(): Flow<Resource<List<Course>>> = cacheThenRefresh(
+    /** Emits cached courses, then the refreshed list, each time with the state of the refresh; see [cacheThenRefresh]. */
+    operator fun invoke(): Flow<CachedList<Course>> = cacheThenRefresh(
         cache = repository.getCoursesFromCache(),
         connectivity = connectivityObserver,
-        refresh = repository::syncCourses,
-        emitEmptyAfterError = false
+        refresh = repository::syncCourses
     )
 }

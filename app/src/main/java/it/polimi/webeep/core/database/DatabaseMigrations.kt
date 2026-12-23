@@ -50,6 +50,16 @@ object DatabaseMigrations {
         }
     }
 
+    /** Adds the `course_sync_meta` table; courses cached before it have no row until they are next refreshed. */
+    val MIGRATION_6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `course_sync_meta` (`courseId` INTEGER NOT NULL, `lastSyncedAt` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`courseId`), FOREIGN KEY(`courseId`) REFERENCES `courses`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+        }
+    }
+
     /** All migrations in order, as passed to the database builder. */
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
 }

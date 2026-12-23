@@ -65,8 +65,10 @@ fun DashboardCourseGrid(
         ) {
             item(span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                 DashboardListHeader(
-                    isOnline = state.isOnline,
-                    isCacheAvailable = content.courses.isNotEmpty(),
+                    refreshProblem = state.refreshProblem,
+                    lastUpdatedAt = state.lastUpdatedAt,
+                    hasCourses = content.courses.isNotEmpty(),
+                    onRetry = { onAction(DashboardAction.Refresh) },
                     searchQuery = state.searchQuery,
                     onSearchQueryChange = { onAction(DashboardAction.SearchQueryChange(it)) },
                     courseFilter = state.filter,

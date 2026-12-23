@@ -1,4 +1,4 @@
-package it.polimi.webeep.feature.settings.presentation
+package it.polimi.webeep.core.ui.util
 
 import android.content.ActivityNotFoundException
 import android.content.Context

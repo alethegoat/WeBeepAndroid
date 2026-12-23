@@ -122,6 +122,13 @@ class DashboardRepositoryTest {
     }
 
     @Test
+    fun `getLastSync is the sync time of the cached courses`() = runTest {
+        every { courseDao.getLastSyncTimestamp() } returns flowOf(123456789L)
+
+        assertEquals(123456789L, repository.getLastSync().first())
+    }
+
+    @Test
     fun `syncCourses fails when token is missing`() = runTest {
         coEvery { tokenProvider.getToken() } returns null
 

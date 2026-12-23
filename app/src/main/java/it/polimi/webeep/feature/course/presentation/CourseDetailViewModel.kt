@@ -8,8 +8,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import it.polimi.webeep.core.common.CachedList
+import it.polimi.webeep.core.common.ConnectivityObserver
 import it.polimi.webeep.core.common.CourseTitleParser
-import it.polimi.webeep.core.common.Resource
+import it.polimi.webeep.core.common.DataError
+import it.polimi.webeep.core.common.RefreshState
+import it.polimi.webeep.core.common.waitsForNetwork
 import it.polimi.webeep.core.di.DefaultDispatcher
 import it.polimi.webeep.core.di.IoDispatcher
 import it.polimi.webeep.core.storage.mimeTypeForFileName
@@ -49,9 +53,18 @@ private sealed interface Loaded {
     data class Error(val messageRes: Int) : Loaded
 }
 
+/** How up to date [Loaded] is. Apart from it, so that none of this rebuilds the rows. */
+private data class Freshness(
+    val isOnline: Boolean = true,
+    val refresh: RefreshState = RefreshState.Done,
+    val isRefreshing: Boolean = false,
+    val lastUpdatedAt: Long? = null
+)
+
 /**
  * Loads the course contents (cache first), builds the filtered rows off the main thread and joins them with the state
  * of the downloads, which run on their own whether or not the screen is open.
+ * A load that lacked the network is repeated when the connection returns.
  * Open folders and the search query live in the saved state.
  */
 @HiltViewModel
@@ -59,6 +72,7 @@ class CourseDetailViewModel @Inject constructor(
     private val getCourseContentsUseCase: GetCourseContentsUseCase,
     private val downloadRepository: DownloadRepository,
     private val courseRepository: CourseRepository,
+    private val connectivityObserver: ConnectivityObserver,
     private val savedStateHandle: SavedStateHandle,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher
@@ -75,6 +89,7 @@ class CourseDetailViewModel @Inject constructor(
 
     private val loaded = MutableStateFlow<Loaded>(Loaded.Loading)
     private val courseName = MutableStateFlow("")
+    private val freshness = MutableStateFlow(Freshness())
 
     /**
      * Open folders, keyed by [folderRootKey] / [folderKey]. Kept in the saved state so folders
@@ -102,9 +117,21 @@ class CourseDetailViewModel @Inject constructor(
 
     private val bulkDownload = MutableStateFlow<BulkDownloadPrompt?>(null)
 
-    /** Download progress is joined afterwards, so it never rebuilds the rows. */
-    val uiState: StateFlow<CourseDetailUiState> = combine(screen, downloadRepository.snapshot, bulkDownload) { state, downloads, prompt ->
-        state.copy(downloads = downloads, bulkDownload = prompt)
+    /** Download progress and freshness are joined afterwards, so they never rebuild the rows. */
+    val uiState: StateFlow<CourseDetailUiState> = combine(
+        screen,
+        downloadRepository.snapshot,
+        bulkDownload,
+        freshness
+    ) { state, downloads, prompt, fresh ->
+        state.copy(
+            downloads = downloads,
+            bulkDownload = prompt,
+            isRefreshing = fresh.isRefreshing,
+            isOnline = fresh.isOnline,
+            refresh = fresh.refresh,
+            lastUpdatedAt = fresh.lastUpdatedAt
+        )
     }
         .flowOn(defaultDispatcher)
         .stateIn(
@@ -120,12 +147,15 @@ class CourseDetailViewModel @Inject constructor(
 
     init {
         loadCourseName()
+        observeConnectivity()
+        observeLastSync()
         loadContents()
     }
 
     fun onAction(action: CourseDetailAction) {
         when (action) {
             CourseDetailAction.Retry -> loadContents()
+            CourseDetailAction.Refresh -> loadContents(isUserRefresh = true)
             is CourseDetailAction.ToggleSection -> toggleSection(action.sectionId)
             is CourseDetailAction.ToggleFolder -> toggleFolder(action.key)
             is CourseDetailAction.SearchQueryChange -> updateSearchQuery(action.query)
@@ -166,19 +196,50 @@ class CourseDetailViewModel @Inject constructor(
         }
     }
 
-    private fun loadContents() {
-        contentsJob?.cancel()
-        contentsJob = viewModelScope.launch {
-            if (loaded.value !is Loaded.Sections) {
-                loaded.value = Loaded.Loading
-            }
-            getCourseContentsUseCase(courseId).collectLatest { resource ->
-                when (resource) {
-                    is Resource.Success -> showSections(resource.data)
-                    is Resource.Error -> loaded.value = Loaded.Error(resource.error.toMessageRes())
-                }
+    private fun observeConnectivity() {
+        viewModelScope.launch {
+            connectivityObserver.isOnline.collect { online ->
+                val before = freshness.value
+                freshness.update { it.copy(isOnline = online) }
+                val reconnected = online && !before.isOnline
+                if (reconnected && before.refresh.waitsForNetwork) loadContents()
             }
         }
+    }
+
+    private fun observeLastSync() {
+        viewModelScope.launch {
+            courseRepository.getLastSync(courseId).collect { syncedAt -> freshness.update { it.copy(lastUpdatedAt = syncedAt) } }
+        }
+    }
+
+    /** The only way to load: it replaces a load in flight and leaves the contents on screen while it runs. */
+    private fun loadContents(isUserRefresh: Boolean = false) {
+        contentsJob?.cancel()
+        if (loaded.value !is Loaded.Sections) {
+            loaded.value = Loaded.Loading
+        }
+        freshness.update { it.copy(refresh = RefreshState.Running, isRefreshing = isUserRefresh) }
+        contentsJob = viewModelScope.launch {
+            getCourseContentsUseCase(courseId).collectLatest(::show)
+        }
+    }
+
+    /** Sections are shown whatever the refresh says; without any, the refresh says why. */
+    private suspend fun show(result: CachedList<Section>) {
+        val refresh = result.refresh
+        if (result.items.isNotEmpty() || refresh == RefreshState.Done) {
+            showSections(result.items)
+        } else {
+            when (refresh) {
+                // An empty course already on screen stays there while it is being refreshed.
+                RefreshState.Running -> if (loaded.value !is Loaded.Sections) loaded.value = Loaded.Loading
+                RefreshState.Offline -> loaded.value = Loaded.Error(DataError.Network.toMessageRes())
+                is RefreshState.Failed -> loaded.value = Loaded.Error(refresh.error.toMessageRes())
+                RefreshState.Done -> Unit
+            }
+        }
+        freshness.update { it.copy(refresh = refresh, isRefreshing = it.isRefreshing && refresh == RefreshState.Running) }
     }
 
     private suspend fun showSections(sections: List<Section>) {

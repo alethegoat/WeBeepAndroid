@@ -41,6 +41,8 @@ class DashboardRepositoryImpl @Inject constructor(
         }
     }.flowOn(defaultDispatcher)
 
+    override fun getLastSync(): Flow<Long?> = courseDao.getLastSyncTimestamp()
+
     override suspend fun syncCourses(): Resource<List<Course>> = resourceOf {
         val token = tokenProvider.getToken() ?: throw MissingTokenException()
 

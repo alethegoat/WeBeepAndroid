@@ -11,6 +11,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Download a whole section or folder.
 - A download that fails for lack of space says so.
 - PDFs reopen at the last page you read.
+- The course list and each course say when they were last updated.
+- Pull down in a course to refresh it.
 - Settings show the app version.
 - New graphics: file icons that tell the types apart, a cover of its own for every course, drawings for empty and error screens and a short splash animation (Android 12+).
 
@@ -26,11 +28,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Notifications are asked for after signing in, with an explanation; the settings show whether they are on.
 - "Check now" starts at once, on any network and with a low battery.
 - New course list: every course has its cover at the side, the progress is also written as a percentage and the filters are chips.
+- What could not be refreshed for lack of a connection is refreshed when it returns.
 
 ### Fixed
 
 - A download interrupted by closing the app or losing the connection is no longer lost.
 - A background check that cannot refresh the course list tries again instead of ending as done.
+- A refresh that fails is shown, with a button to retry, also when saved content is on screen.
 - Downloaded images, audio and video open without a connection.
 - A failed share or "open with" shows a message instead of doing nothing.
 - Course materials are listed in the order set by the teacher instead of by internal id; courses already cached are reordered the next time they are refreshed.
