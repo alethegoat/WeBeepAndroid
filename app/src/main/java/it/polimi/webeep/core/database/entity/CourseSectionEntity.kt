@@ -5,7 +5,10 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-/** Row of a course section; [section] is its position in the course. */
+/**
+ * Row of a course section. [section] only sorts the sections of a course: it is the place on screen, where a subsection
+ * follows its parent, and not Moodle's section number.
+ */
 @Entity(
     tableName = "course_sections",
     foreignKeys = [

@@ -10,17 +10,23 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import it.polimi.webeep.core.common.CachedList
 import it.polimi.webeep.core.common.ConnectivityObserver
+import it.polimi.webeep.core.common.CourseTitleParser
 import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.core.common.RefreshState
+import it.polimi.webeep.core.common.Resource
 import it.polimi.webeep.core.common.onSuccess
 import it.polimi.webeep.core.common.waitsForNetwork
 import it.polimi.webeep.core.ui.util.toMessageRes
 import it.polimi.webeep.feature.dashboard.domain.DashboardRepository
 import it.polimi.webeep.feature.dashboard.domain.GetCoursesUseCase
 import it.polimi.webeep.feature.dashboard.domain.model.Course
+import it.polimi.webeep.feature.deadlines.domain.DeadlinesRepository
+import it.polimi.webeep.feature.deadlines.domain.model.Deadline
+import it.polimi.webeep.feature.news.domain.CourseNewsRepository
 import it.polimi.webeep.feature.settings.domain.SettingsRepository
 import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
 import it.polimi.webeep.feature.sync.domain.NotificationAccess
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -35,16 +41,19 @@ import kotlinx.coroutines.launch
 
 private const val SEARCH_QUERY_KEY = "dashboard_search_query"
 private const val FILTER_KEY = "dashboard_filter"
+private val DEADLINE_CARD_MILLIS = TimeUnit.HOURS.toMillis(48)
 
 /**
  * Loads courses (cache first), applies search and filter and keeps both in the saved state; the filtered list is part
  * of [DashboardUiState]. A load that lacked the network is repeated when the connection returns. It also offers, once,
- * to turn notifications on.
+ * to turn notifications on. Favourites are written through the repository, whose cache is what the list shows.
  */
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     private val getCoursesUseCase: GetCoursesUseCase,
     private val dashboardRepository: DashboardRepository,
+    newsRepository: CourseNewsRepository,
+    private val deadlinesRepository: DeadlinesRepository,
     connectivityObserver: ConnectivityObserver,
     private val settingsRepository: SettingsRepository,
     private val notificationAccess: NotificationAccess,
@@ -75,6 +84,15 @@ class DashboardViewModel @Inject constructor(
 
     private val notificationsEnabled = MutableStateFlow(notificationAccess.isEnabled())
 
+    /** When the screen was last shown: a deadline that has passed since then must not keep its card. */
+    private val resumedAt = MutableStateFlow(System.currentTimeMillis())
+
+    /** Not a data class: two taps that ask for the same value are still two requests. */
+    private class FavouriteRequest(val favourite: Boolean)
+
+    /** The latest favourite asked for, per course, until its call ends. */
+    private val favouriteRequests = mutableMapOf<Int, FavouriteRequest>()
+
     init {
         viewModelScope.launch {
             connectivityObserver.isOnline.collect(::onConnectivity)
@@ -83,10 +101,18 @@ class DashboardViewModel @Inject constructor(
             dashboardRepository.getLastSync().collect { syncedAt -> _uiState.update { it.copy(lastUpdatedAt = syncedAt) } }
         }
         viewModelScope.launch {
+            newsRepository.observeUnseenCounts().collect { counts -> _uiState.update { it.copy(unseenNews = counts) } }
+        }
+        viewModelScope.launch {
             loadUserInfo()
+            // After the profile: its answer also says what the server can do.
+            checkServerSupport()
         }
         viewModelScope.launch {
             observeNotificationOffer()
+        }
+        viewModelScope.launch {
+            observeDeadlines()
         }
         loadCourses()
     }
@@ -98,9 +124,13 @@ class DashboardViewModel @Inject constructor(
             DashboardAction.ResetFilters -> applyFilters(query = "", filter = DEFAULT_COURSE_FILTER)
             is DashboardAction.SearchQueryChange -> applyFilters(query = action.query, filter = _uiState.value.filter)
             is DashboardAction.FilterChange -> applyFilters(query = searchQuery, filter = action.filter)
-            DashboardAction.ScreenResumed -> notificationsEnabled.value = notificationAccess.isEnabled()
+            DashboardAction.ScreenResumed -> {
+                notificationsEnabled.value = notificationAccess.isEnabled()
+                resumedAt.value = System.currentTimeMillis()
+            }
             DashboardAction.EnableNotifications -> answerNotificationPrompt(askPermission = true)
             DashboardAction.DismissNotificationPrompt -> answerNotificationPrompt(askPermission = false)
+            is DashboardAction.ToggleFavourite -> toggleFavourite(action.courseId)
         }
     }
 
@@ -118,6 +148,41 @@ class DashboardViewModel @Inject constructor(
     private fun answerNotificationPrompt(askPermission: Boolean) {
         if (askPermission) _effects.trySend(DashboardEffect.RequestNotificationPermission)
         viewModelScope.launch { settingsRepository.setNotificationPromptAnswered() }
+    }
+
+    private suspend fun observeDeadlines() {
+        combine(deadlinesRepository.observeDeadlines(), resumedAt) { deadlines, now ->
+            deadlines.isNotEmpty() to deadlines.firstOrNull { it.dueAt > now && it.dueAt <= now + DEADLINE_CARD_MILLIS }
+        }.collect { (any, next) ->
+            _uiState.update { it.copy(hasDeadlines = it.hasDeadlines || any, nextDeadline = next?.toCard()) }
+        }
+    }
+
+    private suspend fun checkServerSupport() {
+        if (!_uiState.value.canChangeFavourites) {
+            val supported = dashboardRepository.canSetFavourite()
+            _uiState.update { it.copy(canChangeFavourites = it.canChangeFavourites || supported) }
+        }
+        if (!_uiState.value.hasDeadlines) {
+            val supported = deadlinesRepository.isSupported()
+            _uiState.update { it.copy(hasDeadlines = it.hasDeadlines || supported) }
+        }
+    }
+
+    private fun toggleFavourite(courseId: Int) {
+        val state = _uiState.value
+        val course = (state.content as? DashboardContent.Success)?.courses?.firstOrNull { it.id == courseId } ?: return
+        if (!state.canChangeFavourites) return
+        // The card may not show the last tap yet: the next one starts from what was asked, not from what is drawn.
+        val request = FavouriteRequest(favourite = !(favouriteRequests[courseId]?.favourite ?: course.isFavourite))
+        favouriteRequests[courseId] = request
+        viewModelScope.launch {
+            val result = dashboardRepository.setFavourite(courseId, request.favourite)
+            // A newer tap replaced this one: only the last outcome matters.
+            if (favouriteRequests[courseId] !== request) return@launch
+            favouriteRequests.remove(courseId)
+            if (result is Resource.Error) _effects.send(DashboardEffect.ShowError(result.error.toMessageRes()))
+        }
     }
 
     private fun applyFilters(query: String, filter: CourseFilter) {
@@ -171,6 +236,9 @@ class DashboardViewModel @Inject constructor(
     private fun showCourses(result: CachedList<Course>) {
         val models = result.items.map { it.toUiModel() }
         val refresh = result.refresh
+        // The server could be reached: what it can do may have been unknown until now.
+        val justRefreshed = refresh == RefreshState.Done && _uiState.value.refresh != RefreshState.Done
+        if (justRefreshed) viewModelScope.launch { checkServerSupport() }
         _uiState.update {
             it.copy(
                 content = it.contentFor(models, refresh),
@@ -199,6 +267,8 @@ class DashboardViewModel @Inject constructor(
         filter = filter,
         nowEpochSeconds = System.currentTimeMillis() / 1000
     )
+
+    private fun Deadline.toCard() = NextDeadline(name = name, courseTitle = CourseTitleParser.parse(courseName).name, dueAt = dueAt)
 
     private fun Course.toUiModel() = CourseUiModel(
         id = id,

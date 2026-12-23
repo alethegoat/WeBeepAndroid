@@ -4,14 +4,19 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -21,8 +26,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -32,6 +41,7 @@ import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.core.common.RefreshState
 import it.polimi.webeep.core.ui.util.lastUpdateText
 import it.polimi.webeep.util.assertTextNotCut
+import it.polimi.webeep.util.plural
 import it.polimi.webeep.util.setAppContent
 import it.polimi.webeep.util.setAppContentAtFontScale
 import it.polimi.webeep.util.string
@@ -53,16 +63,45 @@ class DashboardScreenTest {
     private val actions = mutableListOf<DashboardAction>()
     private val openedCourses = mutableListOf<Int>()
     private var settingsClicks = 0
+    private var newsClicks = 0
+    private var deadlinesClicks = 0
+    private val searches = mutableListOf<String>()
 
-    private fun show(state: DashboardUiState) {
+    private fun show(state: DashboardUiState, chosenCourseId: Int? = null) {
         composeRule.setAppContent {
             DashboardScreen(
                 state = state,
                 onAction = { actions += it },
                 onCourseClick = { openedCourses += it },
-                onSettingsClick = { settingsClicks++ }
+                onNewsClick = { newsClicks++ },
+                onDeadlinesClick = { deadlinesClicks++ },
+                onSearchClick = { searches += it },
+                onSettingsClick = { settingsClicks++ },
+                chosenCourseId = chosenCourseId
             )
         }
+    }
+
+    @Test
+    fun `only the course open beside the list is marked`() {
+        show(previewContentState(previewCourses), chosenCourseId = 2)
+
+        val name = hasText("Mathematical Analysis 1")
+        composeRule.onNode(name and hasClickAction()).assertIsSelected()
+        composeRule.onNode(hasText("Technologies for Information Systems") and hasClickAction())
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun `a course opens from the keyboard`() {
+        show(previewContentState(previewCourses))
+        val card = composeRule.onNode(hasText("Mathematical Analysis 1") and hasClickAction())
+
+        card.requestFocus()
+        card.assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+
+        assertEquals(listOf(2), openedCourses)
     }
 
     @Test
@@ -89,6 +128,48 @@ class DashboardScreenTest {
         composeRule.onNode(hasSetTextAction()).performTextInput("math")
 
         assertEquals(listOf<DashboardAction>(DashboardAction.SearchQueryChange("math")), actions)
+    }
+
+    @Test
+    fun `the search in every course opens beside the field, with what is typed`() {
+        var state by mutableStateOf(previewContentState(previewCourses))
+        composeRule.setAppContent {
+            DashboardScreen(
+                state = state,
+                onAction = {},
+                onCourseClick = {},
+                onNewsClick = {},
+                onDeadlinesClick = {},
+                onSearchClick = { searches += it },
+                onSettingsClick = {}
+            )
+        }
+        composeRule.onNodeWithText(string(R.string.search_everywhere, ""), substring = true).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(string(R.string.search_all_title)).performClick()
+
+        state = state.copy(searchQuery = "quiz ")
+        composeRule.onNodeWithText(string(R.string.search_everywhere, "quiz")).performClick()
+
+        assertEquals(listOf("", "quiz"), searches)
+    }
+
+    @Test
+    fun `one letter does not offer the search in every course`() {
+        show(previewContentState(previewCourses).copy(searchQuery = "q"))
+
+        composeRule.onNodeWithText(string(R.string.search_everywhere, "q")).assertDoesNotExist()
+    }
+
+    @Test
+    fun `with no course found the search in every course is still offered`() {
+        val state = previewContentState(previewCourses)
+        val content = (state.content as DashboardContent.Success).copy(visibleCourses = emptyList())
+        show(state.copy(searchQuery = "quiz", content = content))
+
+        composeRule.onNodeWithText(string(R.string.no_courses_found)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.search_everywhere, "quiz")).performClick()
+
+        assertEquals(listOf("quiz"), searches)
     }
 
     @Test
@@ -129,7 +210,7 @@ class DashboardScreenTest {
         show(state)
 
         composeRule.onNodeWithText(string(R.string.try_changing_filters)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.reset_filters)).performClick()
+        composeRule.onNodeWithText(string(R.string.reset_filters)).performScrollTo().performClick()
 
         assertEquals(listOf<DashboardAction>(DashboardAction.ResetFilters), actions)
     }
@@ -324,19 +405,37 @@ class DashboardScreenTest {
 
         val window = composeRule.onRoot().getUnclippedBoundsInRoot()
         val field = composeRule.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
+        // The button beside the field ends the row; its bounds are 4 dp smaller than its touch target on each side.
+        val button = composeRule.onNodeWithContentDescription(string(R.string.search_all_title)).getUnclippedBoundsInRoot()
 
-        assertTrue(field.right - field.left < (window.right - window.left) / 2)
-        assertEquals((field.left - window.left).value, (window.right - field.right).value, 1f)
+        assertTrue(button.right - field.left < (window.right - window.left) / 2)
+        assertEquals((field.left - window.left).value, (window.right - button.right).value, 5f)
     }
 
     private fun showAtDoubleFontSize(state: DashboardUiState) = composeRule.setAppContentAtFontScale(2f) {
-        DashboardScreen(state = state, onAction = { actions += it }, onCourseClick = {}, onSettingsClick = {})
+        DashboardScreen(
+            state = state,
+            onAction = { actions += it },
+            onCourseClick = {},
+            onNewsClick = {},
+            onDeadlinesClick = {},
+            onSearchClick = {},
+            onSettingsClick = {}
+        )
     }
 
     private fun assertSkeletonColumnsMatchTheGrid(expected: Int) {
         var state by mutableStateOf(DashboardUiState())
         composeRule.setAppContent {
-            DashboardScreen(state = state, onAction = {}, onCourseClick = {}, onSettingsClick = {})
+            DashboardScreen(
+                state = state,
+                onAction = {},
+                onCourseClick = {},
+                onNewsClick = {},
+                onDeadlinesClick = {},
+                onSearchClick = {},
+                onSettingsClick = {}
+            )
         }
         val skeleton = columnsOf(hasTestTag(TestTags.SKELETON_CARD))
 
@@ -353,4 +452,86 @@ class DashboardScreenTest {
 
     private fun columnsOf(cards: SemanticsMatcher): Int =
         composeRule.onAllNodes(cards).fetchSemanticsNodes().map { it.boundsInRoot.left }.distinct().size
+
+    @Test
+    fun `the star of a card sends the course to toggle`() {
+        show(previewContentState(previewCourses.take(1)).copy(canChangeFavourites = true))
+
+        composeRule.onNodeWithContentDescription(string(R.string.cd_favourite)).performClick()
+
+        assertEquals(listOf<DashboardAction>(DashboardAction.ToggleFavourite(previewCourses.first().id)), actions)
+    }
+
+    @Test
+    fun `without the server function there is no star`() {
+        show(previewContentState(previewCourses.take(1)))
+
+        composeRule.onNodeWithContentDescription(string(R.string.cd_favourite)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `without news the button in the bar still leads to the list`() {
+        show(previewContentState(previewCourses))
+
+        composeRule.onNodeWithContentDescription(string(R.string.news_title)).performClick()
+
+        assertEquals(1, newsClicks)
+        composeRule.onNodeWithText(string(R.string.news_card_action)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `news are counted in the bar, on a card and on their course`() {
+        show(previewContentState(previewCourses).copy(unseenNews = mapOf(1 to 3)))
+
+        composeRule.onNodeWithContentDescription(plural(R.plurals.cd_news_unseen, 3)).assertIsDisplayed()
+        composeRule.onNodeWithText(plural(R.plurals.news_card_title, 3)).assertIsDisplayed()
+        composeRule.onNodeWithText(plural(R.plurals.news_card_body, 1)).assertIsDisplayed()
+        composeRule.onNodeWithText("Technologies for Information Systems")
+            .assert(hasContentDescription(plural(R.plurals.news_count, 3)))
+        composeRule.onNodeWithText(string(R.string.news_card_action)).performClick()
+
+        assertEquals(1, newsClicks)
+    }
+
+    @Test
+    fun `the offer of notifications waits until the news are read`() {
+        show(previewContentState(previewCourses).copy(canOfferNotifications = true, unseenNews = mapOf(1 to 1)))
+
+        composeRule.onNodeWithText(string(R.string.notification_prompt_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the deadlines have a button only where they are known`() {
+        var state by mutableStateOf(previewContentState(previewCourses))
+        composeRule.setAppContent {
+            DashboardScreen(
+                state = state,
+                onAction = {},
+                onCourseClick = {},
+                onNewsClick = {},
+                onDeadlinesClick = { deadlinesClicks++ },
+                onSearchClick = { searches += it },
+                onSettingsClick = {}
+            )
+        }
+        composeRule.onNodeWithContentDescription(string(R.string.deadlines_title)).assertDoesNotExist()
+
+        state = state.copy(hasDeadlines = true)
+        composeRule.onNodeWithContentDescription(string(R.string.deadlines_title)).performClick()
+
+        assertEquals(1, deadlinesClicks)
+    }
+
+    @Test
+    fun `a close deadline takes the place of the news on top`() {
+        val deadline = NextDeadline("Homework 1", "Analisi", System.currentTimeMillis() + 60_000)
+        show(previewContentState(previewCourses).copy(unseenNews = mapOf(1 to 3), nextDeadline = deadline))
+
+        composeRule.onNodeWithText("Homework 1").assertIsDisplayed()
+        composeRule.onNodeWithText("Analisi", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.news_card_action)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.deadline_card_action)).performClick()
+
+        assertEquals(1, deadlinesClicks)
+    }
 }

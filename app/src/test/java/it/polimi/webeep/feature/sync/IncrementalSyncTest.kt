@@ -26,9 +26,13 @@ import it.polimi.webeep.core.network.dto.UpdatedInstanceDto
 import it.polimi.webeep.core.network.dto.UpdatesSinceDto
 import it.polimi.webeep.feature.course.data.CourseRepositoryImpl
 import it.polimi.webeep.feature.dashboard.data.DashboardRepositoryImpl
+import it.polimi.webeep.feature.deadlines.domain.RefreshDeadlinesUseCase
+import it.polimi.webeep.feature.news.data.CourseNewsRepositoryImpl
 import it.polimi.webeep.feature.sync.data.CourseChecker
 import it.polimi.webeep.feature.sync.data.SyncStateStore
 import it.polimi.webeep.feature.sync.domain.model.SyncState
+import it.polimi.webeep.util.fakes.FakeDeadlineReminders
+import it.polimi.webeep.util.fakes.FakeDeadlinesRepository
 import it.polimi.webeep.util.fakes.FakeSyncNotifications
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
@@ -37,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -97,6 +102,10 @@ class IncrementalSyncTest : DaoTestBase() {
             whileAnswering(courseId)
             return UpdatesSinceDto(instances = if (changed) listOf(UpdatedInstanceDto(id = courseId * 10)) else emptyList())
         }
+
+        override suspend fun getActionEvents(from: Long, to: Long, limit: Int, afterEventId: Long?) = error("unused")
+
+        override suspend fun setFavouriteCourse(courseId: Int, favourite: Boolean) = error("unused")
 
         private fun course(id: Int) = remote.first { it.id == id }
     }
@@ -323,6 +332,7 @@ class IncrementalSyncTest : DaoTestBase() {
         run(launch = true)
 
         assertEquals(listOf("b.pdf"), notified())
+        assertEquals(listOf("b.pdf"), db.courseChangeDao().observeAll().first().map { it.change.filename })
     }
 
     /**
@@ -353,7 +363,8 @@ class IncrementalSyncTest : DaoTestBase() {
         functions: ServerFunctionsCache = ServerFunctionsCache({ moodle }, tokens)
     ): ListenableWorker.Result {
         val checker = CourseChecker(courseRepository(), functions)
-        val dashboard = DashboardRepositoryImpl(moodle, db.courseDao(), tokens, { "it" }, Dispatchers.Unconfined)
+        val dashboard = DashboardRepositoryImpl(moodle, db.courseDao(), tokens, { "it" }, mockk(), Dispatchers.Unconfined)
+        val news = CourseNewsRepositoryImpl(db.courseChangeDao(), Dispatchers.Unconfined)
         return TestListenableWorkerBuilder.from(context, CourseSyncWorker::class.java)
             .setInputData(
                 workDataOf(CourseSyncWorker.INPUT_MANUAL_CHECK to manual, CourseSyncWorker.INPUT_LAUNCH_CHECK to launch)
@@ -363,7 +374,17 @@ class IncrementalSyncTest : DaoTestBase() {
                     appContext: Context,
                     workerClassName: String,
                     workerParameters: WorkerParameters
-                ): ListenableWorker = CourseSyncWorker(appContext, workerParameters, checker, dashboard, tokens, store, notifications)
+                ): ListenableWorker = CourseSyncWorker(
+                    appContext,
+                    workerParameters,
+                    checker,
+                    dashboard,
+                    tokens,
+                    store,
+                    news,
+                    RefreshDeadlinesUseCase(FakeDeadlinesRepository().apply { supported = false }, FakeDeadlineReminders()),
+                    notifications
+                )
             })
             .build()
             .doWork()

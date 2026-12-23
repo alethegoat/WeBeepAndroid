@@ -20,16 +20,17 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import it.polimi.webeep.R
+import it.polimi.webeep.core.ui.components.RowLabels
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
 import it.polimi.webeep.feature.course.domain.model.FileResource
 import it.polimi.webeep.feature.course.domain.model.Module
 import it.polimi.webeep.feature.course.domain.model.Section
 import it.polimi.webeep.feature.course.presentation.components.OPENS_BROWSER_TAG
-import it.polimi.webeep.feature.course.presentation.components.RowLabels
 import it.polimi.webeep.feature.course.presentation.components.fileMeta
 import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadState
 import it.polimi.webeep.feature.download.domain.model.DownloadedCopy
+import it.polimi.webeep.feature.sync.domain.model.ChangeType
 import it.polimi.webeep.util.assertTextNotCut
 import it.polimi.webeep.util.plural
 import it.polimi.webeep.util.setAppContent
@@ -85,10 +86,14 @@ class CourseRowsTest {
 
     private val actions = mutableListOf<CourseDetailAction>()
 
-    private fun state(sectionsOpen: Boolean = true, folders: Set<String> = emptySet()): CourseDetailUiState {
+    private fun state(
+        sectionsOpen: Boolean = true,
+        folders: Set<String> = emptySet(),
+        changes: Map<CourseFileId, ChangeType> = emptyMap()
+    ): CourseDetailUiState {
         val context = FileTextContext(now = 0L, zone = ZoneOffset.UTC, locale = Locale.US)
         val models = sections.map { it.toUiModel(isExpanded = sectionsOpen, courseId = 1, context = context) }
-        val content = CourseDetailContent.Content(buildCourseListItems(models, folders, query = ""))
+        val content = CourseDetailContent.Content(buildCourseListItems(models.withChanges(changes), folders, query = ""))
         return previewCourseState(content, folders = folders).copy(downloads = DownloadSnapshot())
     }
 
@@ -252,5 +257,23 @@ class CourseRowsTest {
         }
 
         composeRule.onNodeWithText("$meta · ${string(R.string.download_status_update)}").assertTextNotCut()
+    }
+
+    @Test
+    fun `news are named on the file and counted on what contains it`() {
+        val changes = mapOf(
+            CourseFileId(10, "/", "slides.pdf") to ChangeType.UPDATED,
+            CourseFileId(11, "/Extra/", "a.pdf") to ChangeType.ADDED,
+            // Same name, another module: not this file.
+            CourseFileId(99, "/", "slides.pdf") to ChangeType.ADDED
+        )
+        show(state(folders = setOf(folderRootKey(11), folderKey(11, "/Extra")), changes = changes))
+
+        fun lead(text: String) = composeRule.onNodeWithText(text).fetchSemanticsNode().config[SemanticsProperties.Text][1].text
+        assertTrue(lead("Slides").startsWith(string(R.string.news_updated)))
+        assertTrue(lead("a.pdf").startsWith(string(R.string.news_added)))
+        assertEquals(plural(R.plurals.news_count, 1), lead("Material"))
+        assertEquals(plural(R.plurals.news_count, 1), lead("Extra"))
+        composeRule.onNodeWithText("${plural(R.plurals.news_count, 2)} · ", substring = true).assertIsDisplayed()
     }
 }

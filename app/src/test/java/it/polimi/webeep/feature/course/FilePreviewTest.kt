@@ -1,9 +1,9 @@
 package it.polimi.webeep.feature.course
 
-import it.polimi.webeep.feature.course.presentation.FilePreviewTarget
 import it.polimi.webeep.feature.course.presentation.FileUiModel
 import it.polimi.webeep.feature.course.presentation.previewTargetFor
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
+import it.polimi.webeep.navigation.FilePreviewTarget
 import it.polimi.webeep.navigation.FileViewer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

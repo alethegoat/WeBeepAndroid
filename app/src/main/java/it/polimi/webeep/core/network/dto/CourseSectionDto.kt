@@ -14,5 +14,7 @@ data class CourseSectionDto(
     @SerialName("section") val section: Int = 0,
     @SerialName("hiddenbynumsections") val hiddenbynumsections: Int? = null,
     @SerialName("uservisible") val uservisible: Boolean? = null,
+    /** Set on a section that belongs to a module, e.g. `mod_subsection`. */
+    @SerialName("component") val component: String? = null,
     @SerialName("modules") val modules: List<CourseModuleDto> = emptyList()
 )

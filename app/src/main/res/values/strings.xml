@@ -38,8 +38,7 @@
     <string name="dashboard_error_title">Errore Dashboard</string>
     <string name="retry">Riprova</string>
     <string name="cd_user_avatar">Avatar Utente</string>
-    <string name="cd_remove_fav">Rimuovi dai preferiti</string>
-    <string name="cd_add_fav">Aggiungi ai preferiti</string>
+    <string name="cd_favourite">Preferito</string>
     <string name="politecnico_milano">Politecnico di Milano</string>
     <string name="login_subtitle">Accedi per visualizzare i tuoi corsi</string>
     <string name="login_sso_button">Accedi con SSO</string>
@@ -172,6 +171,23 @@
     <string name="click_expand">Apri</string>
     <string name="click_collapse">Chiudi</string>
     <string name="click_open_in_browser">Apri nel browser</string>
+    <string name="click_open_in_webeep">Apri in WeBeep</string>
+    <string name="activity_assign">Compito</string>
+    <string name="activity_quiz">Quiz</string>
+    <string name="activity_forum">Forum</string>
+    <string name="activity_page">Pagina</string>
+    <string name="activity_book">Libro</string>
+    <string name="activity_choice">Sondaggio</string>
+    <string name="activity_feedback">Questionario</string>
+    <string name="activity_glossary">Glossario</string>
+    <string name="activity_wiki">Wiki</string>
+    <string name="activity_workshop">Workshop</string>
+    <string name="activity_data">Database</string>
+    <string name="activity_lesson">Lezione</string>
+    <string name="activity_scorm">Pacchetto SCORM</string>
+    <string name="activity_h5p">Contenuto interattivo</string>
+    <string name="activity_video_call">Videoconferenza</string>
+    <string name="activity_other">Attività</string>
     <string name="course_meta_code">Codice corso: %1$s</string>
     <string name="course_meta_teacher">Docente: %1$s</string>
     <string name="course_meta_year">Anno accademico %1$s</string>
@@ -233,5 +249,88 @@
         <item quantity="one">Scaricare %d file?</item>
         <item quantity="many">Scaricare %d file?</item>
         <item quantity="other">Scaricare %d file?</item>
+    </plurals>
+    <string name="news_title">Novità</string>
+    <string name="news_added">Nuovo</string>
+    <string name="news_updated">Aggiornato</string>
+    <string name="news_unseen">Da vedere</string>
+    <string name="news_mark_all_seen">Segna tutto come visto</string>
+    <string name="news_open_course">Apri il corso</string>
+    <string name="news_file_gone">non è più nel corso</string>
+    <string name="news_empty_title">Nessuna novità</string>
+    <string name="news_empty_subtitle">Qui trovi i file aggiunti o aggiornati nei corsi negli ultimi due mesi.</string>
+    <string name="news_card_action">Vedi le novità</string>
+    <string name="day_today">Oggi</string>
+    <string name="day_yesterday">Ieri</string>
+    <plurals name="news_count">
+        <item quantity="one">%d novità</item>
+        <item quantity="many">%d novità</item>
+        <item quantity="other">%d novità</item>
+    </plurals>
+    <plurals name="news_card_title">
+        <item quantity="one">%d file nuovo o aggiornato</item>
+        <item quantity="many">%d file nuovi o aggiornati</item>
+        <item quantity="other">%d file nuovi o aggiornati</item>
+    </plurals>
+    <plurals name="news_card_body">
+        <item quantity="one">In %d corso</item>
+        <item quantity="many">In %d corsi</item>
+        <item quantity="other">In %d corsi</item>
+    </plurals>
+    <plurals name="cd_news_unseen">
+        <item quantity="one">Novità, %d da vedere</item>
+        <item quantity="many">Novità, %d da vedere</item>
+        <item quantity="other">Novità, %d da vedere</item>
+    </plurals>
+    <string name="deadlines_title">Scadenze</string>
+    <string name="deadlines_overdue">Scadute</string>
+    <string name="deadlines_tomorrow">Domani</string>
+    <string name="deadlines_next_days">Nei prossimi 7 giorni</string>
+    <string name="deadlines_later">Più avanti</string>
+    <string name="deadlines_empty_title">Nessuna scadenza</string>
+    <string name="deadlines_empty_subtitle">Qui trovi consegne e quiz ancora da fare, dal più urgente.</string>
+    <string name="deadlines_error_title">Impossibile caricare le scadenze</string>
+    <string name="deadline_due_today">Scade oggi alle %1$s</string>
+    <string name="deadline_due_tomorrow">Scade domani alle %1$s</string>
+    <string name="deadline_due_at">Scade %1$s alle %2$s</string>
+    <string name="deadline_card_action">Vedi le scadenze</string>
+    <string name="deadline_notification_title">Scadenza in arrivo</string>
+    <string name="deadline_channel_name">Promemoria scadenze</string>
+    <string name="deadline_channel_desc">Avvisi prima della scadenza di consegne e quiz</string>
+    <string name="settings_reminder_title">Promemoria scadenze</string>
+    <string name="settings_reminder_off">Disattivati</string>
+    <string name="settings_reminder_one_day">Circa 1 giorno prima</string>
+    <string name="settings_reminder_three_hours">Circa 3 ore prima</string>
+    <string name="settings_reminder_both">Circa 1 giorno e 3 ore prima</string>
+    <plurals name="deadline_in_hours">
+        <item quantity="one">Tra %d ora</item>
+        <item quantity="many">Tra %d ore</item>
+        <item quantity="other">Tra %d ore</item>
+    </plurals>
+    <plurals name="deadline_in_minutes">
+        <item quantity="one">Tra %d minuto</item>
+        <item quantity="many">Tra %d minuti</item>
+        <item quantity="other">Tra %d minuti</item>
+    </plurals>
+    <string name="pane_no_course_title">Scegli un corso</string>
+    <string name="pane_no_course_subtitle">I suoi materiali si aprono qui, accanto all\'elenco.</string>
+    <string name="search_all_title">Cerca in tutti i corsi</string>
+    <string name="search_all_placeholder">Corsi, file, attività...</string>
+    <string name="search_everywhere">Cerca «%1$s» in tutti i materiali</string>
+    <string name="search_idle_subtitle">Scrivi almeno due lettere del nome di un corso, un file, una cartella, un link o un\'attività. Funziona anche offline.</string>
+    <string name="search_none_title">Nessun risultato</string>
+    <string name="search_none_subtitle">Prova con meno parole o con una parte del nome.</string>
+    <string name="search_group_courses">Corsi</string>
+    <string name="search_group_materials">Materiali</string>
+    <string name="search_group_activities">Attività</string>
+    <plurals name="search_more">
+        <item quantity="one">%d altro risultato: aggiungi una parola per restringere la ricerca.</item>
+        <item quantity="many">Altri %d risultati: aggiungi una parola per restringere la ricerca.</item>
+        <item quantity="other">Altri %d risultati: aggiungi una parola per restringere la ricerca.</item>
+    </plurals>
+    <plurals name="search_missing_courses">
+        <item quantity="one">I materiali di %d corso non sono ancora qui: apri il corso, oppure tocca «Controlla ora» nelle Impostazioni.</item>
+        <item quantity="many">I materiali di %d corsi non sono ancora qui: apri i corsi, oppure tocca «Controlla ora» nelle Impostazioni.</item>
+        <item quantity="other">I materiali di %d corsi non sono ancora qui: apri i corsi, oppure tocca «Controlla ora» nelle Impostazioni.</item>
     </plurals>
 </resources>

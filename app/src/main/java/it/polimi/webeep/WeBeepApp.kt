@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,9 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
+import it.polimi.webeep.core.common.runCatchingCancellable
 import it.polimi.webeep.core.datastore.SessionState
 import it.polimi.webeep.core.datastore.TokenProvider
 import it.polimi.webeep.core.session.SessionExpiryHandler
@@ -31,37 +31,36 @@ import it.polimi.webeep.core.ui.components.SessionExpiredHost
 import it.polimi.webeep.core.ui.theme.InterFamily
 import it.polimi.webeep.core.ui.theme.OutfitFamily
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
-import it.polimi.webeep.feature.settings.domain.SettingsRepository
 import it.polimi.webeep.feature.settings.domain.model.ThemePreference
+import it.polimi.webeep.navigation.AppNavigator
 import it.polimi.webeep.navigation.CourseDetail
 import it.polimi.webeep.navigation.Dashboard
 import it.polimi.webeep.navigation.NavGraph
 import it.polimi.webeep.navigation.Settings
 import it.polimi.webeep.navigation.navigateToLogin
 import it.polimi.webeep.navigation.navigateToLoginOnTop
+import it.polimi.webeep.navigation.rememberAppNavigator
+import kotlinx.coroutines.flow.StateFlow
 
 /**
- * App root: applies the theme, waits for the secure session store to open (showing a spinner on a cold start) to pick
- * login or dashboard as the start, offers to sign in again when the session expired and navigates back to login when it is lost.
- * [startAtLogin] asks for the login screen (see [startsAtDashboard]); [onNavControllerReady] hands the controller to the
+ * App root: applies the theme, waits for the secure session store to open (behind the splash screen, or showing a spinner
+ * if that takes too long) to pick login or dashboard as the start, offers to sign in again when the session expired and
+ * navigates back to login when it is lost. Draws nothing until [themeSettings] has a value, and tells [splashGate] what
+ * is ready. [startAtLogin] asks for the login screen (see [startsAtDashboard]); [onNavigatorReady] hands the navigator to the
  * activity for deep links.
  */
 @Composable
-fun WeBeepApp(
+internal fun WeBeepApp(
     tokenProvider: TokenProvider,
-    settingsRepository: SettingsRepository,
+    themeSettings: StateFlow<ThemeSettings?>,
+    splashGate: SplashGate,
     sessionExpiryHandler: SessionExpiryHandler,
     startAtLogin: Boolean,
     modifier: Modifier = Modifier,
-    onNavControllerReady: (NavHostController) -> Unit = {}
+    onNavigatorReady: (AppNavigator) -> Unit = {}
 ) {
-    val currentOnNavControllerReady by rememberUpdatedState(onNavControllerReady)
-    val themePreference by settingsRepository.themePreference.collectAsStateWithLifecycle(
-        initialValue = ThemePreference.SYSTEM_DEFAULT
-    )
-    val dynamicColor by settingsRepository.dynamicColorPreference.collectAsStateWithLifecycle(
-        initialValue = false
-    )
+    val currentOnNavigatorReady by rememberUpdatedState(onNavigatorReady)
+    val settings by themeSettings.collectAsStateWithLifecycle()
 
     // Saved, and the token store outlives the Activity: rotating or switching the
     // language recreates the screen in place instead of flashing the spinner. Only a
@@ -72,17 +71,26 @@ fun WeBeepApp(
 
     LaunchedEffect(Unit) {
         // Keystore-backed prefs are opened on IO here, not on the main thread.
-        tokenProvider.ensureLoaded()
+        val loaded = runCatchingCancellable { tokenProvider.ensureLoaded() }.isSuccess
         val state = tokenProvider.sessionState.value
         sessionEndedWhileAway = sessionEndedWhileAway(restoredStartLoggedIn = startLoggedIn, state = state)
         if (startLoggedIn == null) {
             startLoggedIn = startsAtDashboard(state, startAtLogin)
         }
         storeReady = true
-        sessionExpiryHandler.wipeStaleDataIfLoggedOut()
+        if (loaded) {
+            sessionExpiryHandler.wipeStaleDataIfLoggedOut()
+        } else {
+            // Logged out only because nothing could be read: the data may well have an owner, so it stays.
+            splashGate.onLoadFailed()
+        }
     }
 
-    val isDarkTheme = when (themePreference) {
+    // Below the effect above: the session loads while the preferences are being read.
+    val theme = settings ?: return
+    SideEffect { splashGate.onThemeRead() }
+
+    val isDarkTheme = when (theme.theme) {
         ThemePreference.SYSTEM_DEFAULT -> isSystemInDarkTheme()
         ThemePreference.LIGHT -> false
         ThemePreference.DARK -> true
@@ -90,9 +98,10 @@ fun WeBeepApp(
 
     WeBeepTheme(
         darkTheme = isDarkTheme,
-        dynamicColor = dynamicColor
+        dynamicColor = theme.dynamicColor
     ) {
-        val navController = rememberNavController()
+        val navigator = rememberAppNavigator()
+        val navController = navigator.controller
         val fontResolver = LocalFontFamilyResolver.current
         LaunchedEffect(fontResolver) {
             // Warms every typeface instance up front, so the first screen that uses a
@@ -113,8 +122,9 @@ fun WeBeepApp(
                 }
             }
             else -> {
-                LaunchedEffect(navController) {
-                    currentOnNavControllerReady(navController)
+                SideEffect { splashGate.onSessionLoaded() }
+                LaunchedEffect(navigator) {
+                    currentOnNavigatorReady(navigator)
                 }
                 LaunchedEffect(navController, sessionExpiryHandler) {
                     sessionExpiryHandler.sessionLost.collect {
@@ -134,7 +144,7 @@ fun WeBeepApp(
                 ) {
                     NavGraph(
                         startLoggedIn = loggedIn,
-                        navController = navController,
+                        navigator = navigator,
                         modifier = Modifier.fillMaxSize()
                     )
                 }

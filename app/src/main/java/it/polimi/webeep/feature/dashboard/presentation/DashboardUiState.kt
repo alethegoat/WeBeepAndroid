@@ -26,7 +26,15 @@ data class DashboardUiState(
     /** When the cached list was fetched, in epoch milliseconds. */
     val lastUpdatedAt: Long? = null,
     /** Notifications are off, can be asked for and are worth it; the card still waits for courses to be on screen. */
-    val canOfferNotifications: Boolean = false
+    val canOfferNotifications: Boolean = false,
+    /** The server lets courses be marked as favourites: the cards have a star. */
+    val canChangeFavourites: Boolean = false,
+    /** How many files of each course are news the user has not seen; only courses with some. */
+    val unseenNews: Map<Int, Int> = emptyMap(),
+    /** The server tells the deadlines, or some are cached: the bar leads to them. */
+    val hasDeadlines: Boolean = false,
+    /** The first deadline, if it is close enough to be worth a card. */
+    val nextDeadline: NextDeadline? = null
 ) {
     val filtersActive: Boolean get() = searchQuery.isNotEmpty() || filter != DEFAULT_COURSE_FILTER
 
@@ -35,6 +43,10 @@ data class DashboardUiState(
     val showNotificationPrompt: Boolean
         get() = canOfferNotifications && content is DashboardContent.Success && content.courses.isNotEmpty()
 }
+
+/** What the card about a deadline says; [dueAt] is in epoch milliseconds. */
+@Immutable
+data class NextDeadline(val name: String, val courseTitle: String, val dueAt: Long)
 
 /** The mutually exclusive stages of the course list. */
 @Immutable

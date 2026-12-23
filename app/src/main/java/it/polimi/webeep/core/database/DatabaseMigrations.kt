@@ -67,7 +67,44 @@ object DatabaseMigrations {
         }
     }
 
+    /** Adds the `course_changes` table, empty: what changed before is not known. */
+    val MIGRATION_8_9 = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `course_changes` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`courseId` INTEGER NOT NULL, `moduleId` INTEGER NOT NULL, `filepath` TEXT NOT NULL, `filename` TEXT NOT NULL, " +
+                    "`type` TEXT NOT NULL, `detectedAt` INTEGER NOT NULL, `seenAt` INTEGER, " +
+                    "FOREIGN KEY(`courseId`) REFERENCES `courses`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_course_changes_courseId_moduleId_filepath_filename` " +
+                    "ON `course_changes` (`courseId`, `moduleId`, `filepath`, `filename`)"
+            )
+        }
+    }
+
+    /** Adds the `deadlines` table, filled by the next refresh. */
+    val MIGRATION_9_10 = object : Migration(9, 10) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `deadlines` (`eventId` INTEGER NOT NULL, `courseId` INTEGER NOT NULL, " +
+                    "`courseName` TEXT NOT NULL, `name` TEXT NOT NULL, `modName` TEXT NOT NULL, `dueAt` INTEGER NOT NULL, " +
+                    "`url` TEXT, `syncedAt` INTEGER NOT NULL, PRIMARY KEY(`eventId`))"
+            )
+        }
+    }
+
     /** All migrations in order, as passed to the database builder. */
     val ALL: Array<Migration> =
-        arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+        arrayOf(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+            MIGRATION_7_8,
+            MIGRATION_8_9,
+            MIGRATION_9_10
+        )
 }

@@ -4,10 +4,10 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
-import androidx.navigation.NavHostController
 import dagger.hilt.android.AndroidEntryPoint
 import it.polimi.webeep.core.datastore.SessionState
 import it.polimi.webeep.core.datastore.TokenProvider
@@ -15,26 +15,24 @@ import it.polimi.webeep.core.session.SessionExpiryHandler
 import it.polimi.webeep.feature.auth.domain.LoginUseCase
 import it.polimi.webeep.feature.auth.domain.SsoCallbackParser
 import it.polimi.webeep.feature.auth.domain.SsoCallbackRelay
-import it.polimi.webeep.feature.settings.domain.SettingsRepository
+import it.polimi.webeep.feature.deadlines.domain.DeadlineExtras
 import it.polimi.webeep.feature.sync.domain.SyncExtras
 import it.polimi.webeep.feature.sync.domain.SyncScheduling
-import it.polimi.webeep.navigation.CourseDetail
+import it.polimi.webeep.navigation.AppNavigator
+import it.polimi.webeep.navigation.Deadlines
 import it.polimi.webeep.navigation.navigateToLoginFor
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 
 /**
  * Single activity hosting the Compose UI. It also receives the SSO callback deep link (handed to the login screen
- * through `SsoCallbackRelay`) and the taps on sync notifications.
+ * through `SsoCallbackRelay`) and the taps on the notifications.
  */
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var tokenProvider: TokenProvider
-
-    @Inject
-    lateinit var settingsRepository: SettingsRepository
 
     @Inject
     lateinit var syncScheduler: SyncScheduling
@@ -45,13 +43,18 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var sessionExpiryHandler: SessionExpiryHandler
 
-    private var navController: NavHostController? = null
+    private val startViewModel: AppStartViewModel by viewModels()
+
+    private var navigator: AppNavigator? = null
     private var pendingCourseId: Int? = null
+    private var pendingDeadlines = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Must run before super.onCreate: swaps Theme.WeBeep.Starting for Theme.WeBeep.
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        val splashGate = startViewModel.splashGate
+        splashScreen.setKeepOnScreenCondition { splashGate.keepOnScreen }
 
         enableEdgeToEdge()
 
@@ -59,22 +62,23 @@ class MainActivity : AppCompatActivity() {
         val isFreshStart = savedInstanceState == null
         if (isFreshStart) {
             consumeSsoDeepLink(intent)
-            checkCourseIntent(intent)
+            checkNotificationIntent(intent)
         }
         val startAtLogin = ssoCallbackRelay.hasPending
 
         setContent {
             WeBeepApp(
                 tokenProvider = tokenProvider,
-                settingsRepository = settingsRepository,
+                themeSettings = startViewModel.themeSettings,
+                splashGate = splashGate,
                 sessionExpiryHandler = sessionExpiryHandler,
                 startAtLogin = startAtLogin,
-                onNavControllerReady = { controller ->
-                    navController = controller
+                onNavigatorReady = { ready ->
+                    navigator = ready
                     if (ssoCallbackRelay.hasPending) {
-                        controller.navigateToLoginFor(tokenProvider.sessionState.value)
+                        ready.controller.navigateToLoginFor(tokenProvider.sessionState.value)
                     }
-                    openPendingCourse(controller)
+                    openPendingScreen(ready)
                 }
             )
         }
@@ -94,24 +98,26 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val hasSsoCallback = consumeSsoDeepLink(intent)
-        checkCourseIntent(intent)
+        checkNotificationIntent(intent)
         setIntent(intent)
 
-        // Without a NavController yet, onNavControllerReady routes to login.
-        val controller = navController ?: return
+        // Without a navigator yet, onNavigatorReady routes to login.
+        val ready = navigator ?: return
         if (hasSsoCallback) {
-            controller.navigateToLoginFor(tokenProvider.sessionState.value)
+            ready.controller.navigateToLoginFor(tokenProvider.sessionState.value)
         }
-        openPendingCourse(controller)
+        openPendingScreen(ready)
     }
 
-    private fun openPendingCourse(controller: NavHostController) {
-        val courseId = pendingCourseId ?: return
+    private fun openPendingScreen(navigator: AppNavigator) {
+        val courseId = pendingCourseId
+        val opensDeadlines = pendingDeadlines
         pendingCourseId = null
-        // A cached course is readable with an expired session.
-        if (tokenProvider.sessionState.value != SessionState.LOGGED_OUT) {
-            controller.navigate(CourseDetail(courseId))
-        }
+        pendingDeadlines = false
+        // What is cached is readable with an expired session.
+        if (tokenProvider.sessionState.value == SessionState.LOGGED_OUT) return
+        if (courseId != null) navigator.openCourse(courseId)
+        if (opensDeadlines) navigator.controller.navigate(Deadlines) { launchSingleTop = true }
     }
 
     /**
@@ -127,11 +133,15 @@ class MainActivity : AppCompatActivity() {
         return token != null && ssoCallbackRelay.offer(token)
     }
 
-    private fun checkCourseIntent(intent: Intent) {
+    private fun checkNotificationIntent(intent: Intent) {
         val courseId = intent.getIntExtra(SyncExtras.COURSE_ID, -1)
         if (courseId > 0) {
             pendingCourseId = courseId
             intent.removeExtra(SyncExtras.COURSE_ID)
+        }
+        if (intent.getBooleanExtra(DeadlineExtras.OPEN_DEADLINES, false)) {
+            pendingDeadlines = true
+            intent.removeExtra(DeadlineExtras.OPEN_DEADLINES)
         }
     }
 }

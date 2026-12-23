@@ -1,6 +1,7 @@
 package it.polimi.webeep.core.datastore
 
 import android.app.Application
+import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
@@ -140,6 +141,8 @@ class TokenManagerTest {
 
     @Test
     fun legacyPrefsFile_isDeletedOnLoadAndNeverImported() = runBlocking {
+        // setup() has already cleaned up once: start again like an install that never did.
+        application.getSharedPreferences("webeep_legacy_cleanup", Context.MODE_PRIVATE).edit().clear().commit()
         legacyPrefsFile().apply {
             parentFile?.mkdirs()
             writeText("<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"x\">garbage</string></map>")

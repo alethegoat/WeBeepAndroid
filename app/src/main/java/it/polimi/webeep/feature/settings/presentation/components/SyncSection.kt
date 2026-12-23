@@ -5,7 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
@@ -14,6 +16,7 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -24,10 +27,15 @@ import it.polimi.webeep.core.ui.components.GroupedListItem
 import it.polimi.webeep.core.ui.components.SettingsRow
 import it.polimi.webeep.core.ui.components.SettingsSectionTitle
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
+import it.polimi.webeep.core.ui.util.isLargeText
+import it.polimi.webeep.feature.settings.domain.model.DeadlineReminder
 import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
 import it.polimi.webeep.feature.sync.domain.SyncRunStatus
 
-/** Wi-Fi only, how often to check, the manual "check now" and whether the results can be notified. */
+/**
+ * Wi-Fi only, how often to check, the manual "check now", when to be reminded of a deadline (no row without [deadlineReminder])
+ * and whether all of this can be notified.
+ */
 @Composable
 fun SyncSection(
     wifiOnlySync: Boolean,
@@ -37,6 +45,8 @@ fun SyncSection(
     onWifiOnlyChange: (Boolean) -> Unit,
     onFrequencySelect: (SyncFrequency) -> Unit,
     onCheckNowClick: () -> Unit,
+    deadlineReminder: DeadlineReminder?,
+    onReminderSelect: (DeadlineReminder) -> Unit,
     notificationsEnabled: Boolean,
     onNotificationsClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -61,6 +71,11 @@ fun SyncSection(
                 checkStatus = checkStatus,
                 onCheckNowClick = onCheckNowClick
             )
+        }
+        if (deadlineReminder != null) {
+            GroupedListItem(position = GroupPosition.MIDDLE) {
+                DeadlineReminderItem(selected = deadlineReminder, onSelect = onReminderSelect)
+            }
         }
         GroupedListItem(position = GroupPosition.BOTTOM) {
             NotificationsItem(enabled = notificationsEnabled, onClick = onNotificationsClick)
@@ -87,6 +102,23 @@ private fun SyncFrequencyItem(selectedFrequency: SyncFrequency, onFrequencySelec
 }
 
 @Composable
+private fun DeadlineReminderItem(selected: DeadlineReminder, onSelect: (DeadlineReminder) -> Unit) {
+    val options = listOf(
+        DeadlineReminder.OFF to stringResource(R.string.settings_reminder_off),
+        DeadlineReminder.ONE_DAY to stringResource(R.string.settings_reminder_one_day),
+        DeadlineReminder.THREE_HOURS to stringResource(R.string.settings_reminder_three_hours),
+        DeadlineReminder.ONE_DAY_AND_THREE_HOURS to stringResource(R.string.settings_reminder_both)
+    )
+    SettingsDropdownRow(
+        icon = Icons.Rounded.Alarm,
+        title = stringResource(R.string.settings_reminder_title),
+        options = options,
+        selected = options.first { it.first == selected }.second,
+        onSelect = onSelect
+    )
+}
+
+@Composable
 private fun LastCheckItem(lastCheckAt: Long?, checkStatus: SyncRunStatus, onCheckNowClick: () -> Unit) {
     val status = when {
         checkStatus == SyncRunStatus.RUNNING -> stringResource(R.string.settings_check_started)
@@ -97,19 +129,33 @@ private fun LastCheckItem(lastCheckAt: Long?, checkStatus: SyncRunStatus, onChec
         )
         else -> stringResource(R.string.settings_last_check_never)
     }
-    SettingsRow(
-        icon = Icons.Rounded.Notifications,
-        title = stringResource(R.string.settings_last_check_title),
-        subtitle = status
-    ) {
-        TextButton(
-            onClick = onCheckNowClick,
-            // A queued check can be asked again: it then starts at once.
-            enabled = checkStatus != SyncRunStatus.RUNNING,
-            modifier = Modifier.heightIn(min = WeBeepSpacing.touchTarget)
+    // A queued check can be asked again: it then starts at once.
+    val canCheck = checkStatus != SyncRunStatus.RUNNING
+    val largeText = isLargeText()
+    Column {
+        SettingsRow(
+            icon = Icons.Rounded.Notifications,
+            title = stringResource(R.string.settings_last_check_title),
+            subtitle = status
         ) {
-            Text(stringResource(R.string.settings_check_now))
+            if (!largeText) CheckNowButton(enabled = canCheck, onClick = onCheckNowClick)
         }
+        if (largeText) {
+            CheckNowButton(
+                enabled = canCheck,
+                onClick = onCheckNowClick,
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .padding(end = WeBeepSpacing.xs, bottom = WeBeepSpacing.xs)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CheckNowButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = WeBeepSpacing.touchTarget)) {
+        Text(stringResource(R.string.settings_check_now))
     }
 }
 

@@ -34,7 +34,9 @@ class TokenManagerTest {
         application.deleteSharedPreferences("webeep_secure_prefs")
     }
 
-    private fun manager(store: FakeCredentialStore) = TokenManager(application, { store }, dispatcher)
+    private var keyDeletions = 0
+
+    private fun manager(store: FakeCredentialStore) = TokenManager(application, { store }, dispatcher) { keyDeletions++ }
 
     private fun writeLegacyFile() {
         legacyPrefs.parentFile?.mkdirs()
@@ -314,6 +316,20 @@ class TokenManagerTest {
         tokens.clearAll()
 
         assertFalse(legacyPrefs.exists())
+    }
+
+    @Test
+    fun `the legacy cleanup runs once per install and again at every logout`() = runTest {
+        val store = FakeCredentialStore()
+        manager(store).ensureLoaded()
+        val later = manager(store)
+
+        later.ensureLoaded()
+        assertEquals(1, keyDeletions)
+
+        later.clearAll()
+        later.clearAll()
+        assertEquals(3, keyDeletions)
     }
 
     @Test

@@ -231,4 +231,49 @@ class CourseListItemsTest {
         assertTrue((items.first() as CourseListItem.SectionHeader).downloads.isEmpty())
         assertTrue(items.filterIsInstance<CourseListItem.Module>().all { it.downloads.isEmpty() })
     }
+
+    private fun activity(id: Int, type: String) = ModuleUiModel(
+        id = id,
+        name = "Consegna $id",
+        type = type,
+        iconUrl = null,
+        description = null,
+        url = "https://webeep.polimi.it/mod/$type/view.php?id=$id",
+        files = emptyList()
+    )
+
+    @Test
+    fun activitiesAreRowsThatCountNoFilesAndOfferNoDownload() {
+        val section = SectionUiModel(
+            id = 1,
+            name = "S",
+            summary = null,
+            modules = listOf(activity(50, "assign"), activity(51, "a_type_of_tomorrow")),
+            isExpanded = true
+        )
+
+        val items = buildCourseListItems(listOf(section), expandedFolders = emptySet(), query = "").items
+
+        assertEquals(listOf("section:1", "module:50", "module:51"), items.map { it.key })
+        val header = items.first() as CourseListItem.SectionHeader
+        assertEquals(0, header.fileCount)
+        assertTrue(header.downloads.isEmpty())
+        val rows = items.filterIsInstance<CourseListItem.Module>()
+        assertTrue(rows.all { it.kind == ModuleKind.ACTIVITY && it.downloads.isEmpty() })
+    }
+
+    @Test
+    fun searchFindsActivitiesByName() {
+        val section = SectionUiModel(
+            id = 1,
+            name = "S",
+            summary = null,
+            modules = listOf(singleFile, activity(50, "quiz")),
+            isExpanded = false
+        )
+
+        val items = buildCourseListItems(listOf(section), expandedFolders = emptySet(), query = "consegna 50").items
+
+        assertEquals(listOf("section:1", "module:50"), items.map { it.key })
+    }
 }

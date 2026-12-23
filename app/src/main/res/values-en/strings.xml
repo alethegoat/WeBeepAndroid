@@ -38,8 +38,7 @@
     <string name="dashboard_error_title">Dashboard Error</string>
     <string name="retry">Retry</string>
     <string name="cd_user_avatar">User Avatar</string>
-    <string name="cd_remove_fav">Remove from favorites</string>
-    <string name="cd_add_fav">Add to favorites</string>
+    <string name="cd_favourite">Favorite</string>
     <string name="politecnico_milano">Politecnico di Milano</string>
     <string name="login_subtitle">Log in to view your courses</string>
     <string name="login_sso_button">Login with SSO</string>
@@ -172,6 +171,23 @@
     <string name="click_expand">Expand</string>
     <string name="click_collapse">Collapse</string>
     <string name="click_open_in_browser">Open in browser</string>
+    <string name="click_open_in_webeep">Open in WeBeep</string>
+    <string name="activity_assign">Assignment</string>
+    <string name="activity_quiz">Quiz</string>
+    <string name="activity_forum">Forum</string>
+    <string name="activity_page">Page</string>
+    <string name="activity_book">Book</string>
+    <string name="activity_choice">Poll</string>
+    <string name="activity_feedback">Questionnaire</string>
+    <string name="activity_glossary">Glossary</string>
+    <string name="activity_wiki">Wiki</string>
+    <string name="activity_workshop">Workshop</string>
+    <string name="activity_data">Database</string>
+    <string name="activity_lesson">Lesson</string>
+    <string name="activity_scorm">SCORM package</string>
+    <string name="activity_h5p">Interactive content</string>
+    <string name="activity_video_call">Video conference</string>
+    <string name="activity_other">Activity</string>
     <string name="course_meta_code">Course code: %1$s</string>
     <string name="course_meta_teacher">Lecturer: %1$s</string>
     <string name="course_meta_year">Academic year %1$s</string>
@@ -230,5 +246,80 @@
     <plurals name="bulk_download_title">
         <item quantity="one">Download %d file?</item>
         <item quantity="other">Download %d files?</item>
+    </plurals>
+    <string name="news_title">What\'s new</string>
+    <string name="news_added">New</string>
+    <string name="news_updated">Updated</string>
+    <string name="news_unseen">Not seen yet</string>
+    <string name="news_mark_all_seen">Mark all as seen</string>
+    <string name="news_open_course">Open the course</string>
+    <string name="news_file_gone">no longer in the course</string>
+    <string name="news_empty_title">Nothing new</string>
+    <string name="news_empty_subtitle">The files added or updated in your courses in the last two months appear here.</string>
+    <string name="news_card_action">See what\'s new</string>
+    <string name="day_today">Today</string>
+    <string name="day_yesterday">Yesterday</string>
+    <plurals name="news_count">
+        <item quantity="one">%d new or updated</item>
+        <item quantity="other">%d new or updated</item>
+    </plurals>
+    <plurals name="news_card_title">
+        <item quantity="one">%d new or updated file</item>
+        <item quantity="other">%d new or updated files</item>
+    </plurals>
+    <plurals name="news_card_body">
+        <item quantity="one">In %d course</item>
+        <item quantity="other">In %d courses</item>
+    </plurals>
+    <plurals name="cd_news_unseen">
+        <item quantity="one">What\'s new, %d not seen yet</item>
+        <item quantity="other">What\'s new, %d not seen yet</item>
+    </plurals>
+    <string name="deadlines_title">Deadlines</string>
+    <string name="deadlines_overdue">Overdue</string>
+    <string name="deadlines_tomorrow">Tomorrow</string>
+    <string name="deadlines_next_days">In the next 7 days</string>
+    <string name="deadlines_later">Later</string>
+    <string name="deadlines_empty_title">No deadlines</string>
+    <string name="deadlines_empty_subtitle">The assignments and quizzes you still have to do appear here, the most urgent first.</string>
+    <string name="deadlines_error_title">Unable to load the deadlines</string>
+    <string name="deadline_due_today">Due today at %1$s</string>
+    <string name="deadline_due_tomorrow">Due tomorrow at %1$s</string>
+    <string name="deadline_due_at">Due %1$s at %2$s</string>
+    <string name="deadline_card_action">See the deadlines</string>
+    <string name="deadline_notification_title">Upcoming deadline</string>
+    <string name="deadline_channel_name">Deadline reminders</string>
+    <string name="deadline_channel_desc">Alerts before assignments and quizzes are due</string>
+    <string name="settings_reminder_title">Deadline reminders</string>
+    <string name="settings_reminder_off">Off</string>
+    <string name="settings_reminder_one_day">About 1 day before</string>
+    <string name="settings_reminder_three_hours">About 3 hours before</string>
+    <string name="settings_reminder_both">About 1 day and 3 hours before</string>
+    <plurals name="deadline_in_hours">
+        <item quantity="one">In %d hour</item>
+        <item quantity="other">In %d hours</item>
+    </plurals>
+    <plurals name="deadline_in_minutes">
+        <item quantity="one">In %d minute</item>
+        <item quantity="other">In %d minutes</item>
+    </plurals>
+    <string name="pane_no_course_title">Choose a course</string>
+    <string name="pane_no_course_subtitle">Its materials open here, beside the list.</string>
+    <string name="search_all_title">Search in all courses</string>
+    <string name="search_all_placeholder">Courses, files, activities...</string>
+    <string name="search_everywhere">Search “%1$s” in all materials</string>
+    <string name="search_idle_subtitle">Type at least two letters of the name of a course, file, folder, link or activity. It works offline too.</string>
+    <string name="search_none_title">No results</string>
+    <string name="search_none_subtitle">Try fewer words or a part of the name.</string>
+    <string name="search_group_courses">Courses</string>
+    <string name="search_group_materials">Materials</string>
+    <string name="search_group_activities">Activities</string>
+    <plurals name="search_more">
+        <item quantity="one">%d more result: add a word to narrow the search.</item>
+        <item quantity="other">%d more results: add a word to narrow the search.</item>
+    </plurals>
+    <plurals name="search_missing_courses">
+        <item quantity="one">The materials of %d course are not here yet: open the course, or tap “Check now” in Settings.</item>
+        <item quantity="other">The materials of %d courses are not here yet: open the courses, or tap “Check now” in Settings.</item>
     </plurals>
 </resources>

@@ -29,16 +29,13 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -51,6 +48,7 @@ import it.polimi.webeep.core.ui.components.WeBeepSnackbarHost
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
+import it.polimi.webeep.core.ui.util.HideKeyboardOnScroll
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
 import it.polimi.webeep.core.ui.util.courseSharedBounds
 import it.polimi.webeep.core.ui.util.errorIllustrationFor
@@ -62,14 +60,13 @@ import it.polimi.webeep.feature.course.presentation.components.CourseSectionsSke
 import it.polimi.webeep.feature.course.presentation.components.CourseTopBar
 import it.polimi.webeep.feature.course.presentation.components.MaxContentWidth
 import it.polimi.webeep.feature.course.presentation.components.fallbackCourseTitle
-import kotlinx.coroutines.flow.filter
 
 /** Searchable list of the course's sections, folders and files, driven entirely by [state]. */
 @Composable
 fun CourseDetailScreen(
     state: CourseDetailUiState,
     onAction: (CourseDetailAction) -> Unit,
-    onBackClick: () -> Unit,
+    onBackClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
@@ -124,17 +121,6 @@ fun CourseDetailScreen(
             onAction = onAction,
             onTitleBottom = { titleBottom = it }
         )
-    }
-}
-
-/** Collected, not read in composition: scrolling never recomposes the screen. */
-@Composable
-private fun HideKeyboardOnScroll(lazyListState: LazyListState) {
-    val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(lazyListState, keyboard) {
-        snapshotFlow { lazyListState.isScrollInProgress }
-            .filter { it }
-            .collect { keyboard?.hide() }
     }
 }
 

@@ -6,6 +6,7 @@ import it.polimi.webeep.core.network.dto.ModuleContentDto
 import it.polimi.webeep.feature.course.data.CourseContentMapper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CourseContentMapperTest {
@@ -181,4 +182,133 @@ class CourseContentMapperTest {
         assertEquals(listOf("note.pdf", "Pagina"), italian.modules.flatMap { module -> module.files.map { it.filename } })
         assertEquals(listOf("note.pdf", "Pagina"), english.modules.flatMap { module -> module.files.map { it.filename } })
     }
+
+    @Test
+    fun `activities keep their type and page and have no files`() {
+        val types = listOf("assign", "quiz", "forum", "page", "book", "choice", "a_type_of_tomorrow")
+
+        val mapped = map(
+            CourseSectionDto(
+                id = 1,
+                modules = types.mapIndexed { index, type ->
+                    module(index, type, url = "https://webeep.polimi.it/mod/$type/view.php?id=$index&token=secret").copy(
+                        contents = listOf(ModuleContentDto(type = "file", filename = "content.html", fileurl = "https://x/content.html"))
+                    )
+                }
+            )
+        )
+
+        val modules = mapped.sections.single().modules
+        assertEquals(types, modules.map { it.modName })
+        assertEquals("https://webeep.polimi.it/mod/assign/view.php?id=0", modules.first().url)
+        assertTrue(modules.all { it.files.isEmpty() })
+        assertEquals(types, mapped.moduleEntities.map { it.modName })
+        assertTrue(mapped.contentEntities.isEmpty())
+    }
+
+    @Test
+    fun `files and links keep their pseudo-file`() {
+        val types = listOf("resource", "folder", "url", "lti", "webex")
+
+        val mapped = map(CourseSectionDto(id = 1, modules = types.mapIndexed { index, type -> module(index, type) }))
+
+        assertEquals(List(types.size) { 1 }, mapped.sections.single().modules.map { it.files.size })
+    }
+
+    @Test
+    fun `labels, activities without a page and the modules of subsections are left out`() {
+        val mapped = map(
+            CourseSectionDto(
+                id = 1,
+                modules = listOf(
+                    module(1, "label"),
+                    module(2, "quiz", url = null),
+                    module(3, "assign", url = " "),
+                    module(4, "subsection"),
+                    module(5, "resource", url = null)
+                )
+            )
+        )
+
+        assertEquals(listOf(5), mapped.sections.single().modules.map { it.id })
+    }
+
+    @Test
+    fun `subsections follow their parent in the order of its modules`() {
+        val mapped = map(
+            section(1, subsection(30), subsection(20)),
+            section(2),
+            delegated(20),
+            delegated(30)
+        )
+
+        assertEquals(listOf(1, 30, 20, 2), mapped.sections.map { it.id })
+        assertEquals(listOf(0, 1, 2, 3), mapped.sections.map { it.sectionNumber })
+        assertEquals(listOf(0, 1, 2, 3), mapped.sectionEntities.map { it.section })
+    }
+
+    @Test
+    fun `a subsection inside a subsection follows it`() {
+        val mapped = map(section(1, subsection(10)), section(2), delegated(11), delegated(10, subsection(11)), delegated(12))
+
+        assertEquals(listOf(1, 10, 11, 2, 12), mapped.sections.map { it.id })
+    }
+
+    @Test
+    fun `the section of a subsection may be written as a number or as a string`() {
+        val asString = module(9, "subsection").copy(customdata = """{"sectionid":"10"}""")
+
+        val mapped = map(section(1, asString), section(2), delegated(10))
+
+        assertEquals(listOf(1, 10, 2), mapped.sections.map { it.id })
+    }
+
+    @Test
+    fun `a subsection whose place cannot be told stays where Moodle put it`() {
+        val unreadable = listOf(null, "", "not json", "[1]", "{}", """{"sectionid":null}""", """{"sectionid":"x"}""", "\"\"")
+
+        unreadable.forEach { data ->
+            val mapped = map(section(1, module(9, "subsection").copy(customdata = data)), section(2), delegated(10))
+
+            assertEquals("customdata $data", listOf(1, 2, 10), mapped.sections.map { it.id })
+        }
+    }
+
+    @Test
+    fun `sections inside each other are not lost`() {
+        val mapped = map(
+            section(1),
+            delegated(10, subsection(11)),
+            delegated(11, subsection(10)),
+            delegated(12, subsection(12)),
+            delegated(13)
+        )
+
+        assertEquals(listOf(1, 10, 11, 12, 13), mapped.sections.map { it.id })
+    }
+
+    @Test
+    fun `a section without a parent keeps its place and only sections of subsections move`() {
+        val mapped = map(section(1, subsection(2)), section(3), section(2), delegated(10))
+
+        assertEquals(listOf(1, 3, 2, 10), mapped.sections.map { it.id })
+    }
+
+    @Test
+    fun `a section listed by two modules appears once`() {
+        val mapped = map(section(1, subsection(10), subsection(10)), section(2, subsection(10)), delegated(10))
+
+        assertEquals(listOf(1, 10, 2), mapped.sections.map { it.id })
+    }
+
+    private fun map(vararg sections: CourseSectionDto) = CourseContentMapper.map(7, sections.toList(), "it")
+
+    private fun module(id: Int, type: String, url: String? = "https://webeep.polimi.it/mod/$type/view.php?id=$id") =
+        CourseModuleDto(id = id, name = "Module $id", modname = type, url = url)
+
+    private fun subsection(sectionId: Int) = module(1000 + sectionId, "subsection").copy(customdata = """{"sectionid":$sectionId}""")
+
+    private fun section(id: Int, vararg modules: CourseModuleDto) = CourseSectionDto(id = id, modules = modules.toList())
+
+    private fun delegated(id: Int, vararg modules: CourseModuleDto) = section(id, *modules).copy(component = "mod_subsection")
 }

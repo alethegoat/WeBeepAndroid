@@ -19,15 +19,23 @@ import it.polimi.webeep.feature.dashboard.presentation.DashboardAction
 import it.polimi.webeep.feature.dashboard.presentation.DashboardContent
 import it.polimi.webeep.feature.dashboard.presentation.DashboardEffect
 import it.polimi.webeep.feature.dashboard.presentation.DashboardViewModel
+import it.polimi.webeep.feature.dashboard.presentation.NextDeadline
+import it.polimi.webeep.feature.deadlines.DAY
+import it.polimi.webeep.feature.deadlines.HOUR
+import it.polimi.webeep.feature.deadlines.deadline
 import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
 import it.polimi.webeep.util.MainDispatcherRule
+import it.polimi.webeep.util.fakes.FakeCourseNewsRepository
 import it.polimi.webeep.util.fakes.FakeDashboardRepository
+import it.polimi.webeep.util.fakes.FakeDeadlinesRepository
 import it.polimi.webeep.util.fakes.FakeNotificationAccess
 import it.polimi.webeep.util.fakes.FakeSettingsRepository
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -81,10 +89,15 @@ class DashboardViewModelTest {
         fakeDashboardRepository.syncResult = Resource.Success(sampleCourses)
     }
 
+    private val news = FakeCourseNewsRepository()
+    private val deadlines = FakeDeadlinesRepository()
+
     private fun initViewModel(savedStateHandle: SavedStateHandle = SavedStateHandle()) {
         viewModel = DashboardViewModel(
             getCoursesUseCase,
             fakeDashboardRepository,
+            news,
+            deadlines,
             fakeConnectivity,
             settings,
             notificationAccess,
@@ -650,8 +663,124 @@ class DashboardViewModelTest {
         assertEquals(42L, viewModel.uiState.value.lastUpdatedAt)
     }
 
+    private fun TestScope.toggle(times: Int = 1) = repeat(times) {
+        viewModel.onAction(DashboardAction.ToggleFavourite(1))
+        runCurrent()
+    }
+
+    @Test
+    fun `the star can be changed only where the server allows it`() = runTest {
+        fakeDashboardRepository.favouritesSupported = false
+        initViewModel()
+
+        toggle()
+
+        assertFalse(viewModel.uiState.value.canChangeFavourites)
+        assertTrue(fakeDashboardRepository.favouriteCalls.isEmpty())
+    }
+
+    @Test
+    fun `tapping the star asks for the other value`() = runTest {
+        initViewModel()
+        assertTrue(viewModel.uiState.value.canChangeFavourites)
+
+        toggle()
+
+        assertEquals(listOf(1 to true), fakeDashboardRepository.favouriteCalls)
+    }
+
+    @Test
+    fun `a second tap before the list shows the first asks for the value back`() = runTest {
+        fakeDashboardRepository.holdFavourites = true
+        initViewModel()
+
+        toggle(times = 3)
+
+        assertEquals(listOf(1 to true, 1 to false, 1 to true), fakeDashboardRepository.favouriteCalls)
+    }
+
+    @Test
+    fun `only the outcome of the last tap is said`() = runTest {
+        fakeDashboardRepository.holdFavourites = true
+        initViewModel()
+        toggle(times = 2)
+
+        viewModel.effects.test {
+            fakeDashboardRepository.favouriteAnswers[0].complete(Resource.Error(DataError.Network, IOException()))
+            runCurrent()
+            expectNoEvents()
+
+            fakeDashboardRepository.favouriteAnswers[1].complete(Resource.Error(DataError.Network, IOException()))
+            assertEquals(DashboardEffect.ShowError(R.string.error_data_network), awaitItem())
+        }
+    }
+
+    @Test
+    fun `after an answer the next tap starts from the list again`() = runTest {
+        fakeDashboardRepository.holdFavourites = true
+        initViewModel()
+        toggle()
+        // Refused: the list still says it is not a favourite.
+        fakeDashboardRepository.favouriteAnswers[0].complete(Resource.Error(DataError.Network, IOException()))
+        runCurrent()
+
+        toggle()
+
+        assertEquals(listOf(1 to true, 1 to true), fakeDashboardRepository.favouriteCalls)
+    }
+
     private class FakeConnectivityObserver : ConnectivityObserver {
         val online = MutableStateFlow(true)
         override val isOnline: Flow<Boolean> = online
+    }
+
+    @Test
+    fun `the unseen news of each course are part of the state`() = runTest {
+        initViewModel()
+        assertEquals(emptyMap<Int, Int>(), viewModel.uiState.value.unseenNews)
+
+        news.unseenCounts.value = mapOf(1 to 3)
+
+        assertEquals(mapOf(1 to 3), viewModel.uiState.value.unseenNews)
+    }
+
+    @Test
+    fun `the card is for the first deadline of the next two days`() = runTest {
+        val now = System.currentTimeMillis()
+        deadlines.cached.value = listOf(deadline(1, now - HOUR), deadline(2, now + HOUR), deadline(3, now + 2 * HOUR))
+        initViewModel()
+
+        assertEquals(NextDeadline("Homework 2", "Analisi", now + HOUR), viewModel.uiState.value.nextDeadline)
+
+        deadlines.cached.value = listOf(deadline(4, now + 3 * DAY))
+        assertNull(viewModel.uiState.value.nextDeadline)
+    }
+
+    @Test
+    fun `a deadline that passed while the app was away loses its card`() = runTest {
+        val dueAt = System.currentTimeMillis() + 150
+        deadlines.cached.value = listOf(deadline(1, dueAt))
+        initViewModel()
+        assertEquals(dueAt, viewModel.uiState.value.nextDeadline?.dueAt)
+
+        while (System.currentTimeMillis() < dueAt) Thread.sleep(10)
+        viewModel.onAction(DashboardAction.ScreenResumed)
+
+        assertNull(viewModel.uiState.value.nextDeadline)
+    }
+
+    @Test
+    fun `the deadlines have their button when the server tells them or some are cached`() = runTest {
+        deadlines.supported = false
+        initViewModel()
+        assertFalse(viewModel.uiState.value.hasDeadlines)
+
+        deadlines.cached.value = listOf(deadline(1, System.currentTimeMillis() + 30 * DAY))
+        assertTrue(viewModel.uiState.value.hasDeadlines)
+
+        deadlines.cached.value = emptyList()
+        deadlines.supported = true
+        initViewModel()
+        assertTrue(viewModel.uiState.value.hasDeadlines)
     }
 }

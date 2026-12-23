@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.DownloadProgressButton
+import it.polimi.webeep.core.ui.components.RowIconSize
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
 import it.polimi.webeep.core.ui.util.LocalReduceMotion

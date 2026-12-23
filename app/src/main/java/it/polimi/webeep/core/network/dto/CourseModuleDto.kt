@@ -18,6 +18,8 @@ data class CourseModuleDto(
     @SerialName("modplural") val modplural: String? = null,
     @SerialName("indent") val indent: Int? = null,
     @SerialName("description") val description: String? = null,
+    /** JSON encoded by Moodle; each module type puts what it likes in it. */
+    @SerialName("customdata") val customdata: String? = null,
     @SerialName("contents") val contents: List<ModuleContentDto>? = null
 )
 

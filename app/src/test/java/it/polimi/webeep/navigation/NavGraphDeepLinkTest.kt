@@ -34,7 +34,7 @@ class NavGraphDeepLinkTest {
     private fun controllerFor(
         intent: Intent,
         callingPackage: String? = null,
-        builder: NavGraphBuilder.(NavHostController) -> Unit = { appDestinations(it) }
+        builder: NavGraphBuilder.(NavHostController) -> Unit = { appDestinations(AppNavigator(it)) }
     ): NavHostController {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java, intent).setup().get()
         shadowOf(activity).setCallingPackage(callingPackage)
@@ -55,7 +55,7 @@ class NavGraphDeepLinkTest {
         val graph = controllerFor(Intent()).graph
         val links = implicitLinks()
 
-        assertEquals(6, links.size)
+        assertEquals(9, links.size)
         links.forEach { assertFalse("$it", graph.hasDeepLink(it)) }
     }
 

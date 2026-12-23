@@ -9,6 +9,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -176,17 +178,17 @@ class CourseCardTest {
         var toggled = 0
         show(course.copy(isFavourite = false), onFavouriteClick = { toggled++ })
 
-        composeRule.onNodeWithContentDescription(string(R.string.cd_add_fav)).performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.cd_favourite)).assertIsOff().performClick()
 
         assertEquals(1, toggled)
         assertEquals(0, opened)
     }
 
     @Test
-    fun `a favourite offers to be removed`() {
+    fun `the star of a favourite is on`() {
         show(course.copy(isFavourite = true), onFavouriteClick = {})
 
-        composeRule.onNodeWithContentDescription(string(R.string.cd_remove_fav)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.cd_favourite)).assertIsOn()
     }
 
     @Test

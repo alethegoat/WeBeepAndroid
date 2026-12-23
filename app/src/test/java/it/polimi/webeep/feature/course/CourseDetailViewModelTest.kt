@@ -35,8 +35,12 @@ import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadState
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.feature.download.domain.model.DownloadedCopy
+import it.polimi.webeep.feature.news.domain.model.UnseenFile
+import it.polimi.webeep.feature.sync.domain.model.ChangeType
+import it.polimi.webeep.feature.sync.domain.model.FileChange
 import it.polimi.webeep.navigation.FileViewer
 import it.polimi.webeep.util.MainDispatcherRule
+import it.polimi.webeep.util.fakes.FakeCourseNewsRepository
 import it.polimi.webeep.util.fakes.FakeDownloadRepository
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -47,6 +51,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -75,6 +80,7 @@ class CourseDetailViewModelTest {
     lateinit var courseRepository: CourseRepository
 
     private val downloadRepository = FakeDownloadRepository()
+    private val news = FakeCourseNewsRepository()
     private val online = MutableStateFlow(true)
     private val connectivity = object : ConnectivityObserver {
         override val isOnline: Flow<Boolean> = online
@@ -128,6 +134,7 @@ class CourseDetailViewModelTest {
             getCourseContentsUseCase,
             downloadRepository,
             courseRepository,
+            news,
             connectivity,
             { "it" },
             savedStateHandle,
@@ -682,5 +689,48 @@ class CourseDetailViewModelTest {
         viewModel.onAction(CourseDetailAction.CancelBulkDownload(files))
 
         assertEquals(files, downloadRepository.cancelled)
+    }
+
+    private val unseenSyllabus = UnseenFile(7L, FileChange(101, "/", "syllabus.pdf", ChangeType.UPDATED))
+
+    private fun TestScope.shownChange(): ChangeType? {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        val items = (viewModel.uiState.value.content as CourseDetailContent.Content).list.items
+        return items.filterIsInstance<CourseListItem.Module>().single().module.files.single().change
+    }
+
+    @Test
+    fun `a file that is news says so for the whole visit, seen or not`() = runTest {
+        news.unseen.value = listOf(unseenSyllabus)
+        initViewModel()
+
+        viewModel.onAction(CourseDetailAction.VisibilityChange(isVisible = true))
+
+        assertEquals(listOf(7L), news.seenIds)
+        assertEquals(ChangeType.UPDATED, shownChange())
+    }
+
+    @Test
+    fun `news that arrive while the course is not on screen are not seen`() = runTest {
+        initViewModel()
+        viewModel.onAction(CourseDetailAction.VisibilityChange(isVisible = true))
+        viewModel.onAction(CourseDetailAction.VisibilityChange(isVisible = false))
+
+        news.unseen.value = listOf(unseenSyllabus)
+        assertTrue(news.seenIds.isEmpty())
+
+        viewModel.onAction(CourseDetailAction.VisibilityChange(isVisible = true))
+        assertEquals(listOf(7L), news.seenIds)
+    }
+
+    @Test
+    fun `news of a course that could not be loaded are not seen`() = runTest {
+        coEvery { getCourseContentsUseCase(5) } returns flowOf(CachedList(emptyList(), RefreshState.Offline))
+        news.unseen.value = listOf(unseenSyllabus)
+        initViewModel()
+
+        viewModel.onAction(CourseDetailAction.VisibilityChange(isVisible = true))
+
+        assertTrue(news.seenIds.isEmpty())
     }
 }

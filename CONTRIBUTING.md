@@ -47,6 +47,10 @@ ln -s ../../scripts/pre-commit .git/hooks/pre-commit
 
 The hook calls `./gradlew`, so set `JAVA_HOME` as above in the shell you commit from.
 
+## Baseline profile
+
+After changing the start of the app, the dashboard or the course screen, regenerate the committed profiles on an emulator: [ARCHITECTURE.md](docs/ARCHITECTURE.md#startup-and-baseline-profile) has the command.
+
 ## Debug builds
 
 The debug build installs as `io.github.alethegoat.webeep.debug`, shown as "WeBeep Debug", beside the released app. A debug build from before this change has the release's id: uninstall it to install a release.
@@ -79,7 +83,7 @@ Summary; the full version is in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - Failures are `Resource<T>` / `DataError`. Use `resourceOf` or `runCatchingCancellable`, never bare `runCatching` around suspending code.
 - One `StateFlow<XUiState>` per ViewModel, one-shot effects through `Channel<XEffect>` and `ObserveEffects`, an `XRoute` that owns the ViewModel and a stateless `XScreen(state, onAction)` with a preview.
 - Navigation uses `@Serializable` routes. Never put a token in a route, a log line or Room. Run URLs through `stripAuthFromUrl` before storing them.
-- Do not rename or move `CourseSyncWorker`, `DownloadWorker`, the DataStore file and keys, `SyncState` fields, or the persisted enums `ThemePreference` and `SyncFrequency`. Installed apps depend on them.
+- Do not rename or move `CourseSyncWorker`, `DownloadWorker`, `DeadlineReminderWorker`, the DataStore file and keys, `SyncState` fields, or the persisted enums `ThemePreference`, `SyncFrequency` and `DeadlineReminder`. Installed apps depend on them.
 
 ## Tests
 

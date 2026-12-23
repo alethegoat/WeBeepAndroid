@@ -13,6 +13,7 @@ import it.polimi.webeep.core.database.dao.CourseDao
 import it.polimi.webeep.core.database.entity.CourseEntity
 import it.polimi.webeep.core.datastore.TokenProvider
 import it.polimi.webeep.core.network.MoodleApiService
+import it.polimi.webeep.core.network.ServerFunctions
 import it.polimi.webeep.core.network.dto.CourseDto
 import it.polimi.webeep.core.network.dto.SiteInfoDto
 import it.polimi.webeep.feature.dashboard.data.DashboardRepositoryImpl
@@ -41,6 +42,9 @@ class DashboardRepositoryTest {
 
     @MockK
     lateinit var tokenProvider: TokenProvider
+
+    @MockK
+    lateinit var serverFunctions: ServerFunctions
 
     private var language = "it"
     private lateinit var repository: DashboardRepositoryImpl
@@ -103,7 +107,7 @@ class DashboardRepositoryTest {
     @Before
     fun setup() {
         MockKAnnotations.init(this, relaxUnitFun = true)
-        repository = DashboardRepositoryImpl(apiService, courseDao, tokenProvider, { language }, Dispatchers.Unconfined)
+        repository = DashboardRepositoryImpl(apiService, courseDao, tokenProvider, { language }, serverFunctions, Dispatchers.Unconfined)
     }
 
     @Test

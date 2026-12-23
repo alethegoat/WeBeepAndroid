@@ -26,6 +26,7 @@ import it.polimi.webeep.feature.course.domain.model.Module
 import it.polimi.webeep.feature.course.domain.model.Section
 import it.polimi.webeep.feature.dashboard.domain.DashboardRepository
 import it.polimi.webeep.feature.dashboard.domain.model.Course
+import it.polimi.webeep.feature.deadlines.domain.RefreshDeadlinesUseCase
 import it.polimi.webeep.feature.sync.data.AndroidNotificationAccess
 import it.polimi.webeep.feature.sync.data.CourseChecker
 import it.polimi.webeep.feature.sync.data.SyncNotifier
@@ -33,7 +34,11 @@ import it.polimi.webeep.feature.sync.data.SyncStateStore
 import it.polimi.webeep.feature.sync.domain.FileChangeDetector
 import it.polimi.webeep.feature.sync.domain.SyncNotifications
 import it.polimi.webeep.feature.sync.domain.SyncStateRepository
+import it.polimi.webeep.feature.sync.domain.model.ChangeType
 import it.polimi.webeep.feature.sync.domain.model.SyncState
+import it.polimi.webeep.util.fakes.FakeCourseNewsRepository
+import it.polimi.webeep.util.fakes.FakeDeadlineReminders
+import it.polimi.webeep.util.fakes.FakeDeadlinesRepository
 import it.polimi.webeep.util.fakes.FakeSyncNotifications
 import it.polimi.webeep.util.fakes.FakeSyncStateRepository
 import java.io.File
@@ -79,6 +84,9 @@ class CourseSyncWorkerTest {
     private var remoteContents: List<Section> = emptyList()
 
     private val dashboardRepository: DashboardRepository = mockk()
+    private val news = FakeCourseNewsRepository()
+    private val deadlines = FakeDeadlinesRepository()
+    private val reminders = FakeDeadlineReminders()
     private val tokenProvider: TokenProvider = mockk()
     private val sessionState = MutableStateFlow(SessionState.ACTIVE)
 
@@ -163,6 +171,30 @@ class CourseSyncWorkerTest {
         assertEquals(ListenableWorker.Result.failure(), runWorker())
 
         assertEquals(listOf(expiredTitle()), postedTitles())
+    }
+
+    @Test
+    fun `the deadlines are refreshed once per run, and a failure does not fail the check`() = runTest {
+        assertEquals(ListenableWorker.Result.success(), runWorker())
+        assertEquals(1, deadlines.refreshCount)
+        assertTrue(reminders.plannedAfter.isEmpty())
+
+        deadlines.onRefresh = { error("Unexpected") }
+        assertEquals(ListenableWorker.Result.success(), runWorker())
+
+        deadlines.onRefresh = { Resource.Success(emptyList()) }
+        runWorker()
+        assertEquals(3, deadlines.refreshCount)
+        assertEquals(1, reminders.plannedAfter.size)
+    }
+
+    @Test
+    fun `a server without deadlines is not asked for them`() = runTest {
+        deadlines.supported = false
+
+        runWorker()
+
+        assertEquals(0, deadlines.refreshCount)
     }
 
     @Test
@@ -303,6 +335,7 @@ class CourseSyncWorkerTest {
         run.cancelAndJoin()
 
         assertEquals(SyncState(), state.state)
+        assertTrue(news.recorded.isEmpty())
     }
 
     @Test
@@ -344,6 +377,46 @@ class CourseSyncWorkerTest {
         assertEquals(mapOf(COURSE_ID to listOf("b.pdf"), OTHER_COURSE_ID to listOf("y.pdf")), undelivered)
     }
 
+    @Test
+    fun `the first look at a course is not news, a later change is`() = runTest {
+        remoteContents = contents(file("a.pdf", time = 100))
+        runWorker()
+        assertTrue(recordedNews().isEmpty())
+
+        remoteContents = contents(file("a.pdf", time = 300), file("b.pdf", time = 200))
+        runWorker()
+
+        assertEquals(mapOf("a.pdf" to ChangeType.UPDATED, "b.pdf" to ChangeType.ADDED), recordedNews())
+    }
+
+    @Test
+    fun `the news are recorded before the snapshots that hide them`() = runTest {
+        val state = FakeSyncStateRepository()
+        state.state = SyncState(snapshots = mapOf(COURSE_ID to snapshotOf(file("a.pdf", time = 100))))
+        remoteContents = contents(file("a.pdf", time = 100), file("b.pdf", time = 200))
+        var updatesBefore = -1
+        news.onRecord = { updatesBefore = state.updateCount }
+
+        worker(state = state, notifications = FakeSyncNotifications()).doWork()
+
+        assertEquals(0, updatesBefore)
+        assertEquals(mapOf("b.pdf" to ChangeType.ADDED), recordedNews())
+    }
+
+    @Test
+    fun `news that cannot be written do not cost the notifications`() = runTest {
+        remoteContents = contents(file("a.pdf", time = 100))
+        runWorker()
+        news.onRecord = { throw IllegalStateException("disk full") }
+
+        remoteContents = contents(file("a.pdf", time = 100), file("b.pdf", time = 200))
+
+        assertEquals(ListenableWorker.Result.success(), runWorker())
+        assertTrue(courseNotificationLines().single().contains("b.pdf"))
+    }
+
+    private fun recordedNews() = news.recorded.flatten().flatMap { it.changes }.associate { it.filename to it.type }
+
     private fun givenTwoCourses() {
         every { dashboardRepository.getCoursesFromCache() } returns flowOf(listOf(course(), course(OTHER_COURSE_ID)))
         every { courseRepository.getCachedCourseContents(OTHER_COURSE_ID) } returns flowOf(emptyList())
@@ -365,7 +438,17 @@ class CourseSyncWorkerTest {
         .setRunAttemptCount(runAttemptCount)
         .setWorkerFactory(object : WorkerFactory() {
             override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker =
-                CourseSyncWorker(appContext, workerParameters, checker(), dashboardRepository, tokenProvider, state, notifications)
+                CourseSyncWorker(
+                    appContext,
+                    workerParameters,
+                    checker(),
+                    dashboardRepository,
+                    tokenProvider,
+                    state,
+                    news,
+                    RefreshDeadlinesUseCase(deadlines, reminders),
+                    notifications
+                )
         })
         .build()
 

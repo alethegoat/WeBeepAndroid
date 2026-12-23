@@ -6,6 +6,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- On tablets and unfolded foldables the course list and the open course are side by side.
+- Search in all courses: files, folders, links and activities by name, also offline, whatever their accents and case.
+- Deadlines: what you still have to hand in or answer in every course, also offline, with a reminder before each one.
+- What's new: a list of the files added or updated in every course, with a badge on courses and files.
+- Assignments, quizzes, forums, pages and the other activities are listed in the course and open in WeBeep.
+- Mark courses as favourites: they come first.
 - Releases carry a signed proof of where they were built.
 - After a sign-in tab closed without signing you in, the login screen offers to open the page in the browser.
 - Downloads show their progress, can be cancelled, and a file the teacher has replaced is marked as having a new version.
@@ -24,6 +30,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Changed
 
+- Ready for Android 17 (`targetSdk` 37): connections to WeBeep need certificates published in the Certificate Transparency logs.
+- Audio and video stop for calls and for other apps' audio, and pause when headphones are unplugged.
 - Debug builds install beside the real app.
 - Signing in uses an Auth Tab where the browser has it, so no other app can receive the answer.
 - PDFs stay sharp when zoomed in.
@@ -37,6 +45,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - When WeBeep rejects the token you stay in the app with cached courses and downloads and can sign in again from a banner; data is erased only on logout or when a different user signs in.
 - Notifications are asked for after signing in, with an explanation; the settings show whether they are on.
 - "Check now" starts at once, on any network and with a low battery.
+- The splash screen stays until the first screen is ready, instead of giving way to a spinner or to the wrong theme.
+- Releases carry a baseline profile, so that Android can compile the start, the course list and the course screen ahead of time.
 - Background checks use much less data: only courses with changes are downloaded again, with a full check every 12 hours.
 - Opening the app does not check again within 30 minutes.
 - New course list: every course has its cover at the side, the progress is also written as a percentage and the filters are chips.
@@ -46,6 +56,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- Subsections are shown where the teacher put them.
 - A download interrupted by closing the app or losing the connection is no longer lost.
 - The logo and the card of the sign-in screen are no longer cut while they come in.
 - A background check that cannot refresh the course list tries again instead of ending as done.
@@ -55,6 +66,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Tapping a downloaded file that no installed app can open shows a message instead of an empty list of apps.
 - Screen readers say whether a section or folder of a course is open or closed.
 - With large text the name of a course is no longer cut.
+- With large text the theme can be read and chosen in the settings, and "Check now" no longer squeezes its row.
 - Course materials are listed in the order set by the teacher instead of by internal id; courses already cached are reordered the next time they are refreshed.
 - A permission denied by WeBeep on a single request no longer signs the user out and deletes the local data; only a rejected token does.
 - A late answer to a request made with an older token no longer ends the current session.

@@ -264,6 +264,22 @@ class DownloadStorageTest {
     }
 
     @Test
+    fun `reconcile lists the directory once however many files there are`() = runBlocking {
+        val files = (1..5).map { resourceFile(id = it, name = "notes$it.pdf") }
+        env.storage().let { storage -> files.forEach { storage.save(it) } }
+        File(env.directory, "old.part").apply { writeText("half") }.setLastModified(env.now - TimeUnit.DAYS.toMillis(8))
+        env.listings = 0
+
+        val storage = env.storage()
+        storage.reconcile()
+        files.forEach { assertNotNull(storage.copyOf(it.key)) }
+
+        assertEquals(1, env.listings)
+        assertEquals(files.map { it.localName }.sorted(), env.names())
+        assertEquals(5, env.dao.getAll().size)
+    }
+
+    @Test
     fun `reconcile drops a record without a file`() = runBlocking {
         env.dao.upsert(DownloadEntity("gone.pdf", "key", 1, "gone.pdf", 3, null, 1))
 

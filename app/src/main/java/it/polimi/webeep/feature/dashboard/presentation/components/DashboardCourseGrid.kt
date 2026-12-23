@@ -28,6 +28,7 @@ import it.polimi.webeep.feature.dashboard.presentation.DashboardAction
 import it.polimi.webeep.feature.dashboard.presentation.DashboardContent
 import it.polimi.webeep.feature.dashboard.presentation.DashboardUiState
 import it.polimi.webeep.feature.dashboard.presentation.components.CourseCard
+import it.polimi.webeep.feature.search.domain.isSearchable
 import kotlinx.coroutines.flow.filter
 
 /** Cards that take part in the first-load entrance (about one screenful). */
@@ -42,6 +43,10 @@ fun DashboardCourseGrid(
     contentPadding: PaddingValues,
     onAction: (DashboardAction) -> Unit,
     onCourseClick: (courseId: Int) -> Unit,
+    onNewsClick: () -> Unit,
+    onDeadlinesClick: () -> Unit,
+    onSearchClick: (query: String) -> Unit,
+    chosenCourseId: Int?,
     playEntrance: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -75,21 +80,47 @@ fun DashboardCourseGrid(
                     onFilterChange = { onAction(DashboardAction.FilterChange(it)) },
                     showNotificationPrompt = state.showNotificationPrompt,
                     onEnableNotifications = { onAction(DashboardAction.EnableNotifications) },
-                    onDismissNotificationPrompt = { onAction(DashboardAction.DismissNotificationPrompt) }
+                    onDismissNotificationPrompt = { onAction(DashboardAction.DismissNotificationPrompt) },
+                    nextDeadline = state.nextDeadline,
+                    onDeadlinesClick = onDeadlinesClick,
+                    unseenNews = state.unseenNews,
+                    onNewsClick = onNewsClick,
+                    onSearchClick = { onSearchClick(state.searchQuery.trim()) }
                 )
+            }
+            if (isSearchable(state.searchQuery)) {
+                item(key = "search_everywhere", span = { GridItemSpan(maxLineSpan) }, contentType = "search_everywhere") {
+                    val query = state.searchQuery.trim()
+                    SearchEverywhereRow(query = query, onClick = { onSearchClick(query) })
+                }
             }
             if (content.visibleCourses.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
                     NoCoursesItem(filtersActive = state.filtersActive, onAction = onAction)
                 }
             } else {
-                courseCards(content.visibleCourses, playEntrance, onCourseClick)
+                val onFavouriteClick = { courseId: Int -> onAction(DashboardAction.ToggleFavourite(courseId)) }
+                courseCards(
+                    courses = content.visibleCourses,
+                    unseenNews = state.unseenNews,
+                    chosenCourseId = chosenCourseId,
+                    playEntrance = playEntrance,
+                    onCourseClick = onCourseClick,
+                    onFavouriteClick = onFavouriteClick.takeIf { state.canChangeFavourites }
+                )
             }
         }
     }
 }
 
-private fun LazyGridScope.courseCards(courses: List<CourseUiModel>, playEntrance: Boolean, onCourseClick: (courseId: Int) -> Unit) {
+private fun LazyGridScope.courseCards(
+    courses: List<CourseUiModel>,
+    unseenNews: Map<Int, Int>,
+    chosenCourseId: Int?,
+    playEntrance: Boolean,
+    onCourseClick: (courseId: Int) -> Unit,
+    onFavouriteClick: ((courseId: Int) -> Unit)?
+) {
     itemsIndexed(
         items = courses,
         key = { _, course -> course.id },
@@ -99,6 +130,9 @@ private fun LazyGridScope.courseCards(courses: List<CourseUiModel>, playEntrance
         CourseCard(
             course = course,
             onClick = { onCourseClick(course.id) },
+            newsCount = unseenNews[course.id] ?: 0,
+            isChosen = course.id == chosenCourseId,
+            onFavouriteClick = onFavouriteClick?.let { toggle -> { toggle(course.id) } },
             modifier = Modifier
                 .animateItem(
                     fadeInSpec = WeBeepMotion.enter(reduceMotion = reduceMotion),

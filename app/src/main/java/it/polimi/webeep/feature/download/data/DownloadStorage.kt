@@ -48,7 +48,8 @@ class DownloadStorage internal constructor(
     private val contentDao: CourseContentDao,
     private val ioDispatcher: CoroutineDispatcher,
     private val usableSpace: (File) -> Long,
-    private val clock: () -> Long
+    private val clock: () -> Long,
+    private val listFiles: (File) -> Array<File>? = File::listFiles
 ) {
     @Inject
     constructor(
@@ -73,7 +74,8 @@ class DownloadStorage internal constructor(
 
     /**
      * Makes the record match the disk, once per process: moves downloads of old versions, forgets records without a
-     * file, records files without one and drops abandoned partial files. A failure never blocks downloads.
+     * file, records files without one and drops abandoned partial files. The directory is listed once for all of it,
+     * because a course with downloads waits for this when it is first opened. A failure never blocks downloads.
      */
     suspend fun reconcile() {
         if (reconciled) return
@@ -81,9 +83,13 @@ class DownloadStorage internal constructor(
             if (reconciled) return
             withContext(ioDispatcher) {
                 runCatchingCancellable { migrateLegacyDownloads() }
-                runCatchingCancellable { dropRecordsWithoutFile() }
-                runCatchingCancellable { recordUnknownFiles() }
-                runCatchingCancellable { dropStalePartials() }
+                runCatchingCancellable { listFiles(store.directory).orEmpty() }.onSuccess { entries ->
+                    val (unfinished, others) = entries.partition(store::isUnfinished)
+                    val finished = others.filter { it.isFile && it.length() > 0 }
+                    runCatchingCancellable { dropRecordsWithoutFile(finished) }
+                    runCatchingCancellable { recordUnknownFiles(finished) }
+                    runCatchingCancellable { dropStalePartials(unfinished) }
+                }
             }
             reconciled = true
         }
@@ -162,7 +168,7 @@ class DownloadStorage internal constructor(
         locked {
             owners.keys.toList().forEach(::revoke)
             owners.clear()
-            store.directory.listFiles()?.forEach { it.deleteRecursively() }
+            listFiles(store.directory)?.forEach { it.deleteRecursively() }
             downloadDao.deleteAll()
         }
     }
@@ -274,19 +280,16 @@ class DownloadStorage internal constructor(
         marker.createNewFile()
     }
 
-    private fun finishedFiles(): List<File> = store.directory.listFiles().orEmpty()
-        .filter { it.isFile && it.length() > 0 && !store.isUnfinished(it) }
-
-    private suspend fun dropRecordsWithoutFile() {
-        val onDisk = finishedFiles().map { it.name }.toSet()
+    private suspend fun dropRecordsWithoutFile(finished: List<File>) {
+        val onDisk = finished.map { it.name }.toSet()
         val missing = downloadDao.getAll().map { it.localName }.filter { it !in onDisk }
         if (missing.isNotEmpty()) downloadDao.deleteByNames(missing)
     }
 
     /** Files with no record, or one that does not say which file it is, are looked up among the cached contents. */
-    private suspend fun recordUnknownFiles() {
+    private suspend fun recordUnknownFiles(finished: List<File>) {
         val records = downloadDao.getAll().associateBy { it.localName }
-        val unknown = finishedFiles().filter { records[it.name]?.fileKey == null }
+        val unknown = finished.filter { records[it.name]?.fileKey == null }
         if (unknown.isEmpty()) return
         val cached = contentDao.getAllFiles()
             .map { DownloadableFile.of(it.fileUrl, it.filename, it.fileSize, it.timeModified, it.courseId) }
@@ -309,9 +312,8 @@ class DownloadStorage internal constructor(
         }
     }
 
-    private fun dropStalePartials() {
+    private fun dropStalePartials(unfinished: List<File>) {
         val limit = clock() - STALE_PARTIAL_AGE_MS
-        val unfinished = store.directory.listFiles().orEmpty().filter(store::isUnfinished)
         // A validator is as old as the partial it belongs to, which is touched at every write.
         val stale = unfinished.filter { file ->
             val partial = File(file.parentFile, file.name.removeSuffix(".etag"))
