@@ -21,12 +21,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -35,15 +32,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.CourseArt
+import it.polimi.webeep.core.ui.components.CourseImage
 import it.polimi.webeep.core.ui.components.courseCoverColors
-import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
-import it.polimi.webeep.core.ui.util.LocalReduceMotion
 
 /** Absorbs the binary rounding of `n / 100f * 100f`, which would turn 53% into 52%. */
 private const val PERCENT_TOLERANCE = 0.0001f
@@ -81,17 +75,8 @@ internal fun CourseCover(key: String, initials: String, image: String?, modifier
             )
         }
         if (!image.isNullOrBlank()) {
-            val context = LocalContext.current
-            val fadeMillis = WeBeepMotion.duration(WeBeepMotion.SHORT_MS, LocalReduceMotion.current)
-            AsyncImage(
-                model = remember(context, image, fadeMillis) {
-                    ImageRequest.Builder(context).data(image).crossfade(fadeMillis).build()
-                },
-                contentDescription = null,
-                // Takes the size of the cover without having a say in it.
-                modifier = Modifier.matchParentSize(),
-                contentScale = ContentScale.Crop
-            )
+            // Takes the size of the cover without having a say in it.
+            CourseImage(url = image, modifier = Modifier.matchParentSize())
         }
     }
 }

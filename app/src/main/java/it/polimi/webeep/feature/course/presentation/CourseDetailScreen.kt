@@ -4,19 +4,27 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -33,11 +41,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import it.polimi.webeep.R
-import it.polimi.webeep.core.common.CourseTitle
 import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.core.common.RefreshState
 import it.polimi.webeep.core.ui.components.EmptyStateView
 import it.polimi.webeep.core.ui.components.StateIllustration
+import it.polimi.webeep.core.ui.components.WeBeepSnackbarHost
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
@@ -47,9 +55,11 @@ import it.polimi.webeep.core.ui.util.errorIllustrationFor
 import it.polimi.webeep.core.ui.util.rememberNavTransitionRunning
 import it.polimi.webeep.feature.course.presentation.components.BulkDownloadDialog
 import it.polimi.webeep.feature.course.presentation.components.CourseContentList
+import it.polimi.webeep.feature.course.presentation.components.CourseHeader
 import it.polimi.webeep.feature.course.presentation.components.CourseSectionsSkeleton
 import it.polimi.webeep.feature.course.presentation.components.CourseTopBar
 import it.polimi.webeep.feature.course.presentation.components.MaxContentWidth
+import it.polimi.webeep.feature.course.presentation.components.fallbackCourseTitle
 import kotlinx.coroutines.flow.filter
 
 /** Searchable list of the course's sections, folders and files, driven entirely by [state]. */
@@ -58,7 +68,8 @@ fun CourseDetailScreen(
     state: CourseDetailUiState,
     onAction: (CourseDetailAction) -> Unit,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val lazyListState = rememberLazyListState()
     HideKeyboardOnScroll(lazyListState)
@@ -73,10 +84,11 @@ fun CourseDetailScreen(
     val isHeaderHidden by remember(lazyListState) {
         derivedStateOf { lazyListState.firstVisibleItemIndex > 0 }
     }
+    // The empty and error states scroll too, when large text does not let them fit.
+    val stateScrollState = rememberScrollState()
+    val isStateScrolled by remember(stateScrollState) { derivedStateOf { stateScrollState.value > 0 } }
     val showsList = state.content is CourseDetailContent.Content
-    val fallbackTitle = stringResource(R.string.course_content_title)
-    val courseTitle = state.courseTitle
-        ?: remember(fallbackTitle) { CourseTitle(code = null, name = fallbackTitle, teacher = null, academicYear = null) }
+    val showsScrollingState = state.content is CourseDetailContent.Empty || state.content is CourseDetailContent.Error
 
     state.bulkDownload?.let { prompt ->
         BulkDownloadDialog(
@@ -92,17 +104,18 @@ fun CourseDetailScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             CourseTopBar(
-                title = courseTitle.name,
+                title = (state.header?.title ?: fallbackCourseTitle()).name,
                 showTitle = showsList && isHeaderHidden,
-                isScrolled = showsList && isContentScrolled,
+                isScrolled = (showsList && isContentScrolled) || (showsScrollingState && isStateScrolled),
                 onBackClick = onBackClick
             )
-        }
+        },
+        snackbarHost = { WeBeepSnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
         CourseDetailContent(
             state = state,
-            courseTitle = courseTitle,
             lazyListState = lazyListState,
+            stateScrollState = stateScrollState,
             innerPadding = innerPadding,
             onAction = onAction
         )
@@ -129,13 +142,15 @@ private fun CourseDetailContent.stageKey(): Any = when (this) {
 @Composable
 private fun CourseDetailContent(
     state: CourseDetailUiState,
-    courseTitle: CourseTitle,
     lazyListState: LazyListState,
+    stateScrollState: ScrollState,
     innerPadding: PaddingValues,
     onAction: (CourseDetailAction) -> Unit
 ) {
     val reduceMotion = LocalReduceMotion.current
     val isNavTransitionRunning = rememberNavTransitionRunning()
+    val topPadding = innerPadding.calculateTopPadding()
+    val background = MaterialTheme.colorScheme.background
     AnimatedContent(
         targetState = state.content,
         contentKey = { it.stageKey() },
@@ -144,63 +159,100 @@ private fun CourseDetailContent(
                 // Contents landing mid navigation swap in at once: one animation at a time.
                 EnterTransition.None togetherWith ExitTransition.None
             } else {
-                fadeIn(WeBeepMotion.enter(reduceMotion = reduceMotion)) togetherWith
-                    fadeOut(WeBeepMotion.exit(reduceMotion = reduceMotion))
+                // Every stage is opaque and has the same header: the old one stays under the new one as it fades in,
+                // so the header does not dim on the way.
+                fadeIn(WeBeepMotion.enter(reduceMotion = reduceMotion)) togetherWith ExitTransition.KeepUntilTransitionsFinished
             }
         },
         label = "course_state",
         modifier = Modifier.fillMaxSize()
     ) { content ->
         when (content) {
-            CourseDetailContent.Loading -> Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.TopCenter
+            CourseDetailContent.Loading -> Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(background)
             ) {
-                CourseSectionsSkeleton(
-                    modifier = Modifier
-                        .padding(top = innerPadding.calculateTopPadding())
-                        .widthIn(max = MaxContentWidth)
-                )
+                CourseHeader(header = state.header, topPadding = topPadding)
+                CourseSectionsSkeleton(modifier = Modifier.widthIn(max = MaxContentWidth))
             }
             CourseDetailContent.Empty, is CourseDetailContent.Content -> RefreshableContents(
                 isRefreshing = state.isRefreshing,
-                topPadding = innerPadding.calculateTopPadding(),
-                onRefresh = { onAction(CourseDetailAction.Refresh) }
+                topPadding = topPadding,
+                onRefresh = { onAction(CourseDetailAction.Refresh) },
+                modifier = Modifier.background(background)
             ) {
                 if (content is CourseDetailContent.Content) {
                     CourseContentList(
                         content = content.list,
-                        courseTitle = courseTitle,
+                        header = state.header,
                         searchQuery = state.searchQuery,
                         downloads = state.downloads,
                         refreshProblem = state.refreshProblem,
                         lastUpdatedAt = state.lastUpdatedAt,
                         lazyListState = lazyListState,
                         contentPadding = PaddingValues(
-                            top = innerPadding.calculateTopPadding() + WeBeepSpacing.xs,
+                            top = topPadding,
                             bottom = innerPadding.calculateBottomPadding() + WeBeepSpacing.lg
                         ),
                         onAction = onAction
                     )
                 } else {
-                    EmptyStateView(
-                        illustration = StateIllustration.EmptyFolder,
-                        title = stringResource(R.string.course_empty_title),
-                        subtitle = stringResource(R.string.course_empty_subtitle),
-                        actionLabel = stringResource(R.string.refresh),
-                        onAction = { onAction(CourseDetailAction.Refresh) },
-                        modifier = Modifier.padding(innerPadding)
-                    )
+                    HeaderedState(header = state.header, innerPadding = innerPadding, scrollState = stateScrollState) {
+                        EmptyStateView(
+                            illustration = StateIllustration.EmptyFolder,
+                            title = stringResource(R.string.course_empty_title),
+                            subtitle = stringResource(R.string.course_empty_subtitle),
+                            actionLabel = stringResource(R.string.refresh),
+                            onAction = { onAction(CourseDetailAction.Refresh) }
+                        )
+                    }
                 }
             }
-            is CourseDetailContent.Error -> EmptyStateView(
-                illustration = errorIllustrationFor(content.messageRes),
-                title = stringResource(R.string.sync_error_title),
-                subtitle = stringResource(content.messageRes),
-                actionLabel = stringResource(R.string.retry),
-                onAction = { onAction(CourseDetailAction.Retry) },
-                modifier = Modifier.padding(innerPadding)
-            )
+            is CourseDetailContent.Error -> HeaderedState(
+                header = state.header,
+                innerPadding = innerPadding,
+                scrollState = stateScrollState,
+                modifier = Modifier.background(background)
+            ) {
+                EmptyStateView(
+                    illustration = errorIllustrationFor(content.messageRes),
+                    title = stringResource(R.string.sync_error_title),
+                    subtitle = stringResource(content.messageRes),
+                    actionLabel = stringResource(R.string.retry),
+                    onAction = { onAction(CourseDetailAction.Retry) }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The header with [content] centred in the room left under it. It all scrolls when it does not fit, which is also what
+ * lets the empty course be pulled.
+ */
+@Composable
+private fun HeaderedState(
+    header: CourseHeaderUiModel?,
+    innerPadding: PaddingValues,
+    scrollState: ScrollState,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+                .heightIn(min = maxHeight)
+                .padding(bottom = innerPadding.calculateBottomPadding())
+        ) {
+            CourseHeader(header = header, topPadding = innerPadding.calculateTopPadding())
+            Spacer(modifier = Modifier.weight(1f))
+            content()
+            Spacer(modifier = Modifier.weight(1f))
         }
     }
 }

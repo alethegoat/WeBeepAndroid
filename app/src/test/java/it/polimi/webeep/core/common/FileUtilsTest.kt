@@ -1,5 +1,6 @@
 package it.polimi.webeep.core.common
 
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -87,8 +88,24 @@ class FileUtilsTest {
         )
     }
 
+    private fun <T> withLocale(locale: Locale, block: () -> T): T {
+        val previous = Locale.getDefault()
+        Locale.setDefault(locale)
+        return try {
+            block()
+        } finally {
+            Locale.setDefault(previous)
+        }
+    }
+
     @Test
-    fun `formatFileSize formats each unit`() {
+    fun `formatFileSize uses the decimal separator of the language`() {
+        assertEquals("2,4 MB", withLocale(Locale.ITALY) { FileUtils.formatFileSize(2_516_582) })
+        assertEquals("2.4 MB", withLocale(Locale.US) { FileUtils.formatFileSize(2_516_582) })
+    }
+
+    @Test
+    fun `formatFileSize formats each unit`() = withLocale(Locale.US) {
         assertEquals("0 B", FileUtils.formatFileSize(0))
         assertEquals("0 B", FileUtils.formatFileSize(-5))
         assertEquals("1.0 B", FileUtils.formatFileSize(1))

@@ -58,7 +58,8 @@ fun CourseSectionsSkeleton(modifier: Modifier = Modifier) {
     ) {
         Box(
             modifier = Modifier
-                .padding(top = WeBeepSpacing.xs)
+                // Where the list puts the search field under the header.
+                .padding(top = GroupedListGap + WeBeepSpacing.sm)
                 .fillMaxWidth()
                 .height(WeBeepSpacing.searchHeight)
                 .shimmerPlaceholder(style, CircleShape)

@@ -1,6 +1,7 @@
 package it.polimi.webeep.core.common
 
 import java.security.MessageDigest
+import java.text.DecimalFormatSymbols
 import java.util.Locale
 
 /** Pure helpers for naming and describing downloaded files. */
@@ -30,7 +31,7 @@ object FileUtils {
     }
 
     /** The part after the last dot when it looks like a real extension (short, alphanumeric), else null. */
-    private fun extensionOf(fileName: String): String? {
+    fun extensionOf(fileName: String): String? {
         val dot = fileName.lastIndexOf('.')
         if (dot <= 0) return null
         return fileName.substring(dot + 1).takeIf { it.length in 1..MAX_EXTENSION_LENGTH && it.all(Char::isLetterOrDigit) }
@@ -70,12 +71,17 @@ object FileUtils {
 
     private fun urlHashPrefix(fileUrl: String): String = stableUrlHash(fileUrl)
 
-    /** Human-readable size with binary (1024) steps, e.g. `1.5 MB`; non-positive sizes render as `0 B`. */
+    /**
+     * Human-readable size with binary (1024) steps, e.g. `1.5 MB`, with the decimal separator of the device's language;
+     * non-positive sizes render as `0 B`. For display only: it changes with the language.
+     */
     fun formatFileSize(size: Long): String {
         if (size <= 0) return "0 B"
         val units = arrayOf("B", "KB", "MB", "GB", "TB")
         val digitGroups = (Math.log10(size.toDouble()) / Math.log10(BYTES_PER_UNIT)).toInt()
         val scaled = size / Math.pow(BYTES_PER_UNIT, digitGroups.toDouble())
-        return String.format(Locale.ROOT, "%.1f %s", scaled, units[digitGroups])
+        // Only the separator follows the language: the digits stay the same everywhere.
+        val separator = DecimalFormatSymbols.getInstance(Locale.getDefault(Locale.Category.FORMAT)).decimalSeparator
+        return String.format(Locale.ROOT, "%.1f %s", scaled, units[digitGroups]).replace('.', separator)
     }
 }

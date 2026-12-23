@@ -33,12 +33,13 @@ internal fun FileItemRow(
 ) {
     val file = item.file
     val (fileIcon, fileColor) = fileIconAndColor(file.filename, WeBeepTheme.colors)
+    val clickLabel = if (file.opensBrowser) stringResource(R.string.click_open_in_browser) else null
     GroupedListItem(position = item.position, modifier = modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(role = Role.Button) { onPreviewClick(file) }
+                .clickable(role = Role.Button, onClickLabel = clickLabel) { onPreviewClick(file) }
                 .padding(
                     start = WeBeepSpacing.md + indentFor(item.depth),
                     end = WeBeepSpacing.xxs,
@@ -50,15 +51,20 @@ internal fun FileItemRow(
             Spacer(modifier = Modifier.width(WeBeepSpacing.sm))
             RowLabels(
                 title = file.filename,
-                meta = fileMeta(file.formattedSize, downloadState),
+                meta = fileMeta(file.meta, downloadState),
+                tabularFigures = downloadState is DownloadState.Downloading,
                 modifier = Modifier.weight(1f)
             )
-            FileActionButton(
-                state = downloadState,
-                onDownloadClick = { onDownloadClick(file) },
-                onCancelClick = { onCancelClick(file) },
-                onOpenClick = { onOpenClick(file) }
-            )
+            if (file.opensBrowser) {
+                OpensBrowserIcon()
+            } else {
+                FileActionButton(
+                    state = downloadState,
+                    onDownloadClick = { onDownloadClick(file) },
+                    onCancelClick = { onCancelClick(file) },
+                    onOpenClick = { onOpenClick(file) }
+                )
+            }
         }
     }
 }
@@ -71,7 +77,7 @@ internal fun SubfolderItemRow(item: CourseListItem.Subfolder, onToggleFolder: (S
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(role = Role.Button) { onToggleFolder(item.folderKey) }
+                .expandable(expandLabels(item.isExpanded)) { onToggleFolder(item.folderKey) }
                 .padding(
                     start = WeBeepSpacing.md + indentFor(item.depth),
                     end = WeBeepSpacing.xxs,
@@ -83,12 +89,7 @@ internal fun SubfolderItemRow(item: CourseListItem.Subfolder, onToggleFolder: (S
             FileTypeIcon(icon = folderIcon, tint = folderColor)
             Spacer(modifier = Modifier.width(WeBeepSpacing.sm))
             RowLabels(title = item.name, meta = null, modifier = Modifier.weight(1f))
-            ExpandChevron(
-                expanded = item.isExpanded,
-                contentDescription = stringResource(
-                    if (item.isExpanded) R.string.cd_collapse_folder else R.string.cd_expand_folder
-                )
-            )
+            ExpandChevron(expanded = item.isExpanded)
         }
     }
 }

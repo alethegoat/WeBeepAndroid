@@ -49,7 +49,6 @@
     <string name="course_empty_subtitle">Nessun materiale disponibile per questo corso.</string>
     <string name="sync_error_title">Errore di sincronizzazione</string>
     <string name="no_materials_section">Nessun materiale in questa sezione.</string>
-    <string name="cd_preview">Anteprima file</string>
     
     <string name="file_viewer_image">Immagine</string>
     <string name="file_viewer_error_title">Errore apertura file</string>
@@ -141,8 +140,6 @@
     <string name="cd_open_course">Apri corso</string>
     <string name="course_progress_value">%1$d%%</string>
     <string name="course_progress_description">Completato al %1$d%%</string>
-    <string name="cd_expand_section">Espandi sezione</string>
-    <string name="cd_collapse_section">Comprimi sezione</string>
     <string name="error_session_expired">Sessione scaduta. Effettua di nuovo il login.</string>
     <string name="error_cannot_open_file">Impossibile aprire il file</string>
     <string name="error_login_invalid_format">Formato del token non valido.</string>
@@ -163,6 +160,11 @@
     <string name="error_data_server">Il server di WeBeep ha restituito un errore. Riprova più tardi.</string>
     <string name="error_data_storage">Impossibile salvare il file sul dispositivo. Controlla lo spazio disponibile.</string>
     <string name="error_data_unknown">Si è verificato un errore imprevisto. Riprova.</string>
+    <string name="state_expanded">Aperta</string>
+    <string name="state_collapsed">Chiusa</string>
+    <string name="click_expand">Apri</string>
+    <string name="click_collapse">Chiudi</string>
+    <string name="click_open_in_browser">Apri nel browser</string>
     <string name="course_meta_code">Codice corso: %1$s</string>
     <string name="course_meta_teacher">Docente: %1$s</string>
     <string name="course_meta_year">Anno accademico %1$s</string>
@@ -173,8 +175,6 @@
     <string name="download_status_percent">%1$d%%</string>
     <string name="download_status_update">Nuova versione</string>
     <string name="download_status_failed">Non riuscito</string>
-    <string name="cd_expand_folder">Espandi cartella</string>
-    <string name="cd_collapse_folder">Comprimi cartella</string>
     <string name="login_disclaimer">App non ufficiale, non affiliata al Politecnico di Milano</string>
     <string name="session_expired_banner">Sessione scaduta. I tuoi dati sono ancora qui.</string>
     <string name="session_expired_action">Accedi</string>

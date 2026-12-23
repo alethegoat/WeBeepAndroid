@@ -55,6 +55,7 @@ internal fun ModuleItemRow(
 ) {
     val module = item.module
     val hasLinkPreview = item.kind == ModuleKind.LINK && !module.url.isNullOrBlank()
+    val clickLabel = if (item.browserHost() != null) stringResource(R.string.click_open_in_browser) else null
     val (moduleIcon, moduleColor) = moduleIconAndColor(item.kind, module, WeBeepTheme.colors)
     val onClick: (() -> Unit)? = when {
         item.kind == ModuleKind.FOLDER -> {
@@ -69,11 +70,17 @@ internal fun ModuleItemRow(
         else -> null
     }
 
+    val folderLabels = expandLabels(item.isFolderExpanded)
+    val clickModifier = when {
+        onClick == null -> Modifier
+        item.kind == ModuleKind.FOLDER -> Modifier.expandable(folderLabels, onClick)
+        else -> Modifier.clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onClick)
+    }
     GroupedListItem(position = item.position, modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+                .then(clickModifier)
         ) {
             ModuleMainRow(
                 item = item,
@@ -82,7 +89,6 @@ internal fun ModuleItemRow(
                 onAction = onAction,
                 icon = moduleIcon,
                 tint = moduleColor,
-                hasLinkPreview = hasLinkPreview,
                 onDownloadClick = onDownloadClick,
                 onCancelClick = onCancelClick,
                 onOpenClick = onOpenClick
@@ -97,6 +103,13 @@ internal fun ModuleItemRow(
             }
         }
     }
+}
+
+/** The site a tap on the row opens in the browser, or null when it stays in the app. */
+private fun CourseListItem.Module.browserHost(): String? = when (kind) {
+    ModuleKind.LINK -> module.browserHost
+    ModuleKind.SINGLE_FILE -> module.files.first().takeIf { it.opensBrowser }?.meta
+    else -> null
 }
 
 private fun moduleIconAndColor(kind: ModuleKind, module: ModuleUiModel, colors: WeBeepColors): Pair<ImageVector, Color> = when (kind) {
@@ -114,7 +127,6 @@ private fun ModuleMainRow(
     onAction: (CourseDetailAction) -> Unit,
     icon: ImageVector,
     tint: Color,
-    hasLinkPreview: Boolean,
     onDownloadClick: (FileUiModel) -> Unit,
     onCancelClick: (FileUiModel) -> Unit,
     onOpenClick: (FileUiModel) -> Unit
@@ -133,12 +145,13 @@ private fun ModuleMainRow(
             // Rows without a button are as tall as the others.
             .heightIn(min = WeBeepSpacing.touchTarget)
     ) {
-        // A link that opens a preview says so through its icon.
-        FileTypeIcon(icon = icon, tint = tint, contentDescription = if (hasLinkPreview) stringResource(R.string.cd_preview) else null)
+        FileTypeIcon(icon = icon, tint = tint)
         Spacer(modifier = Modifier.width(WeBeepSpacing.sm))
         RowLabels(
             title = module.name,
-            meta = if (item.kind == ModuleKind.SINGLE_FILE) fileMeta(module.files.first().formattedSize, downloadState) else null,
+            meta = item.browserHost()
+                ?: if (item.kind == ModuleKind.SINGLE_FILE) fileMeta(module.files.first().meta, downloadState) else null,
+            tabularFigures = item.kind == ModuleKind.SINGLE_FILE && downloadState is DownloadState.Downloading,
             modifier = Modifier.weight(1f)
         )
         // Only folders have files to act on together.
@@ -162,12 +175,8 @@ private fun ModuleTrailing(
     onOpenClick: (FileUiModel) -> Unit
 ) {
     when {
-        item.kind == ModuleKind.FOLDER -> ExpandChevron(
-            expanded = item.isFolderExpanded,
-            contentDescription = stringResource(
-                if (item.isFolderExpanded) R.string.cd_collapse_folder else R.string.cd_expand_folder
-            )
-        )
+        item.kind == ModuleKind.FOLDER -> ExpandChevron(expanded = item.isFolderExpanded)
+        item.browserHost() != null -> OpensBrowserIcon()
         item.kind == ModuleKind.SINGLE_FILE -> {
             val file = item.module.files.first()
             FileActionButton(
@@ -187,5 +196,5 @@ private fun ModuleUiModel.toLinkPreview(): FileUiModel = FileUiModel(
     fileUrl = url.orEmpty(),
     fileSize = 0L,
     mimeType = "text/html",
-    formattedSize = ""
+    meta = ""
 )
