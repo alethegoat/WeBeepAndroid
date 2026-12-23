@@ -18,6 +18,9 @@ class DownloadTestEnvironment {
     var now = System.currentTimeMillis()
     var freeSpace = Long.MAX_VALUE
 
+    /** How many times a storage has listed the directory. */
+    var listings = 0
+
     init {
         directory.deleteRecursively()
         File(context.filesDir, "downloads_internal_migrated").delete()
@@ -30,7 +33,11 @@ class DownloadTestEnvironment {
         contentDao = database.courseContentDao(),
         ioDispatcher = Dispatchers.IO,
         usableSpace = { freeSpace },
-        clock = { now }
+        clock = { now },
+        listFiles = {
+            listings++
+            it.listFiles()
+        }
     )
 
     fun close() = database.close()
