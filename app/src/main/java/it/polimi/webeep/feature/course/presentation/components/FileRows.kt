@@ -12,13 +12,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import it.polimi.webeep.R
+import it.polimi.webeep.core.ui.components.FileTypeIcon
 import it.polimi.webeep.core.ui.components.GroupedListItem
+import it.polimi.webeep.core.ui.components.RowLabels
+import it.polimi.webeep.core.ui.components.fileIconAndColor
 import it.polimi.webeep.core.ui.icons.FileKind
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
 import it.polimi.webeep.feature.course.presentation.CourseListItem
 import it.polimi.webeep.feature.course.presentation.FileUiModel
 import it.polimi.webeep.feature.download.domain.model.DownloadState
+import it.polimi.webeep.feature.news.presentation.changeLabel
+import it.polimi.webeep.feature.news.presentation.newsCountLabel
 
 /** A file inside a multi-file module or a folder, indented by its [CourseListItem.File.depth]. */
 @Composable
@@ -52,6 +57,7 @@ internal fun FileItemRow(
             RowLabels(
                 title = file.filename,
                 meta = fileMeta(file.meta, downloadState),
+                lead = file.change?.let { changeLabel(it) },
                 tabularFigures = downloadState is DownloadState.Downloading,
                 modifier = Modifier.weight(1f)
             )
@@ -88,7 +94,7 @@ internal fun SubfolderItemRow(item: CourseListItem.Subfolder, onToggleFolder: (S
             val (folderIcon, folderColor) = fileIconAndColor(FileKind.Folder, WeBeepTheme.colors)
             FileTypeIcon(icon = folderIcon, tint = folderColor)
             Spacer(modifier = Modifier.width(WeBeepSpacing.sm))
-            RowLabels(title = item.name, meta = null, modifier = Modifier.weight(1f))
+            RowLabels(title = item.name, meta = null, lead = newsCountLabel(item.newsCount), modifier = Modifier.weight(1f))
             ExpandChevron(expanded = item.isExpanded)
         }
     }

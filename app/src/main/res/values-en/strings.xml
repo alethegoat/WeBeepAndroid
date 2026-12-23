@@ -246,4 +246,32 @@
         <item quantity="one">Download %d file?</item>
         <item quantity="other">Download %d files?</item>
     </plurals>
+    <string name="news_title">What\'s new</string>
+    <string name="news_added">New</string>
+    <string name="news_updated">Updated</string>
+    <string name="news_unseen">Not seen yet</string>
+    <string name="news_mark_all_seen">Mark all as seen</string>
+    <string name="news_open_course">Open the course</string>
+    <string name="news_file_gone">no longer in the course</string>
+    <string name="news_empty_title">Nothing new</string>
+    <string name="news_empty_subtitle">The files added or updated in your courses in the last two months appear here.</string>
+    <string name="news_card_action">See what\'s new</string>
+    <string name="day_today">Today</string>
+    <string name="day_yesterday">Yesterday</string>
+    <plurals name="news_count">
+        <item quantity="one">%d new or updated</item>
+        <item quantity="other">%d new or updated</item>
+    </plurals>
+    <plurals name="news_card_title">
+        <item quantity="one">%d new or updated file</item>
+        <item quantity="other">%d new or updated files</item>
+    </plurals>
+    <plurals name="news_card_body">
+        <item quantity="one">In %d course</item>
+        <item quantity="other">In %d courses</item>
+    </plurals>
+    <plurals name="cd_news_unseen">
+        <item quantity="one">What\'s new, %d not seen yet</item>
+        <item quantity="other">What\'s new, %d not seen yet</item>
+    </plurals>
 </resources>

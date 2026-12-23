@@ -9,11 +9,12 @@ import it.polimi.webeep.navigation.Dashboard
 import it.polimi.webeep.navigation.dropUnlessResumedWith
 
 /** Callbacks are dropped unless the entry is resumed, so taps during a transition do not stack screens. */
-fun NavGraphBuilder.dashboardDestination(onOpenCourse: (courseId: Int) -> Unit, onOpenSettings: () -> Unit) {
+fun NavGraphBuilder.dashboardDestination(onOpenCourse: (courseId: Int) -> Unit, onOpenNews: () -> Unit, onOpenSettings: () -> Unit) {
     composable<Dashboard> {
         CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
             DashboardRoute(
                 onCourseClick = dropUnlessResumedWith(onOpenCourse),
+                onNewsClick = dropUnlessResumed(block = onOpenNews),
                 onSettingsClick = dropUnlessResumed(block = onOpenSettings)
             )
         }

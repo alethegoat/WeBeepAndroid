@@ -28,6 +28,7 @@ WeBeep Android is a native application designed to make it easier for Politecnic
 ### Features
 
 - **The whole course**: files, folders and links, and also assignments, quizzes, forums, pages and the other activities, which open in WeBeep. Subsections are shown where the teacher put them.
+- **What's new**: one list of the files added or updated in every course in the last two months, day by day. A badge counts those you have not seen, on the dashboard, on each course and next to the file.
 - **Favourites**: star a course and it comes first; the star is the same one you see on WeBeep.
 - **Offline Support**: Courses, folders, and already-downloaded files (PDFs, images, audio and video included) stay on device for offline access, and PDFs reopen at the last page you read. The course list and each course say when they were last updated, tell you when a refresh fails or you are offline, and catch up when the connection returns.
 - **Downloads**: they keep going when you close the app, resume after a lost connection, show their progress, can be cancelled and tell you when the teacher has published a new version. You can download a whole section or folder at once. Files stay until you delete them: Settings show the space they take, course by course, with a bar in the colours of the course covers.
@@ -110,6 +111,7 @@ WeBeep Android è un'app nativa che semplifica l'accesso ai corsi di WeBeep per 
 ### Funzionalità
 
 - **Il corso intero**: file, cartelle e link, e anche compiti, quiz, forum, pagine e le altre attività, che si aprono in WeBeep. Le sottosezioni stanno dove le ha messe il docente.
+- **Novità**: un solo elenco dei file aggiunti o aggiornati in tutti i corsi negli ultimi due mesi, giorno per giorno. Un indicatore conta quelli che non hai ancora visto, nella dashboard, su ogni corso e accanto al file.
 - **Preferiti**: metti la stella a un corso e sale in cima; è la stessa stella che vedi su WeBeep.
 - **Supporto Offline**: Corsi, cartelle e file già scaricati (PDF, immagini, audio e video compresi) restano sul telefono senza rete, e i PDF si riaprono all'ultima pagina letta. L'elenco dei corsi e ogni corso dicono quando sono stati aggiornati, avvisano se un aggiornamento non riesce o se sei offline, e si aggiornano quando torna la connessione.
 - **Download**: continuano anche se chiudi l'app, riprendono dopo una connessione persa, mostrano l'avanzamento, si possono annullare e segnalano quando il docente ha pubblicato una nuova versione. Puoi scaricare un'intera sezione o cartella in una volta. I file restano finché non li elimini: le Impostazioni mostrano quanto spazio occupano, corso per corso, con una barra nei colori delle copertine dei corsi.

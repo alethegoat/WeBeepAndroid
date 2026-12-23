@@ -19,6 +19,7 @@ import it.polimi.webeep.core.ui.util.toMessageRes
 import it.polimi.webeep.feature.dashboard.domain.DashboardRepository
 import it.polimi.webeep.feature.dashboard.domain.GetCoursesUseCase
 import it.polimi.webeep.feature.dashboard.domain.model.Course
+import it.polimi.webeep.feature.news.domain.CourseNewsRepository
 import it.polimi.webeep.feature.settings.domain.SettingsRepository
 import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
 import it.polimi.webeep.feature.sync.domain.NotificationAccess
@@ -46,6 +47,7 @@ private const val FILTER_KEY = "dashboard_filter"
 class DashboardViewModel @Inject constructor(
     private val getCoursesUseCase: GetCoursesUseCase,
     private val dashboardRepository: DashboardRepository,
+    newsRepository: CourseNewsRepository,
     connectivityObserver: ConnectivityObserver,
     private val settingsRepository: SettingsRepository,
     private val notificationAccess: NotificationAccess,
@@ -88,6 +90,9 @@ class DashboardViewModel @Inject constructor(
         }
         viewModelScope.launch {
             dashboardRepository.getLastSync().collect { syncedAt -> _uiState.update { it.copy(lastUpdatedAt = syncedAt) } }
+        }
+        viewModelScope.launch {
+            newsRepository.observeUnseenCounts().collect { counts -> _uiState.update { it.copy(unseenNews = counts) } }
         }
         viewModelScope.launch {
             loadUserInfo()

@@ -26,12 +26,13 @@ import it.polimi.webeep.core.ui.util.openNotificationSettings
 import kotlinx.coroutines.launch
 
 /**
- * Stateful entry of the dashboard: wires the ViewModel to [DashboardScreen] and the two navigation callbacks, and asks for
+ * Stateful entry of the dashboard: wires the ViewModel to [DashboardScreen] and the navigation callbacks, and asks for
  * the notification permission when the ViewModel says so. If Android no longer shows its dialog, opens the settings instead.
  */
 @Composable
 fun DashboardRoute(
     onCourseClick: (courseId: Int) -> Unit,
+    onNewsClick: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = hiltViewModel()
@@ -73,6 +74,7 @@ fun DashboardRoute(
         state = state.copy(searchQuery = viewModel.searchQuery),
         onAction = viewModel::onAction,
         onCourseClick = onCourseClick,
+        onNewsClick = onNewsClick,
         onSettingsClick = onSettingsClick,
         modifier = modifier,
         snackbarHostState = snackbarHostState

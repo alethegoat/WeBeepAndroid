@@ -9,6 +9,9 @@ sealed interface CourseDetailAction {
 
     /** Pull-to-refresh, or "retry" on the notice: fetch again, keeping what is on screen. */
     data object Refresh : CourseDetailAction
+
+    /** The screen came into view or left it: only news that are on screen count as seen. */
+    data class VisibilityChange(val isVisible: Boolean) : CourseDetailAction
     data class ToggleSection(val sectionId: Int) : CourseDetailAction
     data class ToggleFolder(val key: String) : CourseDetailAction
     data class SearchQueryChange(val query: String) : CourseDetailAction

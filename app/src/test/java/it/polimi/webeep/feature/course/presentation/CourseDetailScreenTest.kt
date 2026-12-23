@@ -27,6 +27,7 @@ import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadState
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.feature.download.domain.model.DownloadedCopy
+import it.polimi.webeep.navigation.FilePreviewTarget
 import it.polimi.webeep.util.plural
 import it.polimi.webeep.util.setAppContent
 import it.polimi.webeep.util.string

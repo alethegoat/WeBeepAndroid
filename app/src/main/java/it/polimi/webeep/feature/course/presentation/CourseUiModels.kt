@@ -3,6 +3,7 @@ package it.polimi.webeep.feature.course.presentation
 import androidx.compose.runtime.Immutable
 import it.polimi.webeep.core.common.CourseTitle
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
+import it.polimi.webeep.feature.sync.domain.model.ChangeType
 
 /** What the header says about the course. */
 @Immutable
@@ -50,5 +51,7 @@ data class FileUiModel(
     /** Second line of the row: type, size and date, or the site of a link that leaves the app. */
     val meta: String,
     /** Tapping it leaves the app, so there is nothing to download. */
-    val opensBrowser: Boolean = false
+    val opensBrowser: Boolean = false,
+    /** Set while the file is news to the user. */
+    val change: ChangeType? = null
 )

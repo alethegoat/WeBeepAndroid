@@ -190,6 +190,29 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate8To9_addsAnEmptyTableOfChangesTiedToTheCourses() {
+        helper.createDatabase(testDb, 8).apply {
+            execSQL(
+                "INSERT INTO courses (id, shortname, fullname, startdate, enddate, isFavourite, lastSyncTimestamp) " +
+                    "VALUES (1, 'C1', 'Course 1', 0, 0, 0, 0)"
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDb, 9, true, DatabaseMigrations.MIGRATION_8_9)
+
+        assertEquals(1, db.count("courses"))
+        assertEquals(0, db.count("course_changes"))
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL(
+            "INSERT INTO course_changes (courseId, moduleId, filepath, filename, type, detectedAt) VALUES (1, 10, '/', 'a.pdf', 'ADDED', 5)"
+        )
+        db.execSQL("DELETE FROM courses")
+        assertEquals(0, db.count("course_changes"))
+        db.close()
+    }
+
+    @Test
     fun migrateAll_opensWithCurrentEntities() {
         helper.createDatabase(testDb, 1).close()
 
@@ -201,7 +224,7 @@ class MigrationTest {
             .addMigrations(*DatabaseMigrations.ALL)
             .build()
         // Opening validates the migrated schema against the Room entities.
-        assertEquals(8, database.openHelper.writableDatabase.version)
+        assertEquals(9, database.openHelper.writableDatabase.version)
         database.close()
     }
 }

@@ -249,4 +249,36 @@
         <item quantity="many">Scaricare %d file?</item>
         <item quantity="other">Scaricare %d file?</item>
     </plurals>
+    <string name="news_title">Novità</string>
+    <string name="news_added">Nuovo</string>
+    <string name="news_updated">Aggiornato</string>
+    <string name="news_unseen">Da vedere</string>
+    <string name="news_mark_all_seen">Segna tutto come visto</string>
+    <string name="news_open_course">Apri il corso</string>
+    <string name="news_file_gone">non è più nel corso</string>
+    <string name="news_empty_title">Nessuna novità</string>
+    <string name="news_empty_subtitle">Qui trovi i file aggiunti o aggiornati nei corsi negli ultimi due mesi.</string>
+    <string name="news_card_action">Vedi le novità</string>
+    <string name="day_today">Oggi</string>
+    <string name="day_yesterday">Ieri</string>
+    <plurals name="news_count">
+        <item quantity="one">%d novità</item>
+        <item quantity="many">%d novità</item>
+        <item quantity="other">%d novità</item>
+    </plurals>
+    <plurals name="news_card_title">
+        <item quantity="one">%d file nuovo o aggiornato</item>
+        <item quantity="many">%d file nuovi o aggiornati</item>
+        <item quantity="other">%d file nuovi o aggiornati</item>
+    </plurals>
+    <plurals name="news_card_body">
+        <item quantity="one">In %d corso</item>
+        <item quantity="many">In %d corsi</item>
+        <item quantity="other">In %d corsi</item>
+    </plurals>
+    <plurals name="cd_news_unseen">
+        <item quantity="one">Novità, %d da vedere</item>
+        <item quantity="many">Novità, %d da vedere</item>
+        <item quantity="other">Novità, %d da vedere</item>
+    </plurals>
 </resources>

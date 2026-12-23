@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -20,6 +22,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -27,13 +30,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import coil.compose.AsyncImage
 import it.polimi.webeep.R
+import it.polimi.webeep.core.ui.components.CountBadge
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.feature.dashboard.presentation.components.CourseCard
+
+private const val MAX_BADGE_FONT_SCALE = 1.3f
 
 /**
  * Greeting lives in the app bar so there is no empty band above it; the bar
@@ -45,6 +54,8 @@ fun DashboardTopBar(
     userName: String?,
     avatarUrl: String,
     scrollBehavior: TopAppBarScrollBehavior,
+    newsCount: Int,
+    onNewsClick: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -65,6 +76,7 @@ fun DashboardTopBar(
             }
         },
         actions = {
+            NewsButton(count = newsCount, onClick = onNewsClick)
             IconButton(onClick = onSettingsClick) {
                 Icon(
                     imageVector = Icons.Rounded.Settings,
@@ -80,6 +92,31 @@ fun DashboardTopBar(
         ),
         scrollBehavior = scrollBehavior
     )
+}
+
+/** The badge is part of the name of the button, so screen readers say the two together. */
+@Composable
+private fun NewsButton(count: Int, onClick: () -> Unit) {
+    val description = if (count > 0) pluralStringResource(R.plurals.cd_news_unseen, count, count) else stringResource(R.string.news_title)
+    Box {
+        IconButton(onClick = onClick) {
+            Icon(imageVector = Icons.Rounded.Notifications, contentDescription = description)
+        }
+        // Over the button and not in it, where its round shape would cut the badge.
+        if (count > 0) {
+            val density = LocalDensity.current
+            // The bar does not grow with the text: a larger badge would hide the bell. The card below has the number too.
+            val capped = Density(density.density, density.fontScale.coerceAtMost(MAX_BADGE_FONT_SCALE))
+            CompositionLocalProvider(LocalDensity provides capped) {
+                CountBadge(
+                    count = count,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = WeBeepSpacing.xs, end = WeBeepSpacing.xxs)
+                )
+            }
+        }
+    }
 }
 
 @Composable

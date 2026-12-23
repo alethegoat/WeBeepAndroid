@@ -56,6 +56,7 @@ fun DashboardScreen(
     state: DashboardUiState,
     onAction: (DashboardAction) -> Unit,
     onCourseClick: (courseId: Int) -> Unit,
+    onNewsClick: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
@@ -77,6 +78,8 @@ fun DashboardScreen(
                     userName = state.userName.takeIf { state.content is DashboardContent.Success },
                     avatarUrl = state.userAvatar,
                     scrollBehavior = scrollBehavior,
+                    newsCount = state.unseenNews.values.sum(),
+                    onNewsClick = onNewsClick,
                     onSettingsClick = onSettingsClick
                 )
             },
@@ -105,6 +108,7 @@ fun DashboardScreen(
                         contentPadding = innerPadding,
                         onAction = onAction,
                         onCourseClick = onCourseClick,
+                        onNewsClick = onNewsClick,
                         playEntrance = entrancePending
                     )
                     is DashboardContent.Error -> EmptyStateView(
@@ -167,7 +171,7 @@ internal val previewCourses = listOf(
 @Composable
 private fun PreviewScreen(state: DashboardUiState) {
     WeBeepTheme {
-        DashboardScreen(state = state, onAction = {}, onCourseClick = {}, onSettingsClick = {})
+        DashboardScreen(state = state, onAction = {}, onCourseClick = {}, onNewsClick = {}, onSettingsClick = {})
     }
 }
 
@@ -211,6 +215,12 @@ private fun DashboardScreenPreviewOfflineWithCache() {
 @Composable
 private fun DashboardScreenPreviewRefreshFailed() {
     PreviewScreen(previewContentState(previewCourses).copy(refresh = RefreshState.Failed(DataError.Network), lastUpdatedAt = 0L))
+}
+
+@Preview(name = "News")
+@Composable
+private fun DashboardScreenPreviewNews() {
+    PreviewScreen(previewContentState(previewCourses).copy(unseenNews = mapOf(1 to 3)))
 }
 
 @Preview(name = "Notification offer")

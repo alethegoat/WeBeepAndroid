@@ -26,6 +26,7 @@ import it.polimi.webeep.feature.course.domain.model.Section
 import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.feature.download.domain.model.DownloadedCopy
+import it.polimi.webeep.util.fakes.FakeCourseNewsRepository
 import it.polimi.webeep.util.fakes.FakeDownloadRepository
 import it.polimi.webeep.util.setAppContent
 import it.polimi.webeep.util.string
@@ -79,6 +80,7 @@ class CourseDetailRouteTest {
             contents,
             downloadRepository,
             courses,
+            FakeCourseNewsRepository(),
             object : ConnectivityObserver {
                 override val isOnline = flowOf(true)
             },

@@ -29,9 +29,15 @@ import it.polimi.webeep.feature.dashboard.presentation.CourseUiModel
 /** Room the first line leaves to the star, on top of the padding of the text. */
 private val StarInset = WeBeepSpacing.xl
 
-/** A course of the dashboard: its cover on the left, edge to edge, and its title and progress on the right. */
+/** A course of the dashboard: its cover on the left, edge to edge, and its title and progress on the right. [newsCount] files in it are news. */
 @Composable
-fun CourseCard(course: CourseUiModel, onClick: () -> Unit, modifier: Modifier = Modifier, onFavouriteClick: (() -> Unit)? = null) {
+fun CourseCard(
+    course: CourseUiModel,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    newsCount: Int = 0,
+    onFavouriteClick: (() -> Unit)? = null
+) {
     val openLabel = stringResource(R.string.cd_open_course)
     val text = remember(course.fullname, course.shortname, course.category) {
         course.toCardText()
@@ -69,6 +75,7 @@ fun CourseCard(course: CourseUiModel, onClick: () -> Unit, modifier: Modifier = 
                 CourseInfo(
                     text = text,
                     progress = course.progress,
+                    newsCount = newsCount,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .padding(WeBeepSpacing.md),

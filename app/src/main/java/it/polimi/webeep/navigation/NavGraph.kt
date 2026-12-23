@@ -23,6 +23,7 @@ import it.polimi.webeep.feature.course.presentation.courseDestination
 import it.polimi.webeep.feature.dashboard.presentation.dashboardDestination
 import it.polimi.webeep.feature.download.presentation.storageDestination
 import it.polimi.webeep.feature.fileviewer.presentation.fileViewerDestination
+import it.polimi.webeep.feature.news.presentation.newsDestination
 import it.polimi.webeep.feature.settings.presentation.settingsDestination
 
 /**
@@ -56,7 +57,13 @@ fun NavGraph(startLoggedIn: Boolean, modifier: Modifier = Modifier, navControlle
                 loginDestination(onLoggedIn = navController::navigateToDashboard)
                 dashboardDestination(
                     onOpenCourse = { courseId -> navController.navigate(CourseDetail(courseId)) },
+                    onOpenNews = { navController.navigate(CourseNews) },
                     onOpenSettings = { navController.navigate(Settings) }
+                )
+                newsDestination(
+                    onOpenCourse = { courseId -> navController.navigate(CourseDetail(courseId)) },
+                    onOpenViewer = { navController.navigate(it) },
+                    onBack = navController::navigateUp
                 )
                 settingsDestination(
                     onBack = navController::navigateUp,

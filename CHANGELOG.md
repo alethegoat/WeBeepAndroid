@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- What's new: a list of the files added or updated in every course, with a badge on courses and files.
 - Assignments, quizzes, forums, pages and the other activities are listed in the course and open in WeBeep.
 - Mark courses as favourites: they come first.
 - Releases carry a signed proof of where they were built.

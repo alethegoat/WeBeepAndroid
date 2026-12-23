@@ -18,7 +18,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import it.polimi.webeep.R
+import it.polimi.webeep.core.ui.components.FileIconContainerSize
+import it.polimi.webeep.core.ui.components.FileTypeIcon
 import it.polimi.webeep.core.ui.components.GroupedListItem
+import it.polimi.webeep.core.ui.components.RowLabels
+import it.polimi.webeep.core.ui.components.fileIconAndColor
 import it.polimi.webeep.core.ui.icons.FileKind
 import it.polimi.webeep.core.ui.theme.WeBeepColors
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
@@ -32,6 +36,8 @@ import it.polimi.webeep.feature.course.presentation.ModuleUiModel
 import it.polimi.webeep.feature.course.presentation.folderRootKey
 import it.polimi.webeep.feature.download.domain.model.DownloadState
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
+import it.polimi.webeep.feature.news.presentation.changeLabel
+import it.polimi.webeep.feature.news.presentation.newsCountLabel
 
 /** Start inset that lines text up with row labels (after the file-type icon). */
 private val RowTextInset = WeBeepSpacing.md + FileIconContainerSize + WeBeepSpacing.sm
@@ -155,6 +161,7 @@ private fun ModuleMainRow(
         RowLabels(
             title = module.name,
             meta = moduleMeta(item, downloadState),
+            lead = moduleNews(item),
             tabularFigures = item.kind == ModuleKind.SINGLE_FILE && downloadState is DownloadState.Downloading,
             modifier = Modifier.weight(1f)
         )
@@ -176,6 +183,14 @@ private fun moduleMeta(item: CourseListItem.Module, downloadState: DownloadState
     ModuleKind.ACTIVITY -> stringResource(activityNameRes(item.module.type))
     ModuleKind.SINGLE_FILE -> item.browserHost() ?: fileMeta(item.module.files.first().meta, downloadState)
     else -> item.browserHost()
+}
+
+/** The files of a module that has more than one, and is not a folder, are listed under it and say it themselves. */
+@Composable
+private fun moduleNews(item: CourseListItem.Module): String? = when (item.kind) {
+    ModuleKind.FOLDER -> newsCountLabel(item.newsCount)
+    ModuleKind.SINGLE_FILE -> item.module.files.first().change?.let { changeLabel(it) }
+    else -> null
 }
 
 @Composable

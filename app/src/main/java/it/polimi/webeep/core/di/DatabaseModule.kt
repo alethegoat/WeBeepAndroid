@@ -9,6 +9,7 @@ import dagger.hilt.components.SingletonComponent
 import it.polimi.webeep.BuildConfig
 import it.polimi.webeep.core.database.DatabaseMigrations
 import it.polimi.webeep.core.database.WeBeepDatabase
+import it.polimi.webeep.core.database.dao.CourseChangeDao
 import it.polimi.webeep.core.database.dao.CourseContentDao
 import it.polimi.webeep.core.database.dao.CourseDao
 import it.polimi.webeep.core.database.dao.DownloadDao
@@ -54,4 +55,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDownloadDao(database: WeBeepDatabase): DownloadDao = database.downloadDao()
+
+    @Provides
+    @Singleton
+    fun provideCourseChangeDao(database: WeBeepDatabase): CourseChangeDao = database.courseChangeDao()
 }

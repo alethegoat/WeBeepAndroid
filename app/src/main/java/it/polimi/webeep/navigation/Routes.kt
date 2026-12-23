@@ -22,6 +22,10 @@ data object Settings
 @Serializable
 data object Storage
 
+/** Files added or updated in every course, reached from the dashboard. */
+@Serializable
+data object CourseNews
+
 /** Sections and files of the course [courseId]. */
 @Serializable
 data class CourseDetail(val courseId: Int)
