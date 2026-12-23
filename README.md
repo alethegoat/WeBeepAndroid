@@ -25,6 +25,17 @@
 
 WeBeep Android is a native application designed to make it easier for Politecnico di Milano students to access their courses on WeBeep. It's built with an **offline-first** approach, meaning you can open your study materials even when you don't have an internet connection.
 
+<div align="center">
+  <img src="docs/screenshots/dashboard-en.png" width="200" alt="Dashboard with the next deadline and the courses">
+  <img src="docs/screenshots/course-en.png" width="200" alt="A course with its files and activities">
+  <img src="docs/screenshots/deadlines-en.png" width="200" alt="Deadlines of every course">
+  <img src="docs/screenshots/search-en.png" width="200" alt="Search in every course, dark theme">
+  <br>
+  <img src="docs/screenshots/tablet-en.png" width="800" alt="On a tablet, the course list beside the open course">
+  <br>
+  <sub>The names and courses in the screenshots are invented.</sub>
+</div>
+
 ### Features
 
 - **The whole course**: files, folders and links, and also assignments, quizzes, forums, pages and the other activities, which open in WeBeep. Subsections are shown where the teacher put them.
@@ -109,6 +120,17 @@ See [PRIVACY.md](PRIVACY.md) for the data the app handles.
 ## 🇮🇹 Italiano
 
 WeBeep Android è un'app nativa che semplifica l'accesso ai corsi di WeBeep per gli studenti del Politecnico di Milano. È sviluppata con un approccio **offline-first**, per permetterti di aprire i tuoi materiali di studio anche quando non hai una connessione internet.
+
+<div align="center">
+  <img src="docs/screenshots/dashboard-it.png" width="200" alt="Dashboard con la prossima scadenza e i corsi">
+  <img src="docs/screenshots/course-it.png" width="200" alt="Un corso con i suoi file e le sue attività">
+  <img src="docs/screenshots/deadlines-it.png" width="200" alt="Scadenze di tutti i corsi">
+  <img src="docs/screenshots/search-it.png" width="200" alt="Ricerca in tutti i corsi, tema scuro">
+  <br>
+  <img src="docs/screenshots/tablet-it.png" width="800" alt="Su tablet, l'elenco dei corsi accanto al corso aperto">
+  <br>
+  <sub>I nomi e i corsi nelle schermate sono inventati.</sub>
+</div>
 
 ### Funzionalità
 
