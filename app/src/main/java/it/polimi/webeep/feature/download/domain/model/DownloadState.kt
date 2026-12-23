@@ -17,6 +17,6 @@ sealed interface DownloadState {
     /** There is a copy on the device, but the file has changed since. */
     data object UpdateAvailable : DownloadState
 
-    /** The last attempt failed for good. */
-    data object Failed : DownloadState
+    /** The last attempt failed for good; [outOfSpace] when the device had no room for the file. */
+    data class Failed(val outOfSpace: Boolean = false) : DownloadState
 }

@@ -159,4 +159,45 @@
     <string name="session_expired_action">Accedi</string>
     <string name="session_expired_notification_title">Sessione WeBeep scaduta</string>
     <string name="session_expired_notification_text">Accedi di nuovo per ricevere gli aggiornamenti dei corsi.</string>
+    <string name="download_status_no_space">Spazio insufficiente</string>
+    <string name="delete">Elimina</string>
+    <string name="close">Chiudi</string>
+    <string name="settings_section_storage">Spazio</string>
+    <string name="settings_section_about">Informazioni</string>
+    <string name="settings_version">Versione</string>
+    <string name="storage_title">File scaricati</string>
+    <string name="storage_no_files">Nessun file</string>
+    <string name="storage_empty_subtitle">I file che scarichi compaiono qui.</string>
+    <string name="storage_free_space">%1$s liberi sul dispositivo</string>
+    <string name="storage_other_files">Altri file</string>
+    <string name="storage_delete_all">Elimina tutti i file</string>
+    <string name="cd_delete_course_files">Elimina i file di %1$s</string>
+    <string name="cd_delete_other_files">Elimina gli altri file</string>
+    <string name="storage_delete_course_title">Eliminare i file di %1$s?</string>
+    <string name="storage_delete_other_title">Eliminare gli altri file?</string>
+    <string name="storage_delete_all_title">Eliminare tutti i file scaricati?</string>
+    <string name="storage_delete_all_running">I download in corso verranno interrotti.</string>
+    <string name="cd_download_all">Scarica tutti i file di %1$s</string>
+    <string name="cd_cancel_all_downloads">Annulla i download di %1$s</string>
+    <string name="bulk_download_message_about">Circa %1$s, su qualunque rete, anche dati mobili.</string>
+    <string name="bulk_download_message_at_least">Almeno %1$s, su qualunque rete, anche dati mobili.</string>
+    <string name="bulk_download_message_unknown">Su qualunque rete, anche dati mobili.</string>
+    <string name="bulk_download_no_space_title">Spazio insufficiente</string>
+    <string name="bulk_download_no_space_about">Servono circa %1$s, sul dispositivo ne sono liberi %2$s.</string>
+    <string name="bulk_download_no_space_at_least">Servono almeno %1$s, sul dispositivo ne sono liberi %2$s.</string>
+    <plurals name="storage_file_count">
+        <item quantity="one">%d file</item>
+        <item quantity="many">%d file</item>
+        <item quantity="other">%d file</item>
+    </plurals>
+    <plurals name="storage_delete_message">
+        <item quantity="one">%1$d file, %2$s. Potrai scaricarlo di nuovo da WeBeep.</item>
+        <item quantity="many">%1$d file, %2$s. Potrai scaricarli di nuovo da WeBeep.</item>
+        <item quantity="other">%1$d file, %2$s. Potrai scaricarli di nuovo da WeBeep.</item>
+    </plurals>
+    <plurals name="bulk_download_title">
+        <item quantity="one">Scaricare %d file?</item>
+        <item quantity="many">Scaricare %d file?</item>
+        <item quantity="other">Scaricare %d file?</item>
+    </plurals>
 </resources>

@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Book
-import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -32,12 +29,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import it.polimi.webeep.R
 import it.polimi.webeep.core.common.CourseTitle
 import it.polimi.webeep.core.ui.components.EmptyStateView
+import it.polimi.webeep.core.ui.components.StateIllustration
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
 import it.polimi.webeep.core.ui.util.courseSharedBounds
+import it.polimi.webeep.core.ui.util.errorIllustrationFor
 import it.polimi.webeep.core.ui.util.rememberNavTransitionRunning
+import it.polimi.webeep.feature.course.presentation.components.BulkDownloadDialog
 import it.polimi.webeep.feature.course.presentation.components.CourseContentList
 import it.polimi.webeep.feature.course.presentation.components.CourseSectionsSkeleton
 import it.polimi.webeep.feature.course.presentation.components.CourseTopBar
@@ -69,6 +69,14 @@ fun CourseDetailScreen(
     val fallbackTitle = stringResource(R.string.course_content_title)
     val courseTitle = state.courseTitle
         ?: remember(fallbackTitle) { CourseTitle(code = null, name = fallbackTitle, teacher = null, academicYear = null) }
+
+    state.bulkDownload?.let { prompt ->
+        BulkDownloadDialog(
+            prompt = prompt,
+            onConfirm = { onAction(CourseDetailAction.ConfirmBulkDownload) },
+            onDismiss = { onAction(CourseDetailAction.DismissBulkDownload) }
+        )
+    }
 
     Scaffold(
         // One stable, opaque container for the card -> screen transform, whatever the state.
@@ -147,11 +155,12 @@ private fun CourseDetailContent(
                 )
             }
             CourseDetailContent.Empty -> EmptyStateView(
-                icon = Icons.Rounded.Book,
+                illustration = StateIllustration.EmptyFolder,
                 title = stringResource(R.string.course_empty_title),
                 subtitle = stringResource(R.string.course_empty_subtitle),
                 actionLabel = stringResource(R.string.refresh),
-                onAction = { onAction(CourseDetailAction.Retry) }
+                onAction = { onAction(CourseDetailAction.Retry) },
+                modifier = Modifier.padding(innerPadding)
             )
             is CourseDetailContent.Content -> CourseContentList(
                 content = content.list,
@@ -166,11 +175,12 @@ private fun CourseDetailContent(
                 onAction = onAction
             )
             is CourseDetailContent.Error -> EmptyStateView(
-                icon = Icons.Rounded.Description,
+                illustration = errorIllustrationFor(content.messageRes),
                 title = stringResource(R.string.sync_error_title),
                 subtitle = stringResource(content.messageRes),
                 actionLabel = stringResource(R.string.retry),
-                onAction = { onAction(CourseDetailAction.Retry) }
+                onAction = { onAction(CourseDetailAction.Retry) },
+                modifier = Modifier.padding(innerPadding)
             )
         }
     }

@@ -17,6 +17,7 @@ import it.polimi.webeep.feature.download.domain.DownloadRepository
 import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadState
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
+import it.polimi.webeep.feature.download.domain.model.StoredFile
 import java.io.File
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -29,6 +30,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** [DownloadRepository] on WorkManager: one unique work per Moodle file, and the record kept by [DownloadStorage]. */
@@ -41,6 +44,9 @@ class DownloadRepositoryImpl internal constructor(
     @Inject
     constructor(@ApplicationContext context: Context, storage: DownloadStorage) : this(storage, { WorkManager.getInstance(context) })
 
+    /** Without it, files still being enqueued would start after the user has stopped them all. */
+    private val bulkMutex = Mutex()
+
     private val workManager: WorkManager
         get() = workManagerProvider()
 
@@ -50,6 +56,26 @@ class DownloadRepositoryImpl internal constructor(
         val copies = flow { emitAll(storage.observeCopies()) }.catch { emit(emptyMap()) }
         emitAll(combine(active, copies, ::DownloadSnapshot))
     }.distinctUntilChanged()
+
+    override val storedFiles: Flow<List<StoredFile>> = flow {
+        storage.reconcile()
+        emitAll(storage.storedFiles)
+    }.catch { emit(emptyList()) }.distinctUntilChanged()
+
+    override suspend fun enqueueAll(files: List<DownloadableFile>) {
+        // Leaving the screen half way must not leave half a folder.
+        withContext(NonCancellable) { bulkMutex.withLock { files.distinctBy { it.key }.forEach { enqueue(it) } } }
+    }
+
+    override suspend fun cancelAll(files: List<DownloadableFile>) {
+        withContext(NonCancellable) { bulkMutex.withLock { files.distinctBy { it.key }.forEach { cancel(it) } } }
+    }
+
+    override suspend fun deleteCopies(localNames: List<String>) {
+        withContext(NonCancellable) { runCatchingCancellable { storage.delete(localNames) } }
+    }
+
+    override suspend fun freeSpace(): Long = runCatchingCancellable { storage.availableSpace() }.getOrDefault(0L)
 
     override suspend fun enqueue(file: DownloadableFile) {
         runCatchingCancellable {
@@ -92,7 +118,7 @@ class DownloadRepositoryImpl internal constructor(
             val state = stateOf(info)
             if (key == null || state == null) return@forEach
             // A failure never hides a newer attempt.
-            if (state != DownloadState.Failed || key !in states) states[key] = state
+            if (state !is DownloadState.Failed || key !in states) states[key] = state
         }
         return states
     }
@@ -100,7 +126,7 @@ class DownloadRepositoryImpl internal constructor(
     private fun stateOf(info: WorkInfo): DownloadState? = when (info.state) {
         WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> DownloadState.Queued
         WorkInfo.State.RUNNING -> runningState(info.progress.getInt(DownloadWorker.KEY_PERCENT, NOT_STARTED_TRANSFER))
-        WorkInfo.State.FAILED -> DownloadState.Failed
+        WorkInfo.State.FAILED -> DownloadState.Failed(info.outputData.getBoolean(DownloadWorker.KEY_OUT_OF_SPACE, false))
         WorkInfo.State.SUCCEEDED, WorkInfo.State.CANCELLED -> null
     }
 

@@ -5,15 +5,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Description
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,16 +23,20 @@ import it.polimi.webeep.core.ui.components.EmptyStateView
 import it.polimi.webeep.core.ui.components.GroupPosition
 import it.polimi.webeep.core.ui.components.GroupedListGap
 import it.polimi.webeep.core.ui.components.GroupedListSectionGap
+import it.polimi.webeep.core.ui.components.StateIllustration
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
+import it.polimi.webeep.feature.course.presentation.BulkAction
 import it.polimi.webeep.feature.course.presentation.CourseDetailAction
 import it.polimi.webeep.feature.course.presentation.CourseListContent
 import it.polimi.webeep.feature.course.presentation.CourseListItem
 import it.polimi.webeep.feature.course.presentation.FileUiModel
 import it.polimi.webeep.feature.course.presentation.ModuleKind
+import it.polimi.webeep.feature.course.presentation.bulkActionFor
 import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadState
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 
 internal val MaxContentWidth = 840.dp
 private val EmptySearchHeight = 320.dp
@@ -87,12 +89,12 @@ internal fun CourseContentList(
 private fun LazyListScope.noMatchesItem(onReset: () -> Unit) {
     item(key = "course_no_results", contentType = "course_no_results") {
         EmptyStateView(
-            icon = Icons.Rounded.Description,
+            illustration = StateIllustration.NoResults,
             title = stringResource(R.string.no_materials_found),
             subtitle = stringResource(R.string.try_changing_filters),
             actionLabel = stringResource(R.string.reset_filters),
             onAction = onReset,
-            modifier = Modifier.height(EmptySearchHeight)
+            modifier = Modifier.heightIn(min = EmptySearchHeight)
         )
     }
 }
@@ -123,6 +125,7 @@ private fun LazyListScope.courseRows(rows: List<CourseListItem>, downloads: Down
         CourseListRow(
             item = item,
             downloadState = item.downloadableFile()?.let { downloads.stateOf(it.download) } ?: DownloadState.NotStarted,
+            bulkAction = bulkActionFor(item.bulkFiles(), downloads),
             onAction = onAction,
             modifier = rowModifier
         )
@@ -136,10 +139,18 @@ private fun CourseListItem.downloadableFile(): FileUiModel? = when (this) {
     else -> null
 }
 
+/** The files a row can act on together: those of a folder, or of an open section. */
+private fun CourseListItem.bulkFiles(): List<DownloadableFile> = when (this) {
+    is CourseListItem.SectionHeader -> downloads.takeIf { isExpanded }.orEmpty()
+    is CourseListItem.Module -> downloads
+    else -> emptyList()
+}
+
 @Composable
 private fun CourseListRow(
     item: CourseListItem,
     downloadState: DownloadState,
+    bulkAction: BulkAction,
     onAction: (CourseDetailAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -151,13 +162,16 @@ private fun CourseListRow(
     when (item) {
         is CourseListItem.SectionHeader -> SectionHeaderRow(
             item = item,
-            onClick = { onAction(CourseDetailAction.ToggleSection(item.sectionId)) },
+            bulkAction = bulkAction,
+            onAction = onAction,
             modifier = modifier
         )
         is CourseListItem.SectionEmpty -> SectionEmptyRow(item = item, modifier = modifier)
         is CourseListItem.Module -> ModuleItemRow(
             item = item,
             downloadState = downloadState,
+            bulkAction = bulkAction,
+            onAction = onAction,
             onToggleFolder = onToggleFolder,
             onPreviewClick = onPreview,
             onDownloadClick = onDownload,

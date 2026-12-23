@@ -24,6 +24,11 @@ data class WeBeepColors(
     val fileFolder: Color,
     val fileLink: Color,
     val fileGeneric: Color,
+    /** Images, video and audio. */
+    val fileMedia: Color,
+    val fileCode: Color,
+    /** Course cover colours, one per [CourseArtFamily] in declaration order. */
+    val courseCovers: List<CourseCoverColors>,
     /** Base color for overlays on images/video; apply alpha at the call site. */
     val mediaScrim: Color,
     val onMedia: Color,
@@ -53,6 +58,9 @@ internal val LightWeBeepColors = WeBeepColors(
     fileFolder = FileFolderLight,
     fileLink = FileLinkLight,
     fileGeneric = FileGenericLight,
+    fileMedia = FileMediaLight,
+    fileCode = FileCodeLight,
+    courseCovers = CourseCoversLight,
     mediaScrim = MediaScrim,
     onMedia = OnMedia,
     favourite = FavouriteLight,
@@ -78,6 +86,9 @@ internal val DarkWeBeepColors = WeBeepColors(
     fileFolder = FileFolderDark,
     fileLink = FileLinkDark,
     fileGeneric = FileGenericDark,
+    fileMedia = FileMediaDark,
+    fileCode = FileCodeDark,
+    courseCovers = CourseCoversDark,
     mediaScrim = MediaScrim,
     onMedia = OnMedia,
     favourite = FavouriteDark,
@@ -99,6 +110,8 @@ internal val LightHighContrastWeBeepColors = LightWeBeepColors.copy(
     fileFolder = FileFolderLightHighContrast,
     fileLink = FileLinkLightHighContrast,
     fileGeneric = FileGenericLightHighContrast,
+    fileMedia = FileMediaLightHighContrast,
+    fileCode = FileCodeLightHighContrast,
     favourite = FavouriteLightHighContrast
 )
 

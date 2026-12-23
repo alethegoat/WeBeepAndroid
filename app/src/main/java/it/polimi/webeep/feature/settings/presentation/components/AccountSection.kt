@@ -14,6 +14,8 @@ import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.GroupPosition
 import it.polimi.webeep.core.ui.components.GroupedListGap
 import it.polimi.webeep.core.ui.components.GroupedListItem
+import it.polimi.webeep.core.ui.components.SettingsRow
+import it.polimi.webeep.core.ui.components.SettingsSectionTitle
 
 /** The destructive account actions; for now only logout. */
 @Composable

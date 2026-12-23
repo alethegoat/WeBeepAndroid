@@ -48,7 +48,8 @@ class DownloadWorker @AssistedInject constructor(
             } else {
                 giveUp(partial)
             }
-            TransferResult.Rejected -> Result.failure()
+            is TransferResult.Rejected ->
+                if (transfer.outOfSpace) Result.failure(workDataOf(KEY_OUT_OF_SPACE to true)) else Result.failure()
         }
     }
 
@@ -83,10 +84,13 @@ class DownloadWorker @AssistedInject constructor(
         return Result.failure()
     }
 
-    /** The progress it publishes. */
+    /** What it publishes. */
     companion object {
         /** Percentage in the work's progress data, [PERCENT_UNKNOWN] when the size is unknown. */
         const val KEY_PERCENT = "percent"
+
+        /** Set in the output of a failed work when the file did not fit on the device. */
+        const val KEY_OUT_OF_SPACE = "out_of_space"
 
         /** Value of [KEY_PERCENT] while the size is unknown. */
         const val PERCENT_UNKNOWN = -1

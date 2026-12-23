@@ -6,12 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.FolderZip
-import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.Slideshow
-import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,6 +23,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import it.polimi.webeep.R
+import it.polimi.webeep.core.ui.icons.FileIcons
+import it.polimi.webeep.core.ui.icons.FileKind
+import it.polimi.webeep.core.ui.icons.fileKindOf
 import it.polimi.webeep.core.ui.theme.WeBeepColors
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
@@ -50,16 +48,23 @@ private const val FILE_ICON_BACKGROUND_ALPHA = 0.14f
 
 internal fun indentFor(depth: Int): Dp = FolderIndentStep * depth.coerceIn(0, MAX_VISUAL_INDENT_LEVELS)
 
-internal fun fileIconAndColor(filename: String, colors: WeBeepColors): Pair<ImageVector, Color> {
-    val ext = filename.substringAfterLast('.', "").lowercase()
-    return when (ext) {
-        "pdf" -> Icons.Rounded.PictureAsPdf to colors.filePdf
-        "doc", "docx" -> Icons.Rounded.Description to colors.fileWord
-        "xls", "xlsx" -> Icons.Rounded.TableChart to colors.fileExcel
-        "ppt", "pptx" -> Icons.Rounded.Slideshow to colors.filePowerPoint
-        "zip", "rar", "7z" -> Icons.Rounded.FolderZip to colors.fileZip
-        else -> Icons.Rounded.Description to colors.fileGeneric
-    }
+internal fun fileIconAndColor(filename: String, colors: WeBeepColors): Pair<ImageVector, Color> =
+    fileIconAndColor(fileKindOf(filename), colors)
+
+internal fun fileIconAndColor(kind: FileKind, colors: WeBeepColors): Pair<ImageVector, Color> = when (kind) {
+    FileKind.Pdf -> FileIcons.Pdf to colors.filePdf
+    FileKind.Document -> FileIcons.Document to colors.fileWord
+    FileKind.Sheet -> FileIcons.Sheet to colors.fileExcel
+    FileKind.Slides -> FileIcons.Slides to colors.filePowerPoint
+    FileKind.Archive -> FileIcons.Archive to colors.fileZip
+    FileKind.Image -> FileIcons.Image to colors.fileMedia
+    FileKind.Video -> FileIcons.Video to colors.fileMedia
+    FileKind.Audio -> FileIcons.Audio to colors.fileMedia
+    FileKind.Code -> FileIcons.Code to colors.fileCode
+    FileKind.Text -> FileIcons.Text to colors.fileGeneric
+    FileKind.Generic -> FileIcons.Generic to colors.fileGeneric
+    FileKind.Link -> FileIcons.Link to colors.fileLink
+    FileKind.Folder -> FileIcons.Folder to colors.fileFolder
 }
 
 /** The second line of a file row: its size and, when there is something to say, where its download stands. */
@@ -69,15 +74,16 @@ internal fun fileMeta(formattedSize: String, state: DownloadState): String {
         DownloadState.Queued -> stringResource(R.string.download_status_queued)
         is DownloadState.Downloading -> state.percent?.let { stringResource(R.string.download_status_percent, it) }
         DownloadState.UpdateAvailable -> stringResource(R.string.download_status_update)
-        DownloadState.Failed -> stringResource(R.string.download_status_failed)
+        is DownloadState.Failed ->
+            stringResource(if (state.outOfSpace) R.string.download_status_no_space else R.string.download_status_failed)
         DownloadState.NotStarted, DownloadState.Completed -> null
     }
     return listOfNotNull(formattedSize.ifBlank { null }, status).joinToString(" · ")
 }
 
-/** Tinted rounded square with a file-type glyph; decorative, so no content description. */
+/** Tinted rounded square with a file-type glyph; decorative unless it has a [contentDescription]. */
 @Composable
-internal fun FileTypeIcon(icon: ImageVector, tint: Color, modifier: Modifier = Modifier) {
+internal fun FileTypeIcon(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, contentDescription: String? = null) {
     Box(
         modifier = modifier
             .size(FileIconContainerSize)
@@ -87,7 +93,7 @@ internal fun FileTypeIcon(icon: ImageVector, tint: Color, modifier: Modifier = M
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = null,
+            contentDescription = contentDescription,
             tint = tint,
             modifier = Modifier.size(RowIconSize)
         )

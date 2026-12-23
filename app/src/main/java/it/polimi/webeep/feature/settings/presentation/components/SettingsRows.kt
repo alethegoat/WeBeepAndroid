@@ -2,13 +2,7 @@ package it.polimi.webeep.feature.settings.presentation.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
@@ -25,76 +19,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import it.polimi.webeep.R
+import it.polimi.webeep.core.ui.components.SettingsRow
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
-
-private val SettingsRowMinHeight = WeBeepSpacing.touchTarget + WeBeepSpacing.xs
-
-@Composable
-fun SettingsSectionTitle(title: String, modifier: Modifier = Modifier) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(
-            start = WeBeepSpacing.md,
-            end = WeBeepSpacing.md,
-            top = WeBeepSpacing.lg,
-            bottom = WeBeepSpacing.xs
-        )
-    )
-}
-
-/**
- * Icon, title and optional subtitle, with [trailing] content at the end. [accent]
- * colors both icon and title, e.g. error for destructive actions.
- */
-@Composable
-fun SettingsRow(
-    icon: ImageVector,
-    title: String,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    accent: Color? = null,
-    trailing: @Composable RowScope.() -> Unit = {}
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = SettingsRowMinHeight)
-            .padding(horizontal = WeBeepSpacing.md, vertical = WeBeepSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = accent ?: MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.width(WeBeepSpacing.md))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = accent ?: MaterialTheme.colorScheme.onSurface
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        trailing()
-    }
-}
 
 @Composable
 fun SettingsSwitchItem(

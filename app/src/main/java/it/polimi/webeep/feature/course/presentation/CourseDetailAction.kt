@@ -1,5 +1,7 @@
 package it.polimi.webeep.feature.course.presentation
 
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
+
 /** User intents the course screen sends to its ViewModel. */
 sealed interface CourseDetailAction {
     data object Retry : CourseDetailAction
@@ -15,6 +17,18 @@ sealed interface CourseDetailAction {
 
     /** Stop the running download of the file. */
     data class CancelDownload(val file: FileUiModel) : CourseDetailAction
+
+    /** Ask to confirm the download of all the files of a section or folder. */
+    data class RequestBulkDownload(val files: List<DownloadableFile>) : CourseDetailAction
+
+    /** Start the downloads that were asked about. */
+    data object ConfirmBulkDownload : CourseDetailAction
+
+    /** Do not download them. */
+    data object DismissBulkDownload : CourseDetailAction
+
+    /** Stop the running downloads of a section or folder. */
+    data class CancelBulkDownload(val files: List<DownloadableFile>) : CourseDetailAction
 
     /** Open the downloaded copy in another app. */
     data class OpenFile(val file: FileUiModel) : CourseDetailAction

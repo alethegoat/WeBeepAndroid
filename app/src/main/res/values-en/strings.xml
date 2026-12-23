@@ -159,4 +159,42 @@
     <string name="session_expired_action">Sign in</string>
     <string name="session_expired_notification_title">WeBeep session expired</string>
     <string name="session_expired_notification_text">Sign in again to get course updates.</string>
+    <string name="download_status_no_space">Not enough space</string>
+    <string name="delete">Delete</string>
+    <string name="close">Close</string>
+    <string name="settings_section_storage">Storage</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_version">Version</string>
+    <string name="storage_title">Downloaded files</string>
+    <string name="storage_no_files">No files</string>
+    <string name="storage_empty_subtitle">The files you download appear here.</string>
+    <string name="storage_free_space">%1$s free on the device</string>
+    <string name="storage_other_files">Other files</string>
+    <string name="storage_delete_all">Delete all files</string>
+    <string name="cd_delete_course_files">Delete the files of %1$s</string>
+    <string name="cd_delete_other_files">Delete the other files</string>
+    <string name="storage_delete_course_title">Delete the files of %1$s?</string>
+    <string name="storage_delete_other_title">Delete the other files?</string>
+    <string name="storage_delete_all_title">Delete all downloaded files?</string>
+    <string name="storage_delete_all_running">Downloads in progress will be stopped.</string>
+    <string name="cd_download_all">Download all files of %1$s</string>
+    <string name="cd_cancel_all_downloads">Cancel the downloads of %1$s</string>
+    <string name="bulk_download_message_about">About %1$s, on any network, mobile data included.</string>
+    <string name="bulk_download_message_at_least">At least %1$s, on any network, mobile data included.</string>
+    <string name="bulk_download_message_unknown">On any network, mobile data included.</string>
+    <string name="bulk_download_no_space_title">Not enough space</string>
+    <string name="bulk_download_no_space_about">About %1$s is needed, %2$s is free on the device.</string>
+    <string name="bulk_download_no_space_at_least">At least %1$s is needed, %2$s is free on the device.</string>
+    <plurals name="storage_file_count">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+    <plurals name="storage_delete_message">
+        <item quantity="one">%1$d file, %2$s. You can download it again from WeBeep.</item>
+        <item quantity="other">%1$d files, %2$s. You can download them again from WeBeep.</item>
+    </plurals>
+    <plurals name="bulk_download_title">
+        <item quantity="one">Download %d file?</item>
+        <item quantity="other">Download %d files?</item>
+    </plurals>
 </resources>

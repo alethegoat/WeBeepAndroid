@@ -40,16 +40,16 @@ class DownloadSnapshotTest {
 
     @Test
     fun `a current copy wins over an earlier failure`() {
-        assertEquals(DownloadState.Completed, snapshot(DownloadState.Failed, copyOf(file())).stateOf(file()))
+        assertEquals(DownloadState.Completed, snapshot(DownloadState.Failed(), copyOf(file())).stateOf(file()))
     }
 
     @Test
     fun `a failure wins over an outdated copy`() {
         val old = copyOf(file(time = 50L))
 
-        assertEquals(DownloadState.Failed, snapshot(DownloadState.Failed, old).stateOf(file()))
+        assertEquals(DownloadState.Failed(), snapshot(DownloadState.Failed(), old).stateOf(file()))
         assertEquals(DownloadState.UpdateAvailable, snapshot(copy = old).stateOf(file()))
-        assertEquals(DownloadState.Failed, snapshot(DownloadState.Failed).stateOf(file()))
+        assertEquals(DownloadState.Failed(), snapshot(DownloadState.Failed()).stateOf(file()))
     }
 
     @Test

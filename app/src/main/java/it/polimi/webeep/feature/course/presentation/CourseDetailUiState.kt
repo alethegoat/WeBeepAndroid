@@ -18,7 +18,9 @@ data class CourseDetailUiState(
     val searchQuery: String = "",
     val expandedFolders: Set<String> = emptySet(),
     /** Kept apart from [content] so that a progress tick does not rebuild the rows. */
-    val downloads: DownloadSnapshot = DownloadSnapshot()
+    val downloads: DownloadSnapshot = DownloadSnapshot(),
+    /** The "download all" waiting for confirmation. */
+    val bulkDownload: BulkDownloadPrompt? = null
 )
 
 /** The mutually exclusive stages of the course contents. */

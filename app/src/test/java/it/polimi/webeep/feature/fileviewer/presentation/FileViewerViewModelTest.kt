@@ -177,9 +177,9 @@ class FileViewerViewModelTest {
         vm.onAction(FileViewerAction.Download(file))
 
         downloadRepository.snapshot.value =
-            DownloadSnapshot(active = mapOf(downloadRepository.enqueued.single().key to DownloadState.Failed))
+            DownloadSnapshot(active = mapOf(downloadRepository.enqueued.single().key to DownloadState.Failed()))
 
-        assertEquals(DownloadState.Failed, vm.uiState.value.downloadStates[url])
+        assertEquals(DownloadState.Failed(), vm.uiState.value.downloadStates[url])
     }
 
     @Test

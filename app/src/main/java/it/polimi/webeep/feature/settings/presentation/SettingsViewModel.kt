@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import it.polimi.webeep.core.ui.util.STOP_TIMEOUT_MILLIS
 import it.polimi.webeep.feature.auth.domain.AuthRepository
+import it.polimi.webeep.feature.download.domain.DownloadRepository
+import it.polimi.webeep.feature.download.domain.model.StoredFile
 import it.polimi.webeep.feature.settings.domain.CheckForUpdatesNowUseCase
 import it.polimi.webeep.feature.settings.domain.SettingsRepository
 import it.polimi.webeep.feature.settings.domain.UpdateSyncFrequencyUseCase
@@ -17,6 +19,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -33,7 +37,8 @@ class SettingsViewModel @Inject constructor(
     private val updateSyncFrequency: UpdateSyncFrequencyUseCase,
     private val checkForUpdatesNow: CheckForUpdatesNowUseCase,
     syncStateRepository: SyncStateRepository,
-    syncScheduling: SyncScheduling
+    syncScheduling: SyncScheduling,
+    downloadRepository: DownloadRepository
 ) : ViewModel() {
 
     private val preferences = combine(
@@ -50,12 +55,18 @@ class SettingsViewModel @Inject constructor(
         )
     }
 
+    // Starts unknown, so that counting the files never delays the preferences.
+    private val storage: Flow<StorageSummary?> = downloadRepository.storedFiles
+        .map<List<StoredFile>, StorageSummary?> { files -> StorageSummary(files.size, files.sumOf { it.sizeBytes }) }
+        .onStart { emit(null) }
+
     val uiState: StateFlow<SettingsUiState> = combine(
         preferences,
         syncStateRepository.lastCheckAt,
-        syncScheduling.oneShotStatus()
-    ) { prefs, lastCheckAt, status ->
-        prefs.copy(lastCheckAt = lastCheckAt, checkStatus = status)
+        syncScheduling.oneShotStatus(),
+        storage
+    ) { prefs, lastCheckAt, status, storage ->
+        prefs.copy(lastCheckAt = lastCheckAt, checkStatus = status, storage = storage)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),

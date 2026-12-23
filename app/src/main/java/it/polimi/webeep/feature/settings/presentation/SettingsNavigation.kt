@@ -8,12 +8,13 @@ import it.polimi.webeep.core.ui.util.LocalNavAnimatedVisibilityScope
 import it.polimi.webeep.navigation.Settings
 
 /** Registers the settings destination; back is dropped unless the entry is resumed. */
-fun NavGraphBuilder.settingsDestination(onBack: () -> Unit, onLoggedOut: () -> Unit) {
+fun NavGraphBuilder.settingsDestination(onBack: () -> Unit, onLoggedOut: () -> Unit, onOpenStorage: () -> Unit) {
     composable<Settings> {
         CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
             SettingsRoute(
                 onBackClick = dropUnlessResumed(block = onBack),
-                onLoggedOut = onLoggedOut
+                onLoggedOut = onLoggedOut,
+                onOpenStorage = dropUnlessResumed(block = onOpenStorage)
             )
         }
     }

@@ -7,13 +7,19 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Added
 
 - Downloads show their progress, can be cancelled, and a file the teacher has replaced is marked as having a new version.
+- Settings show the space used by downloads, per course, and let you delete them.
+- Download a whole section or folder.
+- A download that fails for lack of space says so.
 - PDFs reopen at the last page you read.
+- Settings show the app version.
+- New graphics: file icons that tell the types apart, a cover of its own for every course, drawings for empty and error screens and a short splash animation (Android 12+).
 
 ### Changed
 
 - PDFs stay sharp when zoomed in.
 - Downloads continue when the app is closed, wait for the network and resume where they stopped.
 - Downloading a new version of a file removes the old copy.
+- Downloaded files are no longer removed automatically above 500 MB.
 - Colours are easier to read, especially in the light theme, the dark theme stays in the same blue family, and the system's high-contrast setting is honoured (Android 14+).
 - Larger, bolder headings and a background glow that looks the same on every screen size.
 - When WeBeep rejects the token you stay in the app with cached courses and downloads and can sign in again from a banner; data is erased only on logout or when a different user signs in.

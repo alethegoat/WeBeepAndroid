@@ -12,6 +12,7 @@
     <style name="Theme.WeBeep.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/webeep_splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
+        <item name="windowSplashScreenAnimationDuration">500</item>
         <item name="postSplashScreenTheme">@style/Theme.WeBeep</item>
     </style>
 

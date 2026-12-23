@@ -20,6 +20,7 @@ import it.polimi.webeep.R
 import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
 import it.polimi.webeep.feature.settings.domain.model.ThemePreference
 import it.polimi.webeep.feature.sync.domain.SyncRunStatus
+import it.polimi.webeep.util.plural
 import it.polimi.webeep.util.setAppContent
 import it.polimi.webeep.util.string
 import org.junit.Assert.assertEquals
@@ -38,10 +39,17 @@ class SettingsScreenTest {
 
     private val actions = mutableListOf<SettingsAction>()
     private var backClicks = 0
+    private var storageClicks = 0
 
     private fun show(state: SettingsUiState = SettingsUiState()) {
         composeRule.setAppContent {
-            SettingsScreen(state = state, onAction = { actions += it }, onBackClick = { backClicks++ })
+            SettingsScreen(
+                state = state,
+                onAction = { actions += it },
+                onBackClick = { backClicks++ },
+                onStorageClick = { storageClicks++ },
+                versionName = "9.9.9"
+            )
         }
     }
 
@@ -196,5 +204,30 @@ class SettingsScreenTest {
         composeRule.onNodeWithContentDescription(string(R.string.cd_back)).performClick()
 
         assertEquals(1, backClicks)
+    }
+
+    @Test
+    fun `the storage row says what the downloads take and opens them`() {
+        show(SettingsUiState(storage = StorageSummary(fileCount = 12, totalBytes = 2_048L)))
+
+        val summary = "${plural(R.plurals.storage_file_count, 12)} · 2.0 KB"
+        composeRule.onNodeWithText(summary).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.storage_title)).performClick()
+
+        assertEquals(1, storageClicks)
+    }
+
+    @Test
+    fun `the storage row says when there is no file`() {
+        show(SettingsUiState(storage = StorageSummary(fileCount = 0, totalBytes = 0L)))
+
+        composeRule.onNodeWithText(string(R.string.storage_no_files)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the version is shown`() {
+        show()
+
+        composeRule.onNodeWithText("9.9.9").assertIsDisplayed()
     }
 }

@@ -9,8 +9,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -21,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.EmptyStateView
+import it.polimi.webeep.core.ui.components.StateIllustration
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
@@ -120,7 +119,7 @@ private fun LazyGridScope.courseCards(courses: List<CourseUiModel>, playEntrance
 @Composable
 private fun NoCoursesItem(filtersActive: Boolean, onAction: (DashboardAction) -> Unit, modifier: Modifier = Modifier) {
     EmptyStateView(
-        icon = Icons.Rounded.Book,
+        illustration = if (filtersActive) StateIllustration.NoResults else StateIllustration.NoCourses,
         title = stringResource(R.string.no_courses_found),
         subtitle = stringResource(
             if (filtersActive) R.string.try_changing_filters else R.string.no_courses_enrolled

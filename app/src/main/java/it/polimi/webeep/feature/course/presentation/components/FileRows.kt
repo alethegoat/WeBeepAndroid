@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -15,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.GroupedListItem
+import it.polimi.webeep.core.ui.icons.FileKind
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
 import it.polimi.webeep.feature.course.presentation.CourseListItem
@@ -80,7 +79,8 @@ internal fun SubfolderItemRow(item: CourseListItem.Subfolder, onToggleFolder: (S
                     bottom = WeBeepSpacing.xxs
                 )
         ) {
-            FileTypeIcon(icon = Icons.Rounded.Folder, tint = WeBeepTheme.colors.fileFolder)
+            val (folderIcon, folderColor) = fileIconAndColor(FileKind.Folder, WeBeepTheme.colors)
+            FileTypeIcon(icon = folderIcon, tint = folderColor)
             Spacer(modifier = Modifier.width(WeBeepSpacing.sm))
             RowLabels(title = item.name, meta = null, modifier = Modifier.weight(1f))
             ExpandChevron(
