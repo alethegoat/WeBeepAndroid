@@ -59,7 +59,8 @@ internal fun CourseContentList(
     lazyListState: LazyListState,
     contentPadding: PaddingValues,
     onAction: (CourseDetailAction) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onTitleBottom: (Int) -> Unit = {}
 ) {
     val onSearchQueryChange = { query: String -> onAction(CourseDetailAction.SearchQueryChange(query)) }
     val topPadding = contentPadding.calculateTopPadding()
@@ -72,7 +73,12 @@ internal fun CourseContentList(
     ) {
         item(key = "course_header", contentType = "course_header") {
             // One item, so that there is no extra gap when there is nothing to say about the refresh.
-            CourseHeader(header = header, topPadding = topPadding, modifier = Modifier.startAtScreenTop(topPadding)) {
+            CourseHeader(
+                header = header,
+                topPadding = topPadding,
+                modifier = Modifier.startAtScreenTop(topPadding),
+                onTitleBottom = onTitleBottom
+            ) {
                 RefreshStatus(
                     problem = refreshProblem,
                     lastUpdatedAt = lastUpdatedAt,

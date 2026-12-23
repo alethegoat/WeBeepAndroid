@@ -52,6 +52,9 @@ private val FolderIndentStep = WeBeepSpacing.sm
 /** Deeper levels stop indenting so long file names stay readable. */
 private const val MAX_VISUAL_INDENT_LEVELS = 3
 
+/** Only a very long site name reaches it. */
+private const val MAX_META_LINES = 5
+
 private const val FILE_ICON_BACKGROUND_ALPHA = 0.14f
 
 internal fun indentFor(depth: Int): Dp = FolderIndentStep * depth.coerceIn(0, MAX_VISUAL_INDENT_LEVELS)
@@ -165,8 +168,8 @@ internal fun ExpandChevron(expanded: Boolean, modifier: Modifier = Modifier) {
 }
 
 /**
- * Name (max 2 lines) plus optional metadata line, shared by module and file rows. [tabularFigures] keeps the line
- * still while a percentage in it changes.
+ * Name (max 2 lines) plus optional metadata, shared by module and file rows. The metadata ends with the state of the
+ * download, so it gets the lines that takes with large text. [tabularFigures] keeps it still while a percentage changes.
  */
 @Composable
 internal fun RowLabels(title: String, meta: String?, modifier: Modifier = Modifier, tabularFigures: Boolean = false) {
@@ -183,7 +186,7 @@ internal fun RowLabels(title: String, meta: String?, modifier: Modifier = Modifi
                 text = meta,
                 style = MaterialTheme.typography.bodySmall.let { if (tabularFigures) it.copy(fontFeatureSettings = "tnum") else it },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = MAX_META_LINES,
                 overflow = TextOverflow.Ellipsis
             )
         }

@@ -33,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -65,15 +67,18 @@ private const val SCRIM_ALPHA = 0.6f
 /**
  * The cover of the course, edge to edge and behind the status and app bars, then its name and labels, then [content].
  * The same in every state of the screen, so that nothing moves from one to the other. [topPadding] is the height of the
- * bars, and a null [header] keeps the line of the title free.
+ * bars, and a null [header] keeps the line of the title free. [onTitleBottom] gets how far the title ends below the bars,
+ * in pixels, while nothing is scrolled.
  */
 @Composable
 internal fun CourseHeader(
     header: CourseHeaderUiModel?,
     topPadding: Dp,
     modifier: Modifier = Modifier,
+    onTitleBottom: (Int) -> Unit = {},
     content: @Composable () -> Unit = {}
 ) {
+    val aboveTitle = with(LocalDensity.current) { CoverBelowBar.roundToPx() + WeBeepSpacing.xs.roundToPx() }
     Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         CourseCover(
             artKey = header?.artKey,
@@ -90,7 +95,7 @@ internal fun CourseHeader(
                 .padding(top = WeBeepSpacing.xs)
         ) {
             val title = header?.let { it.title ?: fallbackCourseTitle() }
-            CourseName(name = title?.name)
+            CourseName(name = title?.name, modifier = Modifier.onSizeChanged { onTitleBottom(aboveTitle + it.height) })
             if (title != null) CourseLabels(title)
             content()
         }

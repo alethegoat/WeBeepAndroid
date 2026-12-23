@@ -32,7 +32,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,8 +83,10 @@ fun CourseDetailScreen(
             lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 0
         }
     }
-    val isHeaderHidden by remember(lazyListState) {
-        derivedStateOf { lazyListState.firstVisibleItemIndex > 0 }
+    // The bar takes the name over as soon as the title has gone behind it, while the labels may still show.
+    var titleBottom by remember { mutableIntStateOf(Int.MAX_VALUE) }
+    val isTitleHidden by remember(lazyListState) {
+        derivedStateOf { lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset >= titleBottom }
     }
     // The empty and error states scroll too, when large text does not let them fit.
     val stateScrollState = rememberScrollState()
@@ -105,7 +109,7 @@ fun CourseDetailScreen(
         topBar = {
             CourseTopBar(
                 title = (state.header?.title ?: fallbackCourseTitle()).name,
-                showTitle = showsList && isHeaderHidden,
+                showTitle = showsList && isTitleHidden,
                 isScrolled = (showsList && isContentScrolled) || (showsScrollingState && isStateScrolled),
                 onBackClick = onBackClick
             )
@@ -117,7 +121,8 @@ fun CourseDetailScreen(
             lazyListState = lazyListState,
             stateScrollState = stateScrollState,
             innerPadding = innerPadding,
-            onAction = onAction
+            onAction = onAction,
+            onTitleBottom = { titleBottom = it }
         )
     }
 }
@@ -145,7 +150,8 @@ private fun CourseDetailContent(
     lazyListState: LazyListState,
     stateScrollState: ScrollState,
     innerPadding: PaddingValues,
-    onAction: (CourseDetailAction) -> Unit
+    onAction: (CourseDetailAction) -> Unit,
+    onTitleBottom: (Int) -> Unit
 ) {
     val reduceMotion = LocalReduceMotion.current
     val isNavTransitionRunning = rememberNavTransitionRunning()
@@ -196,7 +202,8 @@ private fun CourseDetailContent(
                             top = topPadding,
                             bottom = innerPadding.calculateBottomPadding() + WeBeepSpacing.lg
                         ),
-                        onAction = onAction
+                        onAction = onAction,
+                        onTitleBottom = onTitleBottom
                     )
                 } else {
                     HeaderedState(header = state.header, innerPadding = innerPadding, scrollState = stateScrollState) {

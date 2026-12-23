@@ -1,10 +1,12 @@
 package it.polimi.webeep.feature.course.presentation
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
@@ -22,11 +25,15 @@ import it.polimi.webeep.feature.course.domain.model.FileResource
 import it.polimi.webeep.feature.course.domain.model.Module
 import it.polimi.webeep.feature.course.domain.model.Section
 import it.polimi.webeep.feature.course.presentation.components.OPENS_BROWSER_TAG
+import it.polimi.webeep.feature.course.presentation.components.RowLabels
+import it.polimi.webeep.feature.course.presentation.components.fileMeta
 import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadState
 import it.polimi.webeep.feature.download.domain.model.DownloadedCopy
+import it.polimi.webeep.util.assertTextNotCut
 import it.polimi.webeep.util.plural
 import it.polimi.webeep.util.setAppContent
+import it.polimi.webeep.util.setAppContentAtFontScale
 import it.polimi.webeep.util.string
 import java.time.ZoneOffset
 import java.util.Locale
@@ -37,6 +44,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 private const val FILE_URL = "https://webeep.polimi.it/webservice/pluginfile.php/1/slides.pdf"
 
@@ -231,5 +239,18 @@ class CourseRowsTest {
         repeat(3) { composeRule.mainClock.advanceTimeByFrame() }
 
         assertEquals(24f, checkWidth(), 0.5f)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h1600dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `with a font twice as large the state of a download is not cut`() {
+        val file = previewList().items.filterIsInstance<CourseListItem.Module>().first().module.files.single()
+        val meta = "PDF · 200.0 KB · Dec 12, 2026"
+        composeRule.setAppContentAtFontScale(2f) {
+            RowLabels(title = file.filename, meta = fileMeta(meta, DownloadState.UpdateAvailable), modifier = Modifier.width(180.dp))
+        }
+
+        composeRule.onNodeWithText("$meta · ${string(R.string.download_status_update)}").assertTextNotCut()
     }
 }

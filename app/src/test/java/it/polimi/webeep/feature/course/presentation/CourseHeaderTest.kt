@@ -7,11 +7,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import coil.Coil
@@ -217,5 +223,24 @@ class CourseHeaderTest {
         val layouts = mutableListOf<TextLayoutResult>()
         title.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
         assertTrue(layouts.single().lineCount > 2)
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h500dp")
+    fun `the bar shows the name as soon as the title is behind it`() {
+        val state = previewCourseState(CourseDetailContent.Content(previewList(folders = previewExpandedFolders)))
+        composeRule.setAppContent { CourseDetailScreen(state = state, onAction = {}, onBackClick = {}) }
+        val name = "Technologies for Information Systems"
+        val title = composeRule.onNodeWithTag(COURSE_TITLE_TAG, useUnmergedTree = true).fetchSemanticsNode()
+        composeRule.onAllNodesWithText(name).assertCountEquals(1)
+
+        // The bar is 64dp high; the labels under the title are still on screen when the title ends there.
+        val toTitleBottom = title.boundsInRoot.bottom - with(composeRule.density) { 64.dp.toPx() }
+        composeRule.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, toTitleBottom - 2f) }
+        composeRule.onAllNodesWithText(name).assertCountEquals(1)
+        composeRule.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 4f) }
+
+        composeRule.onAllNodesWithText(name).assertCountEquals(2)
+        composeRule.onNodeWithContentDescription(string(R.string.course_meta_code, "052537")).assertIsDisplayed()
     }
 }
