@@ -100,6 +100,9 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
+          # This job ends first and never resolves what lint and the unit tests need: saving here would leave
+          # build-and-test, which shares the key, with an incomplete cache that it cannot replace.
+          cache-read-only: true
 
       # Without hardware acceleration the emulator is too slow to boot within the timeout.
       - name: Enable KVM
