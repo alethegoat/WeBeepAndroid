@@ -86,6 +86,7 @@ android {
             isIncludeAndroidResources = true
         }
         // An emulator that Gradle downloads, starts and stops by itself, so that CI needs no third-party action.
+        // Both jobs of ci.yml name it: build-and-test resolves its libraries for the cache, instrumented-tests runs it.
         managedDevices.localDevices.create("ciPhone") {
             device = "Pixel 2"
             apiLevel = 34
