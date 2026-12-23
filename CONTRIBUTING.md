@@ -86,7 +86,7 @@ Summary; the full version is in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 See [ADR 0006](docs/adr/0006-jvm-first-testing.md) for the reasoning.
 
 - Sources: `app/src/test/java/it/polimi/webeep`, mirroring the main package tree. Instrumented tests: `app/src/androidTest` (only `TokenManager` on the real Keystore; its logic is also tested on the JVM against an in-memory `CredentialStore`).
-- Test names are backtick sentences: ``fun `expired token maps to session expired`()``.
+- Test names are backtick sentences: ``fun `expired token maps to session expired`()``. Instrumented tests are named `subject_whatItDoes` instead: an APK for Android 10 or older cannot hold names with spaces, and the build fails.
 - Use hand-written fakes from `app/src/test/java/it/polimi/webeep/util/fakes` (add new ones there) rather than mocks for domain interfaces.
 - Coroutine tests use `MainDispatcherRule` (`util/MainDispatcherRule.kt`). Flows are asserted with Turbine.
 - Robolectric tests use `@RunWith(RobolectricTestRunner::class)`. `app/src/test/resources/robolectric.properties` pins the SDK to 34.
