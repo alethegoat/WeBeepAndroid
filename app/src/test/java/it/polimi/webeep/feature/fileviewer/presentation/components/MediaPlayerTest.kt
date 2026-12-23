@@ -5,6 +5,7 @@ import android.media.AudioManager
 import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
@@ -14,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -62,6 +64,20 @@ class MediaPlayerTest {
         repeat(POLLS) { if (player.playWhenReady) settle() }
 
         assertFalse(player.playWhenReady)
+    }
+
+    @Test
+    fun `a call interrupts the file but leaves it meant to play`() {
+        player.playWhenReady = true
+        player.prepare()
+        val request = checkNotNull(waitForFocusRequest())
+
+        request.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        repeat(POLLS) { if (player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE) settle() }
+
+        assertEquals(Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS, player.playbackSuppressionReason)
+        assertTrue(player.playWhenReady)
+        assertFalse(player.wasPaused())
     }
 
     private fun waitForFocusRequest() = generateSequence(0) { it + 1 }.take(POLLS).firstNotNullOfOrNull {

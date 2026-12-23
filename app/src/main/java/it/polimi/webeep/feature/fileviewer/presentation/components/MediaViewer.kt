@@ -76,7 +76,7 @@ fun MediaViewer(url: String, source: MediaSource, callFactory: Call.Factory, mod
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
                         if (isPlaying) {
                             resume = resume.copy(userPaused = false)
-                        } else if (playbackState == Player.STATE_READY && isForeground(lifecycleOwner) && isCurrent) {
+                        } else if (wasPaused() && isForeground(lifecycleOwner) && isCurrent) {
                             // Pauses caused by the lifecycle or by swiping away are not the user's choice.
                             resume = resume.copy(userPaused = true)
                         }
@@ -170,6 +170,9 @@ private fun MediaSource.toUri(): Uri = when (this) {
     is MediaSource.Local -> Uri.fromFile(file)
     is MediaSource.Remote -> Uri.parse(MoodleFileUrlBuilder.stripAuthFromUrl(url))
 }
+
+/** Stopped by a pause, not by buffering, by the end of the file or by a call, which leaves the file meant to play. */
+internal fun Player.wasPaused(): Boolean = !playWhenReady && playbackState == Player.STATE_READY
 
 private fun isForeground(lifecycleOwner: LifecycleOwner) = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
 
