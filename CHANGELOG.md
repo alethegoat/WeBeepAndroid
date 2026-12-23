@@ -35,6 +35,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - When WeBeep rejects the token you stay in the app with cached courses and downloads and can sign in again from a banner; data is erased only on logout or when a different user signs in.
 - Notifications are asked for after signing in, with an explanation; the settings show whether they are on.
 - "Check now" starts at once, on any network and with a low battery.
+- The splash screen stays until the first screen is ready, instead of giving way to a spinner or to the wrong theme.
+- Releases carry a baseline profile, so that Android can compile the start, the course list and the course screen ahead of time.
 - Background checks use much less data: only courses with changes are downloaded again, with a full check every 12 hours.
 - Opening the app does not check again within 30 minutes.
 - New course list: every course has its cover at the side, the progress is also written as a percentage and the filters are chips.

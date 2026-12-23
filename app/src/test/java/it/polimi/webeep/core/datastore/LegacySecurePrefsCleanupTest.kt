@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
+import java.security.KeyStoreException
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -44,5 +46,51 @@ class LegacySecurePrefsCleanupTest {
         LegacySecurePrefsCleanup.run(context)
 
         assertFalse(prefsFile.exists())
+    }
+
+    @Test
+    fun `runOnce does nothing after a run that succeeded`() {
+        var keyDeletions = 0
+        LegacySecurePrefsCleanup.runOnce(context) { keyDeletions++ }
+        writeLegacyPrefs()
+
+        LegacySecurePrefsCleanup.runOnce(context) { keyDeletions++ }
+
+        assertEquals(1, keyDeletions)
+        assertTrue(prefsFile.exists())
+    }
+
+    @Test
+    fun `runOnce tries again after a step failed`() {
+        var keyDeletions = 0
+        LegacySecurePrefsCleanup.runOnce(context) {
+            keyDeletions++
+            throw KeyStoreException("unavailable")
+        }
+
+        LegacySecurePrefsCleanup.runOnce(context) { keyDeletions++ }
+        LegacySecurePrefsCleanup.runOnce(context) { keyDeletions++ }
+
+        assertEquals(2, keyDeletions)
+    }
+
+    @Test
+    fun `run repeats even after a success, and its failure is tried again`() {
+        var keyDeletions = 0
+        LegacySecurePrefsCleanup.run(context) { keyDeletions++ }
+        writeLegacyPrefs()
+
+        LegacySecurePrefsCleanup.run(context) {
+            keyDeletions++
+            throw KeyStoreException("unavailable")
+        }
+        LegacySecurePrefsCleanup.runOnce(context) { keyDeletions++ }
+
+        assertFalse(prefsFile.exists())
+        assertEquals(3, keyDeletions)
+    }
+
+    private fun writeLegacyPrefs() {
+        context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit().putString("k", "v").commit()
     }
 }

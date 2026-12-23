@@ -47,6 +47,10 @@ ln -s ../../scripts/pre-commit .git/hooks/pre-commit
 
 The hook calls `./gradlew`, so set `JAVA_HOME` as above in the shell you commit from.
 
+## Baseline profile
+
+After changing the start of the app, the dashboard or the course screen, regenerate the committed profiles on an emulator: [ARCHITECTURE.md](docs/ARCHITECTURE.md#startup-and-baseline-profile) has the command.
+
 ## Debug builds
 
 The debug build installs as `io.github.alethegoat.webeep.debug`, shown as "WeBeep Debug", beside the released app. A debug build from before this change has the release's id: uninstall it to install a release.

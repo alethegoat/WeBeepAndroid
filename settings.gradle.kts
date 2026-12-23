@@ -39,3 +39,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "WeBeepAndroid"
 include(":app")
+include(":baselineprofile")

@@ -24,7 +24,8 @@ import kotlinx.coroutines.withContext
 class TokenManager internal constructor(
     private val application: Application,
     private val storeProvider: () -> CredentialStore,
-    private val ioDispatcher: CoroutineDispatcher
+    private val ioDispatcher: CoroutineDispatcher,
+    private val deleteLegacyMasterKey: () -> Unit = LegacySecurePrefsCleanup::deleteLegacyMasterKey
 ) : TokenProvider {
 
     @Inject
@@ -72,7 +73,7 @@ class TokenManager internal constructor(
     }
 
     private fun readPersistedRecord(): AuthRecord {
-        LegacySecurePrefsCleanup.run(application)
+        LegacySecurePrefsCleanup.runOnce(application, deleteLegacyMasterKey)
         return AuthRecord.fromMap(store.readAll())
     }
 
@@ -173,7 +174,7 @@ class TokenManager internal constructor(
         synchronized(clearLock) {
             record = AuthRecord.EMPTY
             if (!persist(record)) destroyStore()
-            LegacySecurePrefsCleanup.run(application)
+            LegacySecurePrefsCleanup.run(application, deleteLegacyMasterKey)
             publish()
             loaded.set(true)
         }
