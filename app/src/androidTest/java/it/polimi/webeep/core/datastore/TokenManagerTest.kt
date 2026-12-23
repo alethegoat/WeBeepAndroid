@@ -30,7 +30,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `ensureLoaded restores a persisted session in a new instance`() = runBlocking {
+    fun ensureLoaded_restoresAPersistedSessionInANewInstance() = runBlocking {
         tokenManager.saveAuthData("persisted", 7)
 
         val restored = TokenManager(application, Dispatchers.IO)
@@ -43,7 +43,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `getToken works without ensureLoaded`() = runBlocking {
+    fun getToken_worksWithoutEnsureLoaded() = runBlocking {
         tokenManager.saveAuthData("token", 1)
 
         val fresh = TokenManager(application, Dispatchers.IO)
@@ -53,7 +53,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `pending passports are stored, listed and cleared`() = runBlocking {
+    fun pendingPassports_areStoredListedAndCleared() = runBlocking {
         tokenManager.savePendingPassport("111")
         tokenManager.savePendingPassport("222")
 
@@ -66,7 +66,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `saving auth data correctly updates state and cache`() = runBlocking {
+    fun saveAuthData_updatesStateAndCache() = runBlocking {
         // Given
         val dummyToken = "abc123securetoken"
         val userId = 999
@@ -86,7 +86,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `expireSessionSync drops the token synchronously and keeps the user id`() = runBlocking {
+    fun expireSessionSync_dropsTheTokenAtOnceAndKeepsTheUserId() = runBlocking {
         // Given
         tokenManager.saveAuthData("token", 1)
 
@@ -102,7 +102,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `clearAll clears all persisted data from DataStore`() = runBlocking {
+    fun clearAll_clearsAllPersistedData() = runBlocking {
         // Given
         tokenManager.saveAuthData("token", 1)
 
@@ -116,7 +116,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `destroy removes the persisted entries and the store stays usable`() = runBlocking {
+    fun destroy_removesThePersistedEntriesAndTheStoreStaysUsable() = runBlocking {
         tokenManager.saveAuthData("token", 1)
         val file = File(application.noBackupFilesDir, "webeep_secure.preferences_pb")
 
@@ -130,7 +130,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `persisted values are not stored in clear`() = runBlocking {
+    fun persistedValues_areNotStoredInClear() = runBlocking {
         tokenManager.saveAuthData("plaintext-token-marker", 3)
 
         val raw = String(File(application.noBackupFilesDir, "webeep_secure.preferences_pb").readBytes(), Charsets.ISO_8859_1)
@@ -139,7 +139,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `a legacy prefs file is deleted on load and never imported`() = runBlocking {
+    fun legacyPrefsFile_isDeletedOnLoadAndNeverImported() = runBlocking {
         legacyPrefsFile().apply {
             parentFile?.mkdirs()
             writeText("<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"x\">garbage</string></map>")
