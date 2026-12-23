@@ -21,13 +21,13 @@ All paths are relative to `app/src/main/java/it/polimi/webeep`.
 | `feature/auth` | SSO login. |
 | `feature/dashboard` | Course list, search and filters, profile header. |
 | `feature/course` | Course sections, modules and files; `CourseContentMapper`. |
-| `feature/download` | Downloads to private storage: `DownloadWorker`, `FileDownloader`, `DownloadStorage`. |
+| `feature/download` | Downloads to private storage: `DownloadWorker`, `FileDownloader`, `DownloadStorage`, and the storage screen. |
 | `feature/fileviewer` | PDF, media, image and code viewers. |
 | `feature/settings` | Theme, language, sync frequency, Wi-Fi only, logout. |
 | `feature/sync` | `CourseSyncWorker`, scheduling, change detection, notifications, `SyncState`. |
 | `navigation` | `Routes.kt`, `NavGraph.kt`, `NavTransitions.kt`, `NavigationCallbacks.kt`. |
 
-Each `feature/<x>` is split into `domain`, `data`, `presentation` and `di`. `feature/sync` and `feature/download` also keep their worker at their root (see [Background sync](#background-sync) and [Downloads](#downloads)). `feature/download` and `feature/sync` have no `presentation` package.
+Each `feature/<x>` is split into `domain`, `data`, `presentation` and `di`. `feature/sync` and `feature/download` also keep their worker at their root (see [Background sync](#background-sync) and [Downloads](#downloads)). `feature/sync` has no `presentation` package.
 
 ## Dependency rule
 
@@ -52,7 +52,7 @@ flowchart LR
 - `presentation` and `data` depend on `domain`. `domain` depends on neither. No `domain` file imports `android.*` or `androidx.*`.
 - `presentation` never imports another feature's `data`. `domain` never imports `core/ui`.
 - `data` talks to `core/network`, `core/database` and `core/datastore`. Repository interfaces live in `domain`; implementations are bound in `feature/<x>/di`.
-- Features may use another feature's `domain` types. Current links: `course` to `download`; `fileviewer` to `course` and `download`; `auth` and `settings` to `sync`; `settings` to `auth`; `sync` to `course`, `dashboard` and `settings`.
+- Features may use another feature's `domain` types. Current links: `course` to `download`; `fileviewer` to `course` and `download`; `auth` and `settings` to `sync`; `settings` to `auth` and `download`; `sync` to `course`, `dashboard` and `settings`.
 - `core/session` is the exception that points the other way: `SessionExpiryHandler` uses `AuthRepository`, and `SessionDataCleanerImpl` uses the download and sync repositories, because logout must wipe all of them.
 - `navigation` is the only place that knows every feature's destination.
 
@@ -121,7 +121,7 @@ Every screen follows the same pattern. `feature/course/presentation` is the full
 
 ## Navigation
 
-- Routes are `@Serializable` types in `navigation/Routes.kt`: `Login`, `Dashboard`, `Settings`, `CourseDetail(courseId)`, `FileViewer(url, title, mimeType, courseId)`.
+- Routes are `@Serializable` types in `navigation/Routes.kt`: `Login`, `Dashboard`, `Settings`, `Storage`, `CourseDetail(courseId)`, `FileViewer(url, title, mimeType, courseId)`.
 - Routes carry only what a screen cannot look up itself. They never carry tokens. `FileViewer.url` has been through `stripAuthFromUrl`. ViewModels read their arguments with `SavedStateHandle.toRoute<T>()` (covered by `navigation/RoutesTest.kt`).
 - Each feature exposes one `NavGraphBuilder` extension in its `presentation/*Navigation.kt`: `loginDestination`, `dashboardDestination`, `settingsDestination`, `courseDestination`, `fileViewerDestination`. `NavGraph.kt` wires them and supplies the callbacks, so features do not know each other's routes.
 - `NavController.navigateToLogin()` clears the whole back stack and is a no-op if login is already showing. Logout, the loss of the session (`WeBeepApp`) and the SSO deep link call it. `navigateToLoginOnTop()` is what the "session expired" banner uses: it pushes login over the current screen, so back returns to the offline content. The SSO deep link does the same while the session is `EXPIRED` (`navigateToLoginFor`), so a failed login does not hide that content. Back is ignored while a login is being completed. After a login `navigateToDashboard()` clears the stack, because older screens may hold another user's data in memory. The start destination is the dashboard unless the session is `LOGGED_OUT`.
@@ -136,6 +136,8 @@ A download is WorkManager work, so it survives the death of the process and wait
 - `DownloadWorker` (`it.polimi.webeep.feature.download.DownloadWorker`) runs one unique work per key. **Its fully qualified name is stored in WorkManager's queue on installed apps. Do not move or rename it.** It needs a connection, any connection, and uses no foreground service.
 - `FileDownloader` resumes a partial file with `Range` and `If-Range` when the server gave a strong `ETag`, and checks the `ETag` and `Content-Range` of the answer itself. At most 3 transfers run at once, to leave room for REST calls on the same host.
 - `DownloadStorage` owns `filesDir/downloads` and the `downloads` table. A writer must still own its file to create, truncate or commit it, which stops a late worker after a cancel or a wipe. Once per process it reconciles the table with the directory. The table has no foreign key to the course tables.
+- Finished downloads are never removed to make room (only the viewer cache has a budget). The storage screen, reached from the settings, lists them by course (`DownloadRepository.storedFiles`) and deletes them.
+- "Download all" on a section or folder is one `enqueueAll` after a confirmation that compares the known sizes with the free space; `bulkActionFor` decides which button a row shows.
 - The screens combine `DownloadRepository.snapshot` (WorkManager's state and the table) with their content; `DownloadSnapshot.stateOf` decides what a row shows.
 
 ## Background sync

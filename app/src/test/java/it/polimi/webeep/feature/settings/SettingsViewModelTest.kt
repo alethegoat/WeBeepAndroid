@@ -1,6 +1,7 @@
 package it.polimi.webeep.feature.settings
 
 import app.cash.turbine.test
+import it.polimi.webeep.feature.download.domain.model.StoredFile
 import it.polimi.webeep.feature.settings.domain.CheckForUpdatesNowUseCase
 import it.polimi.webeep.feature.settings.domain.UpdateSyncFrequencyUseCase
 import it.polimi.webeep.feature.settings.domain.UpdateWifiOnlySyncUseCase
@@ -10,9 +11,11 @@ import it.polimi.webeep.feature.settings.presentation.SettingsAction
 import it.polimi.webeep.feature.settings.presentation.SettingsEffect
 import it.polimi.webeep.feature.settings.presentation.SettingsUiState
 import it.polimi.webeep.feature.settings.presentation.SettingsViewModel
+import it.polimi.webeep.feature.settings.presentation.StorageSummary
 import it.polimi.webeep.feature.sync.domain.SyncRunStatus
 import it.polimi.webeep.util.MainDispatcherRule
 import it.polimi.webeep.util.fakes.FakeAuthRepository
+import it.polimi.webeep.util.fakes.FakeDownloadRepository
 import it.polimi.webeep.util.fakes.FakeSettingsRepository
 import it.polimi.webeep.util.fakes.FakeSyncScheduling
 import it.polimi.webeep.util.fakes.FakeSyncStateRepository
@@ -32,6 +35,7 @@ class SettingsViewModelTest {
     private val auth = FakeAuthRepository()
     private val scheduling = FakeSyncScheduling(settings.events)
     private val syncState = FakeSyncStateRepository()
+    private val downloads = FakeDownloadRepository()
 
     private fun viewModel() = SettingsViewModel(
         settingsRepository = settings,
@@ -40,13 +44,14 @@ class SettingsViewModelTest {
         updateSyncFrequency = UpdateSyncFrequencyUseCase(settings, scheduling),
         checkForUpdatesNow = CheckForUpdatesNowUseCase(scheduling),
         syncStateRepository = syncState,
-        syncScheduling = scheduling
+        syncScheduling = scheduling,
+        downloadRepository = downloads
     )
 
     @Test
     fun `ui state starts with the defaults`() = runTest {
         viewModel().uiState.test {
-            assertEquals(SettingsUiState(), awaitItem())
+            assertEquals(SettingsUiState(storage = StorageSummary(fileCount = 0, totalBytes = 0L)), awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -64,7 +69,8 @@ class SettingsViewModelTest {
                     themePreference = ThemePreference.DARK,
                     dynamicColorPreference = true,
                     wifiOnlySync = true,
-                    syncFrequency = SyncFrequency.DAILY
+                    syncFrequency = SyncFrequency.DAILY,
+                    storage = StorageSummary(fileCount = 0, totalBytes = 0L)
                 ),
                 expectMostRecentItem()
             )
@@ -142,6 +148,15 @@ class SettingsViewModelTest {
 
             assertEquals(SettingsEffect.LoggedOut, awaitItem())
             assertFalse(auth.isLoggedInValue)
+        }
+    }
+
+    @Test
+    fun `ui state counts the downloaded files`() = runTest {
+        downloads.storedFiles.value = listOf(StoredFile("a", 10L, 1, "C"), StoredFile("b", 5L, null, null))
+
+        viewModel().uiState.test {
+            assertEquals(StorageSummary(fileCount = 2, totalBytes = 15L), expectMostRecentItem().storage)
         }
     }
 }

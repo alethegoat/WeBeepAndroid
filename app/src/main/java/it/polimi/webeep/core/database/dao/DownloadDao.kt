@@ -7,6 +7,9 @@ import androidx.room.Query
 import it.polimi.webeep.core.database.entity.DownloadEntity
 import kotlinx.coroutines.flow.Flow
 
+/** A record with the name of its course; [courseName] is null when the course is unknown or no longer enrolled. */
+data class DownloadWithCourse(val localName: String, val sizeBytes: Long, val courseId: Int?, val courseName: String?)
+
 /** The record of the files on the device. */
 @Dao
 interface DownloadDao {
@@ -14,6 +17,13 @@ interface DownloadDao {
     /** Every record; re-emits on change. */
     @Query("SELECT * FROM downloads")
     fun observeAll(): Flow<List<DownloadEntity>>
+
+    /** Every record with its course; re-emits when either table changes. */
+    @Query(
+        "SELECT downloads.localName, downloads.sizeBytes, downloads.courseId, courses.fullname AS courseName " +
+            "FROM downloads LEFT JOIN courses ON courses.id = downloads.courseId"
+    )
+    fun observeWithCourse(): Flow<List<DownloadWithCourse>>
 
     /** Every record, once. */
     @Query("SELECT * FROM downloads")

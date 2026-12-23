@@ -27,13 +27,16 @@ import it.polimi.webeep.core.ui.components.StateIllustration
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
+import it.polimi.webeep.feature.course.presentation.BulkAction
 import it.polimi.webeep.feature.course.presentation.CourseDetailAction
 import it.polimi.webeep.feature.course.presentation.CourseListContent
 import it.polimi.webeep.feature.course.presentation.CourseListItem
 import it.polimi.webeep.feature.course.presentation.FileUiModel
 import it.polimi.webeep.feature.course.presentation.ModuleKind
+import it.polimi.webeep.feature.course.presentation.bulkActionFor
 import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadState
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 
 internal val MaxContentWidth = 840.dp
 private val EmptySearchHeight = 320.dp
@@ -122,6 +125,7 @@ private fun LazyListScope.courseRows(rows: List<CourseListItem>, downloads: Down
         CourseListRow(
             item = item,
             downloadState = item.downloadableFile()?.let { downloads.stateOf(it.download) } ?: DownloadState.NotStarted,
+            bulkAction = bulkActionFor(item.bulkFiles(), downloads),
             onAction = onAction,
             modifier = rowModifier
         )
@@ -135,10 +139,18 @@ private fun CourseListItem.downloadableFile(): FileUiModel? = when (this) {
     else -> null
 }
 
+/** The files a row can act on together: those of a folder, or of an open section. */
+private fun CourseListItem.bulkFiles(): List<DownloadableFile> = when (this) {
+    is CourseListItem.SectionHeader -> downloads.takeIf { isExpanded }.orEmpty()
+    is CourseListItem.Module -> downloads
+    else -> emptyList()
+}
+
 @Composable
 private fun CourseListRow(
     item: CourseListItem,
     downloadState: DownloadState,
+    bulkAction: BulkAction,
     onAction: (CourseDetailAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -150,13 +162,16 @@ private fun CourseListRow(
     when (item) {
         is CourseListItem.SectionHeader -> SectionHeaderRow(
             item = item,
-            onClick = { onAction(CourseDetailAction.ToggleSection(item.sectionId)) },
+            bulkAction = bulkAction,
+            onAction = onAction,
             modifier = modifier
         )
         is CourseListItem.SectionEmpty -> SectionEmptyRow(item = item, modifier = modifier)
         is CourseListItem.Module -> ModuleItemRow(
             item = item,
             downloadState = downloadState,
+            bulkAction = bulkAction,
+            onAction = onAction,
             onToggleFolder = onToggleFolder,
             onPreviewClick = onPreview,
             onDownloadClick = onDownload,

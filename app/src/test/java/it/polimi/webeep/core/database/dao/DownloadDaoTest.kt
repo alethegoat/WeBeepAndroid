@@ -61,4 +61,19 @@ class DownloadDaoTest : DaoTestBase() {
         assertEquals(3, file.courseId)
         assertEquals("x.pdf", file.filename)
     }
+
+    @Test
+    fun `records come with the name of their course, or none when it is not cached`() = runTest {
+        db.courseDao().insertCourse(course(1, "Analisi"))
+        val dao = db.downloadDao()
+        dao.upsert(row("a", "k"))
+        dao.upsert(row("left", "l").copy(courseId = 2))
+        dao.upsert(row("unknown", null).copy(courseId = null))
+
+        val rows = dao.observeWithCourse().first().associateBy { it.localName }
+
+        assertEquals(DownloadWithCourse("a", 10L, 1, "Analisi"), rows["a"])
+        assertEquals(DownloadWithCourse("left", 10L, 2, null), rows["left"])
+        assertEquals(DownloadWithCourse("unknown", 10L, null, null), rows["unknown"])
+    }
 }

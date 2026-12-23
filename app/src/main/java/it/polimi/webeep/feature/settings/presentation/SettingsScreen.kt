@@ -24,15 +24,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.GroupedListGap
+import it.polimi.webeep.core.ui.components.LargeBackTopBar
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
+import it.polimi.webeep.feature.settings.presentation.components.AboutSection
 import it.polimi.webeep.feature.settings.presentation.components.AccountSection
 import it.polimi.webeep.feature.settings.presentation.components.AppearanceSection
 import it.polimi.webeep.feature.settings.presentation.components.LogoutConfirmDialog
-import it.polimi.webeep.feature.settings.presentation.components.SettingsTopBar
+import it.polimi.webeep.feature.settings.presentation.components.StorageSection
 import it.polimi.webeep.feature.settings.presentation.components.SyncSection
 import it.polimi.webeep.feature.sync.domain.SyncRunStatus
 
@@ -44,7 +48,14 @@ private val SettingsMaxWidth = 640.dp
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(state: SettingsUiState, onAction: (SettingsAction) -> Unit, onBackClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    state: SettingsUiState,
+    onAction: (SettingsAction) -> Unit,
+    onBackClick: () -> Unit,
+    onStorageClick: () -> Unit,
+    versionName: String,
+    modifier: Modifier = Modifier
+) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     var showLogoutDialog by remember { mutableStateOf(false) }
 
@@ -61,7 +72,9 @@ fun SettingsScreen(state: SettingsUiState, onAction: (SettingsAction) -> Unit, o
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { SettingsTopBar(scrollBehavior = scrollBehavior, onBackClick = onBackClick) }
+        topBar = {
+            LargeBackTopBar(title = stringResource(R.string.settings), scrollBehavior = scrollBehavior, onBack = onBackClick)
+        }
     ) { innerPadding ->
         // The scroll area spans the window; the groups stay readable on wide screens.
         Box(
@@ -93,7 +106,9 @@ fun SettingsScreen(state: SettingsUiState, onAction: (SettingsAction) -> Unit, o
                     onFrequencySelect = { onAction(SettingsAction.FrequencyChange(it)) },
                     onCheckNowClick = { onAction(SettingsAction.CheckNow) }
                 )
+                StorageSection(summary = state.storage, onClick = onStorageClick)
                 AccountSection(onLogoutClick = { showLogoutDialog = true })
+                AboutSection(versionName = versionName)
                 Spacer(modifier = Modifier.height(WeBeepSpacing.xl))
             }
         }
@@ -103,14 +118,14 @@ fun SettingsScreen(state: SettingsUiState, onAction: (SettingsAction) -> Unit, o
 @Composable
 private fun PreviewScreen(state: SettingsUiState) {
     WeBeepTheme {
-        SettingsScreen(state = state, onAction = {}, onBackClick = {})
+        SettingsScreen(state = state, onAction = {}, onBackClick = {}, onStorageClick = {}, versionName = "1.2.0")
     }
 }
 
 @Preview(name = "Default")
 @Composable
 private fun SettingsScreenPreviewDefault() {
-    PreviewScreen(SettingsUiState())
+    PreviewScreen(SettingsUiState(storage = StorageSummary(fileCount = 12, totalBytes = 335_544_320L)))
 }
 
 @Preview(name = "Check in progress")

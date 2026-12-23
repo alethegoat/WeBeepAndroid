@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import it.polimi.webeep.BuildConfig
 import it.polimi.webeep.core.ui.util.ObserveEffects
 
 /** Stateful entry of the settings screen: collects the ViewModel state, forwards [onLoggedOut] on the logout effect. */
@@ -12,6 +13,7 @@ import it.polimi.webeep.core.ui.util.ObserveEffects
 fun SettingsRoute(
     onBackClick: () -> Unit,
     onLoggedOut: () -> Unit,
+    onOpenStorage: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -27,6 +29,8 @@ fun SettingsRoute(
         state = state,
         onAction = viewModel::onAction,
         onBackClick = onBackClick,
+        onStorageClick = onOpenStorage,
+        versionName = BuildConfig.VERSION_NAME,
         modifier = modifier
     )
 }

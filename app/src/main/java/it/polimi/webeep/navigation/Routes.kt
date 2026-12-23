@@ -18,6 +18,10 @@ data object Dashboard
 @Serializable
 data object Settings
 
+/** Space taken by the downloads, reached from the settings. */
+@Serializable
+data object Storage
+
 /** Sections and files of the course [courseId]. */
 @Serializable
 data class CourseDetail(val courseId: Int)

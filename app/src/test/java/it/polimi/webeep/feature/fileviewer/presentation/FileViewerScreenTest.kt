@@ -138,7 +138,7 @@ class FileViewerScreenTest {
 
     @Test
     fun `a failed download can be tried again`() {
-        show(stateWith(external(), downloadState = DownloadState.Failed))
+        show(stateWith(external(), downloadState = DownloadState.Failed()))
 
         composeRule.onNodeWithContentDescription(string(R.string.file_viewer_download)).performClick()
 

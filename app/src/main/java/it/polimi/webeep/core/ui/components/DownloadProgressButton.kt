@@ -35,11 +35,11 @@ private val CancelIconSize = 14.dp
 
 /**
  * A running download as a button that cancels it: a progress ring around a small cross. The ring spins while
- * [percent] is null.
+ * [percent] is null. [description] replaces the generic "downloading" when the button stands for more than one file.
  */
 @Composable
-fun DownloadProgressButton(percent: Int?, onCancel: () -> Unit, modifier: Modifier = Modifier) {
-    val description = stringResource(R.string.cd_downloading)
+fun DownloadProgressButton(percent: Int?, onCancel: () -> Unit, modifier: Modifier = Modifier, description: String? = null) {
+    val label = description ?: stringResource(R.string.cd_downloading)
     val cancelLabel = stringResource(R.string.cd_cancel_download)
     val fraction = percent?.let { it / 100f }
     Box(
@@ -48,7 +48,7 @@ fun DownloadProgressButton(percent: Int?, onCancel: () -> Unit, modifier: Modifi
             .clip(CircleShape)
             .clickable(onClickLabel = cancelLabel, role = Role.Button, onClick = onCancel)
             .semantics {
-                contentDescription = description
+                contentDescription = label
                 progressBarRangeInfo = fraction?.let { ProgressBarRangeInfo(it, 0f..1f) } ?: ProgressBarRangeInfo.Indeterminate
             },
         contentAlignment = Alignment.Center

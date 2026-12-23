@@ -30,8 +30,8 @@ sealed interface TransferResult {
     /** Cut short by something that may pass; [resumable] when the next attempt goes on from the bytes already on disk. */
     data class Interrupted(val resumable: Boolean) : TransferResult
 
-    /** Trying again would not help; nothing is left on disk. */
-    data object Rejected : TransferResult
+    /** Trying again would not help; nothing is left on disk. [outOfSpace] when the file did not fit on the device. */
+    data class Rejected(val outOfSpace: Boolean = false) : TransferResult
 }
 
 /**
@@ -66,7 +66,7 @@ class FileDownloader @Inject constructor(private val client: OkHttpClient, @IoDi
                 attempt(resume) ?: attempt(null) ?: reject()
             } catch (e: IOException) {
                 coroutineContext.ensureActive()
-                if (isOutOfSpace(e)) reject() else interrupted()
+                if (isOutOfSpace(e)) reject(outOfSpace = true) else interrupted()
             } catch (_: IllegalArgumentException) {
                 reject()
             }
@@ -109,9 +109,9 @@ class FileDownloader @Inject constructor(private val client: OkHttpClient, @IoDi
         private suspend fun interrupted(): TransferResult =
             TransferResult.Interrupted(resumable = runCatchingCancellable { writer.isResumable() }.getOrDefault(false))
 
-        private suspend fun reject(): TransferResult {
+        private suspend fun reject(outOfSpace: Boolean = false): TransferResult {
             runCatchingCancellable { writer.discard() }
-            return TransferResult.Rejected
+            return TransferResult.Rejected(outOfSpace)
         }
 
         private suspend fun save(response: Response, resume: Resume?): TransferResult {
@@ -123,7 +123,7 @@ class FileDownloader @Inject constructor(private val client: OkHttpClient, @IoDi
             val start = resume?.length ?: 0L
             val rangeTotal = if (resume != null) contentRange(response)?.total else null
             val total = rangeTotal ?: body.contentLength().takeIf { it >= 0 }?.let { start + it }
-            if (total != null && total - start > writer.usableSpace() - FREE_SPACE_MARGIN) return reject()
+            if (total != null && total - start > writer.usableSpace() - FREE_SPACE_MARGIN_BYTES) return reject(outOfSpace = true)
 
             // Opened, and so truncated, before the new validator is stored: the other way round, a process death in
             // between would pair the old bytes with the new version.
@@ -178,7 +178,6 @@ class FileDownloader @Inject constructor(private val client: OkHttpClient, @IoDi
         private const val MAX_CONCURRENT_TRANSFERS = 3
         private const val BUFFER_SIZE = 32 * 1024
         private const val MAX_RUNNING_PERCENT = 99
-        private const val FREE_SPACE_MARGIN = 16L * 1024L * 1024L
         private const val HTTP_RANGE_NOT_SATISFIABLE = 416
         private const val HTTP_TOO_MANY_REQUESTS = 429
         private val CONTENT_RANGE = Regex("""bytes (\d+)-\d+/(\d+|\*)""")

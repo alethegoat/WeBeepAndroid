@@ -10,6 +10,7 @@ import it.polimi.webeep.core.di.IoDispatcher
 import it.polimi.webeep.core.storage.LocalFileStore
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.feature.download.domain.model.DownloadedCopy
+import it.polimi.webeep.feature.download.domain.model.StoredFile
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -27,6 +28,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** Space a download leaves free on the device. */
+internal const val FREE_SPACE_MARGIN_BYTES = 16L * 1024L * 1024L
+
 /** A writer lost its file: it was cancelled, replaced by a newer one, or the data was wiped. */
 class RevokedDownloadException : IOException("The download no longer owns its file")
 
@@ -43,7 +47,6 @@ class DownloadStorage internal constructor(
     private val downloadDao: DownloadDao,
     private val contentDao: CourseContentDao,
     private val ioDispatcher: CoroutineDispatcher,
-    maxBytes: Long,
     private val usableSpace: (File) -> Long,
     private val clock: () -> Long
 ) {
@@ -53,13 +56,13 @@ class DownloadStorage internal constructor(
         downloadDao: DownloadDao,
         contentDao: CourseContentDao,
         @IoDispatcher ioDispatcher: CoroutineDispatcher
-    ) : this(context, downloadDao, contentDao, ioDispatcher, MAX_DOWNLOADS_BYTES, { it.usableSpace }, System::currentTimeMillis)
+    ) : this(context, downloadDao, contentDao, ioDispatcher, { it.usableSpace }, System::currentTimeMillis)
 
     private class Owner(val fileKey: String, val token: Long) {
         var output: OutputStream? = null
     }
 
-    private val store = LocalFileStore(File(context.filesDir, AppDirectories.DOWNLOADS), maxBytes)
+    private val store = LocalFileStore(File(context.filesDir, AppDirectories.DOWNLOADS))
     private val mutex = Mutex()
     private val owners = HashMap<String, Owner>()
     private var lastToken = 0L
@@ -115,8 +118,6 @@ class DownloadStorage internal constructor(
             partial.etagFile.delete()
             record(partial.file, partial.target)
             removeOlderCopies(partial.file.key, name)
-            val evicted = store.evict(keep = partial.target).map { it.name }
-            if (evicted.isNotEmpty()) downloadDao.deleteByNames(evicted)
         }
         true
     }
@@ -131,6 +132,26 @@ class DownloadStorage internal constructor(
         locked {
             val names = owners.filterValues { it.fileKey == file.key }.keys + file.localName
             names.forEach(::revokeAndDeletePartial)
+        }
+    }
+
+    /**
+     * Deletes the finished copies with these names on disk and their records. Partial files and their writers are left
+     * alone.
+     */
+    suspend fun delete(localNames: List<String>) {
+        reconcile()
+        locked {
+            withContext(NonCancellable) {
+                localNames.chunked(MAX_NAMES_PER_STATEMENT).forEach { names ->
+                    // Only finished files of this directory, and only those of which nothing is left.
+                    val gone = names.filter { name ->
+                        val file = containedChild(name)?.takeUnless(store::isUnfinished)
+                        file != null && (file.delete() || !file.exists())
+                    }
+                    if (gone.isNotEmpty()) downloadDao.deleteByNames(gone)
+                }
+            }
         }
     }
 
@@ -167,6 +188,19 @@ class DownloadStorage internal constructor(
         rows.sortedBy { it.downloadedAt }
             .mapNotNull { it.toCopy() }
             .associateBy { it.key }
+    }
+
+    /** Every finished copy with its course, following the record. */
+    val storedFiles: Flow<List<StoredFile>>
+        get() = downloadDao.observeWithCourse().map { rows ->
+            rows.map { StoredFile(it.localName, it.sizeBytes, it.courseId, it.courseName) }
+        }
+
+    /** Bytes a download can still take. */
+    suspend fun availableSpace(): Long = withContext(ioDispatcher) {
+        // The space of a directory that does not exist yet reads as zero.
+        store.ensureDirectory()
+        (freeSpace() - FREE_SPACE_MARGIN_BYTES).coerceAtLeast(0L)
     }
 
     private fun DownloadEntity.toCopy(): DownloadedCopy? = fileKey?.let { DownloadedCopy(it, localName, sizeBytes, timeModified) }
@@ -287,7 +321,8 @@ class DownloadStorage internal constructor(
     }
 
     private companion object {
-        const val MAX_DOWNLOADS_BYTES = 500L * 1024L * 1024L
+        /** SQLite limits how many values one statement can bind. */
+        const val MAX_NAMES_PER_STATEMENT = 500
         const val MIGRATION_MARKER = "downloads_internal_migrated"
         val STALE_PARTIAL_AGE_MS = TimeUnit.DAYS.toMillis(7)
 

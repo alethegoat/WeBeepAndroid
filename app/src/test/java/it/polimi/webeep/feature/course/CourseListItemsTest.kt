@@ -170,4 +170,44 @@ class CourseListItemsTest {
         mimeType = null,
         formattedSize = "1 B"
     )
+
+    /** A file of its own on WeBeep, unlike those of [file], which all share one external URL. */
+    private fun pluginFile(name: String) = file(name, "/").copy(
+        download = DownloadableFile.of("https://webeep.polimi.it/webservice/pluginfile.php/1/$name", name)
+    )
+
+    @Test
+    fun foldersAndSectionsListWhatCanBeDownloaded() {
+        val folder = folder.copy(files = listOf(pluginFile("readme.txt"), pluginFile("sol1.pdf")))
+        val singleFile = singleFile.copy(files = listOf(pluginFile("slide.pdf")))
+        val link = singleFile.copy(id = 40, type = "url", files = listOf(pluginFile("page.pdf")))
+        val external = singleFile.copy(
+            id = 41,
+            files = listOf(file("a.pdf", "/").copy(download = DownloadableFile.of("https://example.com/a.pdf", "a.pdf")))
+        )
+        val repeated = singleFile.copy(id = 42)
+        val section = SectionUiModel(
+            id = 1,
+            name = "S",
+            summary = null,
+            modules = listOf(folder, singleFile, repeated, link, external),
+            isExpanded = true
+        )
+
+        val items = buildCourseListItems(listOf(section), expandedFolders = emptySet(), query = "").items
+
+        val header = items.first() as CourseListItem.SectionHeader
+        assertEquals(listOf("readme.txt", "sol1.pdf", "slide.pdf"), header.downloads.map { it.name })
+        val modules = items.filterIsInstance<CourseListItem.Module>().associateBy { it.module.id }
+        assertEquals(listOf("readme.txt", "sol1.pdf"), modules.getValue(30).downloads.map { it.name })
+        assertTrue(modules.getValue(31).downloads.isEmpty())
+    }
+
+    @Test
+    fun nothingIsOfferedForDownloadWhileSearching() {
+        val items = buildCourseListItems(sections, expandedFolders = emptySet(), query = "Materiale").items
+
+        assertTrue((items.first() as CourseListItem.SectionHeader).downloads.isEmpty())
+        assertTrue(items.filterIsInstance<CourseListItem.Module>().all { it.downloads.isEmpty() })
+    }
 }

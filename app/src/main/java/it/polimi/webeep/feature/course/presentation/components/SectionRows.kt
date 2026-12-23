@@ -18,17 +18,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.GroupedListItem
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
+import it.polimi.webeep.feature.course.presentation.BulkAction
+import it.polimi.webeep.feature.course.presentation.CourseDetailAction
 import it.polimi.webeep.feature.course.presentation.CourseListItem
 
 /** Tappable title of a course section; its rows follow it while expanded. */
 @Composable
-internal fun SectionHeaderRow(item: CourseListItem.SectionHeader, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SectionHeaderRow(
+    item: CourseListItem.SectionHeader,
+    bulkAction: BulkAction,
+    onAction: (CourseDetailAction) -> Unit,
+    modifier: Modifier = Modifier
+) {
     GroupedListItem(position = item.position, modifier = modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = onClick)
+                .clickable(role = Role.Button) { onAction(CourseDetailAction.ToggleSection(item.sectionId)) }
                 .padding(
                     start = WeBeepSpacing.md,
                     end = WeBeepSpacing.xxs,
@@ -56,6 +63,7 @@ internal fun SectionHeaderRow(item: CourseListItem.SectionHeader, onClick: () ->
                     )
                 }
             }
+            BulkActionButton(action = bulkAction, name = item.name, onAction = onAction)
             ExpandChevron(
                 expanded = item.isExpanded,
                 contentDescription = stringResource(

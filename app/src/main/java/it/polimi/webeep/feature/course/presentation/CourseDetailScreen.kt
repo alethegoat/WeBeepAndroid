@@ -37,6 +37,7 @@ import it.polimi.webeep.core.ui.util.LocalReduceMotion
 import it.polimi.webeep.core.ui.util.courseSharedBounds
 import it.polimi.webeep.core.ui.util.errorIllustrationFor
 import it.polimi.webeep.core.ui.util.rememberNavTransitionRunning
+import it.polimi.webeep.feature.course.presentation.components.BulkDownloadDialog
 import it.polimi.webeep.feature.course.presentation.components.CourseContentList
 import it.polimi.webeep.feature.course.presentation.components.CourseSectionsSkeleton
 import it.polimi.webeep.feature.course.presentation.components.CourseTopBar
@@ -68,6 +69,14 @@ fun CourseDetailScreen(
     val fallbackTitle = stringResource(R.string.course_content_title)
     val courseTitle = state.courseTitle
         ?: remember(fallbackTitle) { CourseTitle(code = null, name = fallbackTitle, teacher = null, academicYear = null) }
+
+    state.bulkDownload?.let { prompt ->
+        BulkDownloadDialog(
+            prompt = prompt,
+            onConfirm = { onAction(CourseDetailAction.ConfirmBulkDownload) },
+            onDismiss = { onAction(CourseDetailAction.DismissBulkDownload) }
+        )
+    }
 
     Scaffold(
         // One stable, opaque container for the card -> screen transform, whatever the state.

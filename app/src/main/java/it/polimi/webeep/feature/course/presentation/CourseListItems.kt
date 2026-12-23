@@ -1,9 +1,11 @@
 package it.polimi.webeep.feature.course.presentation
 
 import androidx.compose.runtime.Immutable
+import it.polimi.webeep.core.network.MoodleFileUrlBuilder
 import it.polimi.webeep.core.ui.components.GroupPosition
 import it.polimi.webeep.core.ui.components.groupPosition
 import it.polimi.webeep.feature.course.domain.model.ModuleType
+import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 
 /** How a module row looks and what tapping it does. */
 enum class ModuleKind { FOLDER, LINK, SINGLE_FILE, MULTI_FILE, OTHER }
@@ -34,7 +36,9 @@ sealed interface CourseListItem {
         val sectionId: Int,
         val name: String,
         val summary: String?,
-        val isExpanded: Boolean
+        val isExpanded: Boolean,
+        /** The files of the section that the app can download, for "download all". */
+        val downloads: List<DownloadableFile>
     ) : CourseListItem {
         override val contentType get() = "section_header"
     }
@@ -49,7 +53,9 @@ sealed interface CourseListItem {
         override val position: GroupPosition,
         val module: ModuleUiModel,
         val kind: ModuleKind,
-        val isFolderExpanded: Boolean
+        val isFolderExpanded: Boolean,
+        /** The files of a folder that the app can download; empty for other modules. */
+        val downloads: List<DownloadableFile>
     ) : CourseListItem {
         override val contentType get() = "module"
     }
@@ -84,7 +90,8 @@ data class CourseListContent(val items: List<CourseListItem>, val noMatches: Boo
 internal fun buildCourseListItems(sections: List<SectionUiModel>, expandedFolders: Set<String>, query: String): CourseListContent {
     val visibleSections = filterSections(sections, query)
     val openFolders = expandedFolders + foldersWithMatches(visibleSections, query)
-    val builder = CourseListBuilder(openFolders)
+    // A search shows only part of a section or folder, so "all of it" is not offered then.
+    val builder = CourseListBuilder(openFolders, offersBulkDownload = query.isBlank())
     visibleSections.forEach(builder::addSection)
     return CourseListContent(
         items = builder.items,
@@ -92,7 +99,7 @@ internal fun buildCourseListItems(sections: List<SectionUiModel>, expandedFolder
     )
 }
 
-private class CourseListBuilder(private val openFolders: Set<String>) {
+private class CourseListBuilder(private val openFolders: Set<String>, private val offersBulkDownload: Boolean) {
     val items = mutableListOf<CourseListItem>()
     private val usedKeys = HashSet<String>()
 
@@ -102,6 +109,7 @@ private class CourseListBuilder(private val openFolders: Set<String>) {
     fun addSection(section: SectionUiModel) {
         group.clear()
         val headerKey = uniqueKey("section:${section.id}")
+        val downloads = downloadsOf(section.modules)
         group += { position ->
             CourseListItem.SectionHeader(
                 key = headerKey,
@@ -109,7 +117,8 @@ private class CourseListBuilder(private val openFolders: Set<String>) {
                 sectionId = section.id,
                 name = section.name,
                 summary = section.summary,
-                isExpanded = section.isExpanded
+                isExpanded = section.isExpanded,
+                downloads = downloads
             )
         }
         if (section.isExpanded) {
@@ -127,10 +136,20 @@ private class CourseListBuilder(private val openFolders: Set<String>) {
         val kind = module.kind()
         val isFolderExpanded = kind == ModuleKind.FOLDER && folderRootKey(module.id) in openFolders
         val key = uniqueKey("module:${module.id}")
-        group += { position -> CourseListItem.Module(key, position, module, kind, isFolderExpanded) }
+        val downloads = if (kind == ModuleKind.FOLDER) downloadsOf(listOf(module)) else emptyList()
+        group += { position -> CourseListItem.Module(key, position, module, kind, isFolderExpanded, downloads) }
         if (isFolderExpanded || kind == ModuleKind.MULTI_FILE) {
             addTree(buildFolderTree(module.files), module.id, depth = 1)
         }
+    }
+
+    private fun downloadsOf(modules: List<ModuleUiModel>): List<DownloadableFile> {
+        if (!offersBulkDownload) return emptyList()
+        return modules
+            .filter { it.kind() != ModuleKind.LINK }
+            .flatMap { module -> module.files.map { it.download } }
+            .filterNot { MoodleFileUrlBuilder.isExternalWebLink(it.url) }
+            .distinctBy { it.key }
     }
 
     private fun addTree(node: FolderNode, moduleId: Int, depth: Int) {

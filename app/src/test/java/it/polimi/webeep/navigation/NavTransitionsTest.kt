@@ -19,6 +19,7 @@ class NavTransitionsTest {
     private lateinit var course: NavDestination
     private lateinit var settings: NavDestination
     private lateinit var viewer: NavDestination
+    private lateinit var storage: NavDestination
 
     @Before
     fun setup() {
@@ -28,6 +29,7 @@ class NavTransitionsTest {
         course = graph.findNode(CourseDetail::class)!!
         settings = graph.findNode(Settings::class)!!
         viewer = graph.findNode(FileViewer::class)!!
+        storage = graph.findNode(Storage::class)!!
     }
 
     private val motion = NavTransitions(reduceMotion = false)
@@ -72,7 +74,14 @@ class NavTransitionsTest {
 
     @Test
     fun `other destination pairs slide`() {
-        val pairs = listOf(dashboard to settings, course to viewer, settings to dashboard, login to settings)
+        val pairs = listOf(
+            dashboard to settings,
+            course to viewer,
+            settings to dashboard,
+            login to settings,
+            settings to storage,
+            storage to settings
+        )
         for ((from, to) in pairs) {
             for (pop in listOf(false, true)) {
                 val (_, enterSlide, _) = kinds(motion.enter(from, to, pop).toString())

@@ -196,7 +196,7 @@ class FileDownloaderTest {
         interrupt()
         server.enqueue(MockResponse.Builder().code(403).build())
 
-        assertEquals(TransferResult.Rejected, download(open()))
+        assertEquals(TransferResult.Rejected(), download(open()))
 
         assertTrue(env.names().isEmpty())
     }
@@ -207,7 +207,7 @@ class FileDownloaderTest {
             MockResponse.Builder().addHeader("Content-Type", "text/html").body("<form id=\"login\"></form>").build()
         )
 
-        assertEquals(TransferResult.Rejected, download(open()))
+        assertEquals(TransferResult.Rejected(), download(open()))
 
         assertTrue(env.names().isEmpty())
     }
@@ -228,7 +228,7 @@ class FileDownloaderTest {
         env.freeSpace = 1L
         server.enqueue(response().build())
 
-        assertEquals(TransferResult.Rejected, download(open()))
+        assertEquals(TransferResult.Rejected(outOfSpace = true), download(open()))
 
         assertTrue(env.names().isEmpty())
     }

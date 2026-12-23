@@ -6,6 +6,7 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.workDataOf
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -149,8 +150,15 @@ class DownloadWorkerTest {
 
     @Test
     fun `a rejected transfer fails`() {
-        transferEnds(TransferResult.Rejected)
+        transferEnds(TransferResult.Rejected())
 
         assertEquals(ListenableWorker.Result.failure(), run())
+    }
+
+    @Test
+    fun `a file that does not fit fails and says why`() {
+        transferEnds(TransferResult.Rejected(outOfSpace = true))
+
+        assertEquals(ListenableWorker.Result.failure(workDataOf(DownloadWorker.KEY_OUT_OF_SPACE to true)), run())
     }
 }

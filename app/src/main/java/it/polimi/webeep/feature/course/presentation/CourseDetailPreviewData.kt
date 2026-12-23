@@ -46,13 +46,16 @@ private fun previewFile(name: String, path: String) = FileUiModel(
     filename = name,
     filepath = path,
     download = previewDownloadable(name),
-    fileUrl = "https://example.com/$name",
+    fileUrl = previewUrl(name),
     fileSize = 204_800L,
     mimeType = null,
     formattedSize = "200.0 KB"
 )
 
-private fun previewDownloadable(name: String) = DownloadableFile.of("https://example.com/$name", name, sizeBytes = 204_800L)
+// A WeBeep file URL: anything else counts as a web link, which "download all" leaves out.
+private fun previewUrl(name: String) = "https://webeep.polimi.it/webservice/pluginfile.php/1/mod_resource/content/1/$name"
+
+private fun previewDownloadable(name: String) = DownloadableFile.of(previewUrl(name), name, sizeBytes = 204_800L)
 
 /** One file on the device and one half way through, so the previews show both. */
 private val previewDownloads = previewDownloadable("syllabus.pdf").let { saved ->
