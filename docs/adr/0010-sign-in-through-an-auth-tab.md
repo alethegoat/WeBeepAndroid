@@ -18,5 +18,6 @@ An Auth Tab (`androidx.browser.auth`) is a browser tab opened for a result: the 
 ## Consequences
 
 - Where the Auth Tab is used, no other app receives the answer. Elsewhere the accepted risk of the custom scheme remains.
-- A sign-in answer that failed validation is not validated again if the same one arrives again: signing in again starts a new attempt.
+- An answer that arrives twice is validated once, unless the first validation failed.
+- The Auth Tab lives in the app's own task, and `MainActivity` is `singleTask`: opening the app from its icon while the tab is open closes the tab. Someone who approved the sign-in in another app and came back that way has to start again, and is offered the browser, whose tab has a task of its own. Coming back from the recent apps keeps the tab.
 - CIE ID and SPID have to be tried on a real device before a release, in the tab and through "open in the browser".

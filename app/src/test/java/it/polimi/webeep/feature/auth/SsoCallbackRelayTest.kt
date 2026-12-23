@@ -70,6 +70,22 @@ class SsoCallbackRelayTest {
     }
 
     @Test
+    fun `an answer that failed can be given again`() = runTest {
+        val relay = SsoCallbackRelay()
+        val token = blob("attempt-1", "wstoken")
+
+        relay.tokens.test {
+            relay.offer(token)
+            assertEquals(token, awaitItem())
+
+            relay.allowRepeat()
+
+            assertTrue(relay.offer(token))
+            assertEquals(token, awaitItem())
+        }
+    }
+
+    @Test
     fun `each new attempt is delivered`() = runTest {
         val relay = SsoCallbackRelay()
 

@@ -15,7 +15,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * token is delivered to exactly one collector.
  *
  * One sign-in attempt can answer twice, through both roads. Only the first answer is handed over: a second validation
- * would find the passport already used and report an error after a successful login.
+ * would find the passport already used and report an error after a successful login. After a failure ([allowRepeat]) the
+ * same answer is good again: the browser's link back to the app can be tapped once more, for instance when the network is back.
  */
 @Singleton
 class SsoCallbackRelay @Inject constructor() {
@@ -42,6 +43,9 @@ class SsoCallbackRelay @Inject constructor() {
         channel.trySend(token)
         return true
     }
+
+    /** Lets the latest attempt answer again, because its validation failed. */
+    fun allowRepeat() = lastAttempt.set(null)
 
     /** The passport hash names the attempt. A blob without one stands for itself, as a digest so that no copy is kept. */
     private fun attemptOf(token: String): String {

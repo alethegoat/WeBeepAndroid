@@ -91,6 +91,7 @@ class LoginViewModel @Inject constructor(
                     _effects.send(LoginEffect.LoggedIn)
                 }
                 is LoginResult.Failure -> {
+                    ssoCallbackRelay.allowRepeat()
                     _uiState.update { LoginUiState.Idle() }
                     _effects.send(LoginEffect.ShowError(result.error.toMessageRes()))
                 }

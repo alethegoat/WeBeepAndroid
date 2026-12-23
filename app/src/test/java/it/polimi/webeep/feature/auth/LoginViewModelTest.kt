@@ -257,6 +257,22 @@ class LoginViewModelTest {
     }
 
     @Test
+    fun `an answer that failed for lack of network logs in when it is sent again`() = runTest {
+        auth.validateResult = Resource.Error(DataError.Network)
+        val vm = viewModel()
+
+        vm.effects.test {
+            relay.offer(validToken())
+            assertTrue(awaitItem() is LoginEffect.ShowError)
+
+            auth.validateResult = Resource.Success(session)
+            relay.offer(validToken())
+
+            assertEquals(LoginEffect.LoggedIn, awaitItem())
+        }
+    }
+
+    @Test
     fun `a tab answer arriving after the deep link logged in is ignored`() = runTest {
         auth.validateResult = Resource.Success(session)
         val vm = viewModel()
