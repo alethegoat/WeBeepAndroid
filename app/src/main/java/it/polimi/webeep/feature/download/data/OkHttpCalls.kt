@@ -5,6 +5,8 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
@@ -45,6 +47,10 @@ internal suspend fun <T> Call.executeCancellable(block: suspend (Response) -> T)
     }
     try {
         call.await().use { response -> block(response) }
+    } catch (e: IOException) {
+        // Cancelling closes the socket, and that failure can get here before the cancellation does.
+        currentCoroutineContext().ensureActive()
+        throw e
     } finally {
         canceller.cancel()
     }
