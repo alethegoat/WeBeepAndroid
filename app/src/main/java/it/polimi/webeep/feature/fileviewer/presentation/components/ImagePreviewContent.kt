@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
 import it.polimi.webeep.R
@@ -45,7 +46,7 @@ import kotlinx.coroutines.launch
 private const val HINT_DURATION_MS = 2_000L
 private const val HINT_SCRIM_ALPHA = 0.65f
 
-/** Pinch-to-zoom image. Tap toggles full screen, double tap zooms. */
+/** Pinch-to-zoom image. Tap toggles full screen, double tap zooms. The zoom bar follows [chromeVisible]. */
 @Composable
 fun ImagePreviewContent(
     file: File,
@@ -53,12 +54,14 @@ fun ImagePreviewContent(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onToggleFullScreen: () -> Unit = {},
-    onZoomedChange: (Boolean) -> Unit = {}
+    onZoomedChange: (Boolean) -> Unit = {},
+    chromeVisible: Boolean = true
 ) {
     val reduceMotion = LocalReduceMotion.current
     val zoomState = rememberZoomState()
     val coroutineScope = rememberCoroutineScope()
     var showHint by remember { mutableStateOf(true) }
+    var failed by remember(file) { mutableStateOf(false) }
     val currentOnZoomedChange by rememberUpdatedState(onZoomedChange)
 
     LaunchedEffect(zoomState.isZoomed) { currentOnZoomedChange(zoomState.isZoomed) }
@@ -88,6 +91,8 @@ fun ImagePreviewContent(
                 .fillMaxSize()
                 .zoomable(zoomState),
             contentScale = ContentScale.Fit,
+            onError = { failed = true },
+            onSuccess = { failed = false },
             loading = {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
@@ -114,6 +119,8 @@ fun ImagePreviewContent(
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(WeBeepSpacing.md)
+                // Above the bar.
+                .padding(bottom = if (chromeVisible) ViewerBarClearance - WeBeepSpacing.md else 0.dp)
         ) {
             Surface(
                 shape = CircleShape,
@@ -126,6 +133,21 @@ fun ImagePreviewContent(
                     modifier = Modifier.padding(horizontal = WeBeepSpacing.md, vertical = WeBeepSpacing.xs)
                 )
             }
+        }
+
+        ViewerZoomBar(
+            visible = chromeVisible && !failed,
+            zoomState = zoomState,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            BarZoomButton(
+                zoomState = zoomState,
+                onClick = {
+                    coroutineScope.launch {
+                        zoomState.animateTo(1f, zoomState.center(), WeBeepMotion.smooth(reduceMotion = reduceMotion))
+                    }
+                }
+            )
         }
     }
 }

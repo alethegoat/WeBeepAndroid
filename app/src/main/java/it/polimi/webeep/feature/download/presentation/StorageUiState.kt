@@ -19,9 +19,18 @@ sealed interface StorageContent {
     data class Files(val fileCount: Int, val totalBytes: Long, val freeBytes: Long, val courses: List<CourseStorage>) : StorageContent
 }
 
-/** The downloads of one course; [courseId] and [title] are null for the files whose course is not known. */
+/**
+ * The downloads of one course; [courseId], [title] and [artKey] are null for the files whose course is not known.
+ * [artKey] picks the colour of the course cover, which the shortened [title] is not enough to find.
+ */
 @Immutable
-data class CourseStorage(val courseId: Int?, val title: String?, val sizeBytes: Long, val localNames: List<String>) {
+data class CourseStorage(
+    val courseId: Int?,
+    val title: String?,
+    val sizeBytes: Long,
+    val localNames: List<String>,
+    val artKey: String? = null
+) {
     val fileCount: Int get() = localNames.size
 }
 

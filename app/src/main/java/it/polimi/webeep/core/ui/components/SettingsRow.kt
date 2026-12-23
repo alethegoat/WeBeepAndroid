@@ -39,7 +39,8 @@ fun SettingsSectionTitle(title: String, modifier: Modifier = Modifier) {
 
 /**
  * Icon, title and optional subtitle, with [trailing] content at the end. [accent]
- * colors both icon and title, e.g. error for destructive actions.
+ * colors both icon and title, e.g. error for destructive actions. [subtitleMark] is a small decoration before the
+ * subtitle.
  */
 @Composable
 fun SettingsRow(
@@ -48,6 +49,7 @@ fun SettingsRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     accent: Color? = null,
+    subtitleMark: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
@@ -70,11 +72,17 @@ fun SettingsRow(
                 color = accent ?: MaterialTheme.colorScheme.onSurface
             )
             if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (subtitleMark != null) {
+                        subtitleMark()
+                        Spacer(modifier = Modifier.width(WeBeepSpacing.xs))
+                    }
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
         trailing()

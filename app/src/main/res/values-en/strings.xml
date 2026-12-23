@@ -43,6 +43,7 @@
     <string name="politecnico_milano">Politecnico di Milano</string>
     <string name="login_subtitle">Log in to view your courses</string>
     <string name="login_sso_button">Login with SSO</string>
+    <string name="login_loading">Signing in</string>
     <string name="course_content_title">Course Content</string>
     <string name="cd_back">Go back</string>
     <string name="course_empty_title">Empty Course</string>
@@ -70,6 +71,11 @@
     <string name="file_viewer_go_to_page">Go to page</string>
     <string name="file_viewer_page_hint">Page (1–%1$d)</string>
     <string name="file_viewer_go">Go</string>
+    <string name="file_viewer_zoom_out">Zoom out</string>
+    <string name="file_viewer_zoom_in">Zoom in</string>
+    <string name="file_viewer_original_size">Original size</string>
+    <string name="file_viewer_zoom_value">%1$d%%</string>
+    <string name="cd_file_viewer_page">Page %1$d of %2$d, go to page</string>
     <string name="file_viewer_no_app">No app can open this file</string>
     <string name="file_viewer_share_failed">The file could not be shared</string>
     <string name="cancel">Cancel</string>
@@ -192,6 +198,12 @@
     <string name="storage_free_space">%1$s free on the device</string>
     <string name="storage_other_files">Other files</string>
     <string name="storage_delete_all">Delete all files</string>
+    <string name="storage_bar_description">Space used: %1$s</string>
+    <plurals name="storage_bar_courses_description">
+        <item quantity="one">Space used: %1$s in %2$d course</item>
+        <item quantity="many">Space used: %1$s in %2$d courses</item>
+        <item quantity="other">Space used: %1$s in %2$d courses</item>
+    </plurals>
     <string name="cd_delete_course_files">Delete the files of %1$s</string>
     <string name="cd_delete_other_files">Delete the other files</string>
     <string name="storage_delete_course_title">Delete the files of %1$s?</string>
