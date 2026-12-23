@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -17,7 +16,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.currentBackStackEntryAsState
 import it.polimi.webeep.core.datastore.SessionState
 import it.polimi.webeep.core.ui.util.LocalNavSharedTransitionScope
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
@@ -41,10 +39,6 @@ fun NavGraph(startLoggedIn: Boolean, modifier: Modifier = Modifier, navigator: A
     val navController = navigator.controller
     val hasTwoPanes = currentPaneLayout() != null
     SideEffect { navigator.hasTwoPanes = hasTwoPanes }
-    val currentEntry by navController.currentBackStackEntryAsState()
-    LaunchedEffect(navigator, hasTwoPanes, currentEntry) {
-        if (hasTwoPanes) navigator.moveCourseIntoPane()
-    }
     val reduceMotion = LocalReduceMotion.current
     val transitions = remember(reduceMotion) { NavTransitions(reduceMotion) }
     // Opaque base: screens fading in/out never show the window behind them.

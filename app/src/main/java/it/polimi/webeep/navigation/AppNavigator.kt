@@ -7,7 +7,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
 import kotlinx.coroutines.flow.StateFlow
 
 /** Key, in the saved state of the dashboard's entry, of the course open beside the list. */
@@ -22,7 +21,8 @@ class AppNavigator(val controller: NavHostController) {
 
     /**
      * Opens a course: beside the list if that is the screen shown and there is room, over the current screen otherwise. From
-     * the search or the news it is always over them, so that back returns to the results.
+     * the search or the news it is always over them, so that back returns to the results. A course already open stays where it is
+     * when the window grows: moved beside the list it would be a new screen, without its open folders and its position.
      */
     fun openCourse(courseId: Int) {
         val entry = controller.currentBackStackEntry
@@ -31,14 +31,6 @@ class AppNavigator(val controller: NavHostController) {
         } else {
             controller.navigate(CourseDetail(courseId))
         }
-    }
-
-    /** After the window has grown: a course opened over the dashboard takes its place beside the list. */
-    internal fun moveCourseIntoPane() {
-        val course = controller.currentBackStackEntry?.takeIf { it.destination.hasRoute<CourseDetail>() } ?: return
-        val dashboard = controller.previousBackStackEntry?.takeIf { it.destination.hasRoute<Dashboard>() } ?: return
-        dashboard.savedStateHandle[COURSE_IN_PANE] = course.toRoute<CourseDetail>().courseId
-        controller.popBackStack()
     }
 }
 

@@ -45,7 +45,6 @@ class AppNavigatorTest {
         controller.navigate(Search("quiz"))
 
         navigator.openCourse(3)
-        navigator.moveCourseIntoPane()
 
         assertEquals(CourseDetail(3), current.toRoute<CourseDetail>())
         controller.popBackStack()
@@ -53,23 +52,17 @@ class AppNavigatorTest {
     }
 
     @Test
-    fun `when the window grows the open course moves beside the list`() {
+    fun `when the window grows the open course stays as it is, and the next one opens beside the list`() {
         navigator.openCourse(3)
+        val open = current
 
-        navigator.moveCourseIntoPane()
+        navigator.hasTwoPanes = true
 
+        assertEquals(open, current)
+        controller.popBackStack()
+        navigator.openCourse(4)
         assertEquals(dashboard, current)
-        assertEquals(3, inPane)
-    }
-
-    @Test
-    fun `when the window grows any other screen stays`() {
-        controller.navigate(Settings)
-
-        navigator.moveCourseIntoPane()
-
-        assertTrue(current.destination.hasRoute<Settings>())
-        assertNull(inPane)
+        assertEquals(4, inPane)
     }
 
     @Test
