@@ -2,7 +2,6 @@ package it.polimi.webeep.feature.course.presentation
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
-import it.polimi.webeep.core.common.CourseTitle
 import it.polimi.webeep.core.common.RefreshState
 import it.polimi.webeep.core.ui.util.RefreshProblem
 import it.polimi.webeep.core.ui.util.refreshProblemOf
@@ -15,8 +14,8 @@ import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 @Immutable
 data class CourseDetailUiState(
     val courseId: Int,
-    /** Null until the course name is known; the screen then shows a localized placeholder. */
-    val courseTitle: CourseTitle? = null,
+    /** Null until the course has been looked up; the header keeps room for its title meanwhile. */
+    val header: CourseHeaderUiModel? = null,
     val content: CourseDetailContent = CourseDetailContent.Loading,
     val searchQuery: String = "",
     val expandedFolders: Set<String> = emptySet(),

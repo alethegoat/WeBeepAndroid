@@ -109,7 +109,7 @@ The ViewModels of the dashboard and of the course map it the same way:
 
 Downloaded files and the viewer cache are plain files in app-private storage, so they open without a network.
 
-The file viewer looks for every type of file in the downloads first, then in its cache, and only then on the network, which is the only step that needs a session. Audio and video without a local copy are streamed and not cached. The cache (80 MB) is trimmed after a successful download, least recently used first. One mutex per cache entry keeps the page and "share" from downloading the same file twice. The last page of each PDF is in its own DataStore file, `reading_positions`, keyed by a hash of the download key. While a PDF is zoomed and still, the visible part of each page is rendered again at screen resolution (`PdfRegionGeometry.kt`, `PdfZoomRegions.kt`).
+The file viewer looks for every type of file in the downloads first, then in its cache, and only then on the network, which is the only step that needs a session. Audio and video without a local copy are streamed and not cached. The cache (80 MB) is trimmed after a successful download, least recently used first. One mutex per cache entry keeps the page and "share" from downloading the same file twice. The last page of each PDF is in its own DataStore file, `reading_positions`, keyed by a hash of the download key. While a PDF is zoomed and still, the visible part of each page is rendered again at screen resolution (`PdfRegionGeometry.kt`, `PdfZoomRegions.kt`). PDFs and images have a floating bar for zoom (and page, in PDFs) that is shown and hidden with the top bar; with TalkBack or Switch Access both stay (`core/ui/util/AssistiveNavigation.kt`, decided in `FileViewerScreen`).
 
 Room is the source of truth. Its schema version is 8 (`WeBeepDatabase`); version 7 added the table `course_sync_meta` (`courseId`, `lastSyncedAt`), whose rows go away with their course, and version 8 its column `lastFullSyncAt`. A write that would change nothing is skipped: `replaceCourseContent` and `replaceAllCourses` move only the times, and the list flows are `distinctUntilChanged`. Migrations are in `DatabaseMigrations.ALL`. Release builds fall back to a destructive reset only on downgrade; debug builds also reset on a missing migration (`core/di/DatabaseModule.kt`).
 
@@ -192,13 +192,17 @@ The user-facing summary is in the README [Security model](../README.md#security-
 
   Each step is isolated so one failure leaves the others running.
 
+## Dependencies
+
+Each dependency group resolves from one repository only (`settings.gradle.kts`). There is no `gradle/verification-metadata.xml`: Dependabot does not update it, so each of its pull requests would fail until someone regenerated it by hand.
+
 ## Testing strategy
 
 Unit tests run on the JVM with `./gradlew test`. Details and conventions: [ADR 0006](adr/0006-jvm-first-testing.md) and [CONTRIBUTING.md](../CONTRIBUTING.md#tests).
 
 - Plain JUnit for domain logic, mappers, interceptors (MockWebServer), use cases and ViewModels (`MainDispatcherRule`, Turbine, hand-written fakes in `app/src/test/java/it/polimi/webeep/util/fakes`).
 - Robolectric for Room DAOs and migrations (`core/database`), `SavedStateHandle` routes, and Compose UI tests of each stateless screen (`util/ComposeTestSupport.kt`).
-- `TokenManager` logic is tested on the JVM against an in-memory `CredentialStore`; `app/src/androidTest` runs it once more on the real Keystore, which Robolectric cannot provide. `SecureStore` itself (Tink + Keystore) is only exercised there.
+- `TokenManager` logic is tested on the JVM against an in-memory `CredentialStore`; `app/src/androidTest` runs it once more on the real Keystore, which Robolectric cannot provide. `SecureStore` itself (Tink + Keystore) is only exercised there. CI runs these tests on an emulator, in their own job.
 - Kover enforces a minimum of 75% line coverage on the debug variant (`app/build.gradle.kts`). It is a ratchet: raise it when coverage rises.
 
 ## Where to put new code

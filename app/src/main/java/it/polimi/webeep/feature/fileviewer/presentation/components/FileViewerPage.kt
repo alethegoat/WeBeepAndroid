@@ -42,7 +42,8 @@ fun FileViewerPage(
     onAction: (FileViewerAction) -> Unit,
     onToggleChrome: () -> Unit,
     onZoomedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    chromeVisible: Boolean = true
 ) {
     val reduceMotion = LocalReduceMotion.current
     val currentOnAction by rememberUpdatedState(onAction)
@@ -71,7 +72,8 @@ fun FileViewerPage(
             mediaCallFactory = mediaCallFactory,
             onAction = onAction,
             onToggleChrome = onToggleChrome,
-            onZoomedChange = onZoomedChange
+            onZoomedChange = onZoomedChange,
+            chromeVisible = chromeVisible
         )
     }
 }
@@ -85,7 +87,8 @@ private fun FileContent(
     mediaCallFactory: Call.Factory,
     onAction: (FileViewerAction) -> Unit,
     onToggleChrome: () -> Unit,
-    onZoomedChange: (Boolean) -> Unit
+    onZoomedChange: (Boolean) -> Unit,
+    chromeVisible: Boolean
 ) {
     when (state) {
         is FileContentState.Downloading -> FileViewerLoading(title = file.title, progress = state)
@@ -94,7 +97,8 @@ private fun FileContent(
             title = file.title,
             onRetry = { onAction(FileViewerAction.Retry(file)) },
             onToggleFullScreen = onToggleChrome,
-            onZoomedChange = onZoomedChange
+            onZoomedChange = onZoomedChange,
+            chromeVisible = chromeVisible
         )
         is FileContentState.Pdf -> PdfViewer(
             file = state.file,
@@ -103,7 +107,8 @@ private fun FileContent(
             onPageRead = { page -> onAction(FileViewerAction.PageRead(file, page)) },
             contentPadding = contentPadding,
             onToggleFullScreen = onToggleChrome,
-            onZoomedChange = onZoomedChange
+            onZoomedChange = onZoomedChange,
+            chromeVisible = chromeVisible
         )
         is FileContentState.Media -> MediaViewer(
             url = file.url,

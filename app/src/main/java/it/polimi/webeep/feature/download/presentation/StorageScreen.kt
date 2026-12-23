@@ -3,6 +3,7 @@ package it.polimi.webeep.feature.download.presentation
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -85,6 +87,7 @@ fun StorageScreen(state: StorageUiState, onAction: (StorageAction) -> Unit, onBa
 
 @Composable
 private fun StorageList(files: StorageContent.Files, innerPadding: PaddingValues, onAction: (StorageAction) -> Unit) {
+    val parts = remember(files.courses) { storageBarParts(files.courses) }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             modifier = Modifier
@@ -100,16 +103,27 @@ private fun StorageList(files: StorageContent.Files, innerPadding: PaddingValues
         ) {
             item(key = "total") {
                 GroupedListItem(position = GroupPosition.SINGLE) {
-                    SettingsRow(
-                        icon = Icons.Rounded.Storage,
-                        title = fileCountAndSize(files.fileCount, files.totalBytes),
-                        subtitle = stringResource(R.string.storage_free_space, FileUtils.formatFileSize(files.freeBytes))
-                    )
+                    Column {
+                        SettingsRow(
+                            icon = Icons.Rounded.Storage,
+                            title = fileCountAndSize(files.fileCount, files.totalBytes),
+                            subtitle = stringResource(R.string.storage_free_space, FileUtils.formatFileSize(files.freeBytes))
+                        )
+                        if (files.totalBytes > 0) {
+                            StorageBar(
+                                parts = parts,
+                                totalBytes = files.totalBytes,
+                                courseCount = files.courses.count { it.courseId != null },
+                                modifier = Modifier.padding(start = WeBeepSpacing.md, end = WeBeepSpacing.md, bottom = WeBeepSpacing.md)
+                            )
+                        }
+                    }
                 }
             }
             itemsIndexed(files.courses, key = { _, course -> "course:${course.courseId}" }) { index, course ->
                 CourseStorageRow(
                     course = course,
+                    colorKey = course.artKey.takeIf { parts.any { part -> part.courseId == course.courseId } },
                     position = groupPosition(index, files.courses.size),
                     onDelete = { onAction(StorageAction.RequestDelete(DeleteTarget.Course(course.courseId))) },
                     modifier = Modifier.padding(top = if (index == 0) GroupedListSectionGap else 0.dp)
@@ -130,12 +144,23 @@ private fun StorageList(files: StorageContent.Files, innerPadding: PaddingValues
 }
 
 @Composable
-private fun CourseStorageRow(course: CourseStorage, position: GroupPosition, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+private fun CourseStorageRow(
+    course: CourseStorage,
+    colorKey: String?,
+    position: GroupPosition,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val title = course.title ?: stringResource(R.string.storage_other_files)
     val deleteDescription = course.title?.let { stringResource(R.string.cd_delete_course_files, it) }
         ?: stringResource(R.string.cd_delete_other_files)
     GroupedListItem(position = position, modifier = modifier) {
-        SettingsRow(icon = Icons.Rounded.Book, title = title, subtitle = fileCountAndSize(course.fileCount, course.sizeBytes)) {
+        SettingsRow(
+            icon = Icons.Rounded.Book,
+            title = title,
+            subtitle = fileCountAndSize(course.fileCount, course.sizeBytes),
+            subtitleMark = { StorageDot(colorKey) }
+        ) {
             IconButton(onClick = onDelete) {
                 Icon(
                     imageVector = Icons.Rounded.Delete,
@@ -152,7 +177,13 @@ private val previewFiles = StorageContent.Files(
     totalBytes = 90_000_000L,
     freeBytes = 5_000_000_000L,
     courses = listOf(
-        CourseStorage(courseId = 1, title = "Software Engineering 2", sizeBytes = 80_000_000L, localNames = listOf("a", "b")),
+        CourseStorage(
+            courseId = 1,
+            title = "Software Engineering 2",
+            sizeBytes = 80_000_000L,
+            localNames = listOf("a", "b"),
+            artKey = "SE2"
+        ),
         CourseStorage(courseId = null, title = null, sizeBytes = 10_000_000L, localNames = listOf("c"))
     )
 )

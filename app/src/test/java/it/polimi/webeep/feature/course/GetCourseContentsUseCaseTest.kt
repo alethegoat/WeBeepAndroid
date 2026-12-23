@@ -8,6 +8,7 @@ import it.polimi.webeep.core.common.RefreshState
 import it.polimi.webeep.core.common.Resource
 import it.polimi.webeep.feature.course.domain.CourseRepository
 import it.polimi.webeep.feature.course.domain.GetCourseContentsUseCase
+import it.polimi.webeep.feature.course.domain.model.CourseSummary
 import it.polimi.webeep.feature.course.domain.model.FetchTimes
 import it.polimi.webeep.feature.course.domain.model.Section
 import kotlinx.coroutines.flow.Flow
@@ -40,7 +41,7 @@ class GetCourseContentsUseCaseTest {
 
         override suspend fun markUpToDate(courseId: Int, checkedAt: Long) = Unit
 
-        override suspend fun getCourseName(courseId: Int): String? = null
+        override suspend fun getCourseSummary(courseId: Int): CourseSummary? = null
     }
 
     private val section = Section(id = 1, name = "Week 1", summary = null, sectionNumber = 1, modules = emptyList())

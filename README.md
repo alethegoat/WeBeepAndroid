@@ -28,10 +28,10 @@ WeBeep Android is a native application designed to make it easier for Politecnic
 ### Features
 
 - **Offline Support**: Courses, folders, and already-downloaded files (PDFs, images, audio and video included) stay on device for offline access, and PDFs reopen at the last page you read. The course list and each course say when they were last updated, tell you when a refresh fails or you are offline, and catch up when the connection returns.
-- **Downloads**: they keep going when you close the app, resume after a lost connection, show their progress, can be cancelled and tell you when the teacher has published a new version. You can download a whole section or folder at once. Files stay until you delete them: Settings show the space they take, course by course.
+- **Downloads**: they keep going when you close the app, resume after a lost connection, show their progress, can be cancelled and tell you when the teacher has published a new version. You can download a whole section or folder at once. Files stay until you delete them: Settings show the space they take, course by course, with a bar in the colours of the course covers.
 - **Background Sync**: WorkManager periodically refreshes course contents (interval and a Wi-Fi-only option are in Settings). New files are indexed and notified, not auto-downloaded. Only courses with changes are downloaded again, with a full check every 12 hours, and opening the app does not check again within 30 minutes.
 - **Notifications**: Alerts you only about files that were added or updated since the last sync (one notification per course, grouped). Files are notified even if you already opened the course in the app, and an unread notification accumulates new files instead of being replaced. Settings shows when the last check ran, has a "Check now" button that starts at once on any network, and says whether notifications are on. The app asks for the notification permission after sign-in, with an explanation. Tapping the notification opens the course.
-- **In-app viewers**: PDF (`PdfRenderer`), video/audio (Media3), images, and code, plus open-with for other types.
+- **In-app viewers**: PDF (`PdfRenderer`), video/audio (Media3), images, and code, plus open-with for other types. PDFs and images have a floating bar to zoom and, in PDFs, to go to a page.
 - **Search**: Filter courses on the dashboard and materials inside a course.
 - **Polimi SSO**: Login via Chrome Custom Tabs using the official Politecnico authentication system. The access token is stored encrypted (Tink AES-256-GCM, key wrapped by Android Keystore).
 - **Bilingual Support**: Fully localized in English and Italian, including a per-app language setting.
@@ -43,6 +43,12 @@ WeBeep Android is a native application designed to make it easier for Politecnic
 
 Download `WeBeep-vX.Y.Z.apk` from the [latest Release](https://github.com/alethegoat/WeBeepAndroid/releases/latest). It is signed with the project's release key. Do not use `debug-latest`: it is a developer build signed with a publicly known debug key. The notes of each release include the signing certificate SHA-256, so you can check it before installing.
 
+Releases after 1.2.0 also carry a signed proof of where they were built. With the [GitHub CLI](https://cli.github.com) you can check that the Release workflow of this repository produced the file you downloaded:
+
+```bash
+gh attestation verify WeBeep-vX.Y.Z.apk --repo alethegoat/WeBeepAndroid
+```
+
 Maintainers publish a release by pushing a tag `vX.Y.Z` that matches `versionName`, or by running the Release workflow manually for an existing tag. The workflow needs these repository secrets: `KEYSTORE_BASE64` (the keystore, base64-encoded), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`.
 
 ### Build it yourself
@@ -53,6 +59,8 @@ Maintainers publish a release by pushing a tag `vX.Y.Z` that matches `versionNam
    ```
 2. Open the project in Android Studio.
 3. Sync the project and run it on an emulator or device.
+
+The debug build is called "WeBeep Debug" and installs beside the released app (`io.github.alethegoat.webeep.debug`).
 
 Release builds minify with R8 and fail fast if the release keystore is missing. This applies to every task that packages or signs the release (`assemble`, `build`, `bundle` included). If `KEYSTORE_FILE` is unset, set `ALLOW_DEBUG_RELEASE_SIGNING=true` for a debug-signed CI smoke build only. For Play, export:
 
@@ -100,10 +108,10 @@ WeBeep Android è un'app nativa che semplifica l'accesso ai corsi di WeBeep per 
 ### Funzionalità
 
 - **Supporto Offline**: Corsi, cartelle e file già scaricati (PDF, immagini, audio e video compresi) restano sul telefono senza rete, e i PDF si riaprono all'ultima pagina letta. L'elenco dei corsi e ogni corso dicono quando sono stati aggiornati, avvisano se un aggiornamento non riesce o se sei offline, e si aggiornano quando torna la connessione.
-- **Download**: continuano anche se chiudi l'app, riprendono dopo una connessione persa, mostrano l'avanzamento, si possono annullare e segnalano quando il docente ha pubblicato una nuova versione. Puoi scaricare un'intera sezione o cartella in una volta. I file restano finché non li elimini: le Impostazioni mostrano quanto spazio occupano, corso per corso.
+- **Download**: continuano anche se chiudi l'app, riprendono dopo una connessione persa, mostrano l'avanzamento, si possono annullare e segnalano quando il docente ha pubblicato una nuova versione. Puoi scaricare un'intera sezione o cartella in una volta. I file restano finché non li elimini: le Impostazioni mostrano quanto spazio occupano, corso per corso, con una barra nei colori delle copertine dei corsi.
 - **Sync in Background**: WorkManager aggiorna periodicamente i contenuti dei corsi (frequenza e opzione solo Wi-Fi nelle Impostazioni). I file nuovi vengono indicizzati e notificati, non scaricati in automatico. Vengono riscaricati solo i corsi con modifiche, con un controllo completo ogni 12 ore, e riaprendo l'app entro 30 minuti il controllo non viene ripetuto.
 - **Notifiche**: Avviso solo per i file aggiunti o aggiornati dall'ultima sincronizzazione (una notifica per corso, raggruppate). I file vengono notificati anche se hai già aperto il corso nell'app, e una notifica non ancora letta accumula i nuovi file invece di essere sostituita. Nelle Impostazioni si vede quando è stato fatto l'ultimo controllo, c'è il pulsante "Controlla ora", che parte subito su qualunque rete, e si vede se le notifiche sono attive. Il permesso per le notifiche viene chiesto dopo l'accesso, con una spiegazione. Il tap apre il corso.
-- **Viewer in-app**: PDF (`PdfRenderer`), video/audio (Media3), immagini e codice; il resto si apre con un'app esterna.
+- **Viewer in-app**: PDF (`PdfRenderer`), video/audio (Media3), immagini e codice; il resto si apre con un'app esterna. PDF e immagini hanno una barra flottante per lo zoom e, nei PDF, per andare a una pagina.
 - **Ricerca**: Filtra i corsi in dashboard e i materiali dentro un corso.
 - **Login ufficiale**: SSO Politecnico via Chrome Custom Tabs. Il token di accesso è salvato cifrato (Tink AES-256-GCM, chiave protetta da Android Keystore).
 - **Multilingua**: Italiano e inglese, anche come lingua dell'app.
@@ -115,6 +123,12 @@ WeBeep Android è un'app nativa che semplifica l'accesso ai corsi di WeBeep per 
 
 Scarica `WeBeep-vX.Y.Z.apk` dall'[ultima Release](https://github.com/alethegoat/WeBeepAndroid/releases/latest). È firmato con la chiave di release del progetto. Non usare `debug-latest`: è una build per sviluppatori firmata con una chiave debug pubblicamente nota. Le note di ogni release riportano lo SHA-256 del certificato di firma, da controllare prima di installare.
 
+Le release successive alla 1.2.0 hanno anche una prova firmata di dove sono state compilate. Con la [GitHub CLI](https://cli.github.com) puoi verificare che il file scaricato sia stato prodotto dal workflow Release di questa repository:
+
+```bash
+gh attestation verify WeBeep-vX.Y.Z.apk --repo alethegoat/WeBeepAndroid
+```
+
 I maintainer pubblicano una release facendo il push di un tag `vX.Y.Z` uguale a `versionName`, oppure lanciando a mano il workflow Release per un tag esistente. Il workflow richiede questi secret del repository: `KEYSTORE_BASE64` (il keystore codificato in base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS` e `KEY_PASSWORD`.
 
 ### Compilazione manuale
@@ -125,6 +139,8 @@ I maintainer pubblicano una release facendo il push di un tag `vX.Y.Z` uguale a 
    ```
 2. Apri il progetto in Android Studio.
 3. Fai la sync di Gradle e avvia l'app su un emulatore o un telefono fisico.
+
+La build debug si chiama "WeBeep Debug" e si installa accanto all'app rilasciata (`io.github.alethegoat.webeep.debug`).
 
 Le build release usano R8 e falliscono se il keystore release manca, con qualunque task che impacchetta o firma la release (anche `assemble`, `build`, `bundle`). Per uno smoke test CI firmato debug usa `ALLOW_DEBUG_RELEASE_SIGNING=true`. Per Play:
 

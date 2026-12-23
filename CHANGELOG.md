@@ -6,19 +6,27 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Releases carry a signed proof of where they were built.
 - Downloads show their progress, can be cancelled, and a file the teacher has replaced is marked as having a new version.
 - Settings show the space used by downloads, per course, and let you delete them.
+- The storage screen shows which courses take the space.
+- The viewer has a bar for page and zoom.
 - Download a whole section or folder.
 - A download that fails for lack of space says so.
 - PDFs reopen at the last page you read.
 - The course list and each course say when they were last updated.
 - Pull down in a course to refresh it.
 - Settings show the app version.
+- Opening a course keeps the colour and cover of its card: the course screen starts with the cover, or the course photo, behind the status bar.
+- Course sections say how many files they hold.
 - New graphics: file icons that tell the types apart, a cover of its own for every course, drawings for empty and error screens and a short splash animation (Android 12+).
 
 ### Changed
 
+- Debug builds install beside the real app.
 - PDFs stay sharp when zoomed in.
+- The sign-in button is readable across its whole width.
+- With TalkBack or switch access the viewer keeps its bars on screen.
 - Downloads continue when the app is closed, wait for the network and resume where they stopped.
 - Downloading a new version of a file removes the old copy.
 - Downloaded files are no longer removed automatically above 500 MB.
@@ -31,14 +39,20 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Opening the app does not check again within 30 minutes.
 - New course list: every course has its cover at the side, the progress is also written as a percentage and the filters are chips.
 - What could not be refreshed for lack of a connection is refreshed when it returns.
+- File rows show the type, size and date of each file, and links that open in the browser are marked and name their site.
+- File sizes use the decimal separator of the device's language.
 
 ### Fixed
 
 - A download interrupted by closing the app or losing the connection is no longer lost.
+- The logo and the card of the sign-in screen are no longer cut while they come in.
 - A background check that cannot refresh the course list tries again instead of ending as done.
 - A refresh that fails is shown, with a button to retry, also when saved content is on screen.
 - Downloaded images, audio and video open without a connection.
 - A failed share or "open with" shows a message instead of doing nothing.
+- Tapping a downloaded file that no installed app can open shows a message instead of an empty list of apps.
+- Screen readers say whether a section or folder of a course is open or closed.
+- With large text the name of a course is no longer cut.
 - Course materials are listed in the order set by the teacher instead of by internal id; courses already cached are reordered the next time they are refreshed.
 - A permission denied by WeBeep on a single request no longer signs the user out and deletes the local data; only a rejected token does.
 - A late answer to a request made with an older token no longer ends the current session.

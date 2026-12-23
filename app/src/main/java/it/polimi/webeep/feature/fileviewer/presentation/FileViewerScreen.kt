@@ -2,14 +2,17 @@ package it.polimi.webeep.feature.fileviewer.presentation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -29,15 +32,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.WeBeepSnackbarHost
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
+import it.polimi.webeep.core.ui.util.rememberAssistiveNavigation
 import it.polimi.webeep.feature.download.domain.model.DownloadState
 import it.polimi.webeep.feature.fileviewer.domain.ViewerFile
 import it.polimi.webeep.feature.fileviewer.presentation.components.FileViewerLoading
 import it.polimi.webeep.feature.fileviewer.presentation.components.FileViewerPage
 import it.polimi.webeep.feature.fileviewer.presentation.components.SystemBarsVisibility
+import it.polimi.webeep.feature.fileviewer.presentation.components.ViewerBarClearance
 import it.polimi.webeep.feature.fileviewer.presentation.components.ViewerTopBar
 import java.io.File
 import okhttp3.Call
@@ -47,9 +53,9 @@ private val TopBarHeight = 64.dp
 private val PageSpacing = 16.dp
 
 /**
- * Full-screen file viewer. The top bar floats over the content (tap toggles it
- * and the system bars), so hiding it never moves the page. When opened from a
- * course, sibling files of the same folder can be swiped through.
+ * Full-screen file viewer. The top bar and the bar for page and zoom float over the content (tap toggles them
+ * and the system bars), so hiding them never moves the page. When opened from a course, sibling files of the
+ * same folder can be swiped through.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -61,13 +67,19 @@ fun FileViewerScreen(
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
-    var chromeVisible by rememberSaveable { mutableStateOf(true) }
+    var chromeShown by rememberSaveable { mutableStateOf(true) }
+    // With TalkBack or switch access a tap may never bring the bars back, so they stay.
+    val assistive by rememberUpdatedState(rememberAssistiveNavigation())
+    val chromeVisible = chromeShown || assistive
 
     SystemBarsVisibility(visible = chromeVisible)
 
     // Ignoring visibility keeps the padding stable while the bars hide/show.
     val topPadding = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding() + TopBarHeight
-    val bottomPadding = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+    val bottomPadding = WindowInsets.navigationBarsIgnoringVisibility
+        .union(WindowInsets.displayCutout)
+        .asPaddingValues()
+        .calculateBottomPadding()
 
     Box(
         modifier = modifier
@@ -87,6 +99,7 @@ fun FileViewerScreen(
                 onAction = onAction,
                 onBackClick = onBackClick
             )
+            ViewerSnackbar(hostState = snackbarHostState, bottomPadding = bottomPadding)
         } else {
             FileViewerPager(
                 state = state,
@@ -94,22 +107,28 @@ fun FileViewerScreen(
                 chromeVisible = chromeVisible,
                 contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
                 mediaCallFactory = mediaCallFactory,
-                onToggleChrome = { chromeVisible = !chromeVisible },
+                // Reads only state: the pages' tap detectors keep the first lambda they get.
+                onToggleChrome = { chromeShown = assistive || !chromeShown },
                 onAction = onAction,
-                onBackClick = onBackClick
+                onBackClick = onBackClick,
+                snackbarHostState = snackbarHostState
             )
         }
-        WeBeepSnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = bottomPadding)
-        )
     }
 }
 
 @Composable
-private fun FileViewerPager(
+private fun BoxScope.ViewerSnackbar(hostState: SnackbarHostState, bottomPadding: Dp) {
+    WeBeepSnackbarHost(
+        hostState = hostState,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = bottomPadding)
+    )
+}
+
+@Composable
+private fun BoxScope.FileViewerPager(
     state: FileViewerUiState,
     files: List<ViewerFile>,
     chromeVisible: Boolean,
@@ -117,7 +136,8 @@ private fun FileViewerPager(
     mediaCallFactory: Call.Factory,
     onToggleChrome: () -> Unit,
     onAction: (FileViewerAction) -> Unit,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    snackbarHostState: SnackbarHostState
 ) {
     val pagerState = rememberPagerState(initialPage = state.initialIndex) { files.size }
     var currentPageZoomed by remember { mutableStateOf(false) }
@@ -148,7 +168,8 @@ private fun FileViewerPager(
             mediaCallFactory = mediaCallFactory,
             onAction = onAction,
             onToggleChrome = onToggleChrome,
-            onZoomedChange = { zoomed -> if (isCurrent) currentPageZoomed = zoomed }
+            onZoomedChange = { zoomed -> if (isCurrent) currentPageZoomed = zoomed },
+            chromeVisible = chromeVisible
         )
     }
 
@@ -165,6 +186,12 @@ private fun FileViewerPager(
         preparingShare = state.preparingShare,
         onAction = onAction,
         onBackClick = onBackClick
+    )
+    // Messages go above the bar of the files that have one.
+    val hasBar = chromeVisible && (currentContent is FileContentState.Pdf || currentContent is FileContentState.Image)
+    ViewerSnackbar(
+        hostState = snackbarHostState,
+        bottomPadding = contentPadding.calculateBottomPadding() + if (hasBar) ViewerBarClearance else 0.dp
     )
 }
 

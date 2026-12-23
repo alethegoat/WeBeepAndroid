@@ -2,16 +2,25 @@ package it.polimi.webeep.feature.auth.presentation
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasProgressBarRangeInfo
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.components.showErrorSnackbar
+import it.polimi.webeep.util.assertTextNotCut
 import it.polimi.webeep.util.setAppContent
+import it.polimi.webeep.util.setAppContentAtFontScale
 import it.polimi.webeep.util.string
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +32,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class LoginScreenTest {
@@ -69,6 +80,47 @@ class LoginScreenTest {
 
         composeRule.onNodeWithText(string(R.string.login_sso_button)).assertDoesNotExist()
         composeRule.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `while loading the button says so, is disabled and takes no press`() {
+        show(LoginUiState.Loading)
+
+        val button = composeRule.onNode(hasStateDescription(string(R.string.login_loading)))
+        button.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).assertIsNotEnabled()
+        button.performClick()
+
+        assertEquals(0, loginClicks)
+    }
+
+    @Test
+    fun `the app name is a heading and the logo is not read out`() {
+        show(LoginUiState.Idle)
+
+        composeRule.onNodeWithText(string(R.string.app_name)).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeRule.onNodeWithContentDescription(string(R.string.app_name)).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `at twice the font size nothing is cut in portrait`() = assertReadableAtTwiceTheFontSize()
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `at twice the font size nothing is cut in landscape`() = assertReadableAtTwiceTheFontSize()
+
+    private fun assertReadableAtTwiceTheFontSize() {
+        composeRule.setAppContentAtFontScale(2f) {
+            LoginScreen(state = LoginUiState.Idle, snackbarHostState = snackbarHostState, onLoginClick = {})
+        }
+
+        listOf(R.string.app_name, R.string.login_sso_button).forEach { text ->
+            val node = composeRule.onNodeWithText(string(text), useUnmergedTree = true)
+            node.performScrollTo().assertIsDisplayed()
+            node.assertTextNotCut()
+        }
     }
 
     @Test

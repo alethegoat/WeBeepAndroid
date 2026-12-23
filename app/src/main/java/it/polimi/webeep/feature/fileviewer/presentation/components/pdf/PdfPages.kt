@@ -20,6 +20,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -37,18 +38,27 @@ import it.polimi.webeep.core.ui.util.LocalReduceMotion
 import it.polimi.webeep.core.ui.util.ZoomState
 import it.polimi.webeep.core.ui.util.rememberZoomState
 import it.polimi.webeep.core.ui.util.zoomable
+import it.polimi.webeep.feature.fileviewer.presentation.components.BarPageButton
+import it.polimi.webeep.feature.fileviewer.presentation.components.PagePill
+import it.polimi.webeep.feature.fileviewer.presentation.components.ViewerBarClearance
+import it.polimi.webeep.feature.fileviewer.presentation.components.ViewerZoomBar
 import kotlin.math.abs
 import kotlin.math.min
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 private const val PAGE_READ_SETTLE_MS = 500L
+
+/** How long the page number stays after the last movement when the bar is hidden. */
+private const val PAGE_PILL_MS = 1_500L
 
 /**
  * Continuous page list. Pinch zooms around the fingers; while zoomed, vertical
  * pan past the page edge keeps scrolling through pages. [contentPadding] keeps
  * the first page clear of the overlaid top bar without moving when it hides.
+ * The bar for page and zoom follows [chromeVisible].
  */
 @Composable
 internal fun PdfPages(
@@ -61,14 +71,15 @@ internal fun PdfPages(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     initialPage: Int = 0,
-    onPageRead: (Int) -> Unit = {}
+    onPageRead: (Int) -> Unit = {},
+    chromeVisible: Boolean = true
 ) {
     val coroutineScope = rememberCoroutineScope()
     val reduceMotion = LocalReduceMotion.current
     val zoomState = rememberZoomState()
     // rememberLazyListState is saveable: the page survives rotation, and the saved state wins over initialPage.
     val lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = initialPage)
-    val currentPage by rememberCurrentPage(lazyListState)
+    val currentPage by rememberCurrentPage(lazyListState, zoomState)
     var showGoToPage by remember { mutableStateOf(false) }
 
     val currentOnZoomedChange by rememberUpdatedState(onZoomedChange)
@@ -100,12 +111,15 @@ internal fun PdfPages(
             zoomState = zoomState,
             contentPadding = contentPadding
         )
-        PdfPageIndicator(
+        ViewerZoomBar(visible = chromeVisible, zoomState = zoomState, modifier = Modifier.align(Alignment.BottomCenter)) {
+            BarPageButton(currentPage = currentPage, pageCount = pageCount, onClick = { showGoToPage = true })
+        }
+        val scrolledLately by rememberScrolledLately(lazyListState)
+        PagePill(
+            visible = !chromeVisible && scrolledLately,
             currentPage = currentPage,
             pageCount = pageCount,
-            isScrolling = lazyListState.isScrollInProgress,
-            onClick = { showGoToPage = true },
-            modifier = Modifier.align(Alignment.BottomEnd)
+            modifier = Modifier.align(Alignment.BottomCenter)
         )
     }
 
@@ -145,7 +159,7 @@ private fun PdfPageList(
             start = WeBeepSpacing.xs,
             end = WeBeepSpacing.xs,
             top = contentPadding.calculateTopPadding() + WeBeepSpacing.xs,
-            bottom = contentPadding.calculateBottomPadding() + PageIndicatorClearance
+            bottom = contentPadding.calculateBottomPadding() + ViewerBarClearance
         ),
         verticalArrangement = Arrangement.spacedBy(WeBeepSpacing.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -177,6 +191,18 @@ private fun PdfPageList(
             )
         }
     }
+}
+
+/** True from any movement of the list until it has been still for [PAGE_PILL_MS], panning while zoomed included. */
+@Composable
+private fun rememberScrolledLately(lazyListState: LazyListState): State<Boolean> = produceState(false, lazyListState) {
+    snapshotFlow { lazyListState.firstVisibleItemIndex to lazyListState.firstVisibleItemScrollOffset }
+        .drop(1)
+        .collectLatest {
+            value = true
+            delay(PAGE_PILL_MS)
+            value = false
+        }
 }
 
 /** Reports the page being read once it has been still for a moment, and again when the viewer is left. */
@@ -256,12 +282,13 @@ private fun ZoomSnapshot.targets(sidePadding: Int, maxPageWidth: Int): Map<Int, 
     }.toMap()
 }
 
-/** The page whose centre is closest to the viewport centre. */
+/** The page whose centre is closest to the middle of the screen, which is not the middle of the list while zoomed. */
 @Composable
-private fun rememberCurrentPage(lazyListState: LazyListState): State<Int> = remember(lazyListState) {
+private fun rememberCurrentPage(lazyListState: LazyListState, zoomState: ZoomState): State<Int> = remember(lazyListState, zoomState) {
     derivedStateOf {
         val layoutInfo = lazyListState.layoutInfo
-        val viewportCenter = (layoutInfo.viewportEndOffset + layoutInfo.viewportStartOffset) / 2
+        val listCenter = (layoutInfo.viewportEndOffset + layoutInfo.viewportStartOffset) / 2
+        val viewportCenter = listCenter - zoomState.offset.y / zoomState.scale
         layoutInfo.visibleItemsInfo
             .minByOrNull { abs(it.offset + (it.size / 2) - viewportCenter) }
             ?.index ?: 0
