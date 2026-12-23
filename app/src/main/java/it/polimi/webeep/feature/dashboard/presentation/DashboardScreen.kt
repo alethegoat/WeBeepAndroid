@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
@@ -35,6 +33,7 @@ import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
 import it.polimi.webeep.core.ui.util.STAGGER_STEP_MS
+import it.polimi.webeep.core.ui.util.errorIllustrationFor
 import it.polimi.webeep.feature.dashboard.presentation.components.CourseListSkeleton
 import it.polimi.webeep.feature.dashboard.presentation.components.DashboardCourseGrid
 import it.polimi.webeep.feature.dashboard.presentation.components.DashboardTopBar
@@ -102,7 +101,7 @@ fun DashboardScreen(
                         playEntrance = entrancePending
                     )
                     is DashboardContent.Error -> EmptyStateView(
-                        icon = Icons.Rounded.Warning,
+                        illustration = errorIllustrationFor(content.messageRes),
                         title = stringResource(R.string.dashboard_error_title),
                         subtitle = stringResource(content.messageRes),
                         actionLabel = stringResource(R.string.retry),

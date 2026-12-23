@@ -5,15 +5,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Description
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +23,7 @@ import it.polimi.webeep.core.ui.components.EmptyStateView
 import it.polimi.webeep.core.ui.components.GroupPosition
 import it.polimi.webeep.core.ui.components.GroupedListGap
 import it.polimi.webeep.core.ui.components.GroupedListSectionGap
+import it.polimi.webeep.core.ui.components.StateIllustration
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
@@ -87,12 +86,12 @@ internal fun CourseContentList(
 private fun LazyListScope.noMatchesItem(onReset: () -> Unit) {
     item(key = "course_no_results", contentType = "course_no_results") {
         EmptyStateView(
-            icon = Icons.Rounded.Description,
+            illustration = StateIllustration.NoResults,
             title = stringResource(R.string.no_materials_found),
             subtitle = stringResource(R.string.try_changing_filters),
             actionLabel = stringResource(R.string.reset_filters),
             onAction = onReset,
-            modifier = Modifier.height(EmptySearchHeight)
+            modifier = Modifier.heightIn(min = EmptySearchHeight)
         )
     }
 }

@@ -7,6 +7,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Added
 
 - Downloads show their progress, can be cancelled, and a file the teacher has replaced is marked as having a new version.
+- New graphics: file icons that tell the types apart, a cover of its own for every course, drawings for empty and error screens and a short splash animation (Android 12+).
 
 ### Changed
 
