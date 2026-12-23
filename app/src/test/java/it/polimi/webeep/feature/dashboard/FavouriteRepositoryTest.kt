@@ -4,6 +4,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import it.polimi.webeep.core.common.DataError
+import it.polimi.webeep.core.common.MoodleException
 import it.polimi.webeep.core.common.Resource
 import it.polimi.webeep.core.database.dao.DaoTestBase
 import it.polimi.webeep.core.network.MoodleApiService
@@ -216,13 +217,46 @@ class FavouriteRepositoryTest : DaoTestBase() {
     }
 
     @Test
-    fun `a cancelled change is undone`() = runTest {
-        answer(true)
+    fun `a change refused because the session is over is undone`() = runTest {
+        val server = answer(true)
         val call = send(true)
 
-        call.cancel()
-        call.join()
+        // The token goes before the answer reaches the repository; the user, who still owns the cache, stays.
+        tokens.token = null
+        server.completeExceptionally(MoodleException("invalidtoken", "Invalid token"))
 
-        waitUntil { !cached() }
+        assertEquals(DataError.Unauthorized, (call.await() as Resource.Error).error)
+        assertEquals(false, cached())
+    }
+
+    @Test
+    fun `a change refused after another user signed in leaves their courses alone`() = runTest {
+        val server = answer(true)
+        val call = send(true)
+
+        tokens.token = "other"
+        tokens.userId = 2
+        server.completeExceptionally(IOException())
+
+        assertTrue(call.await() is Resource.Error)
+        assertEquals(true, cached())
+    }
+
+    @Test
+    fun `changes are sent even if the screen that asked for them is gone`() = runTest {
+        val first = answer(true)
+        coEvery { api.setFavouriteCourse(5, false) } returns Unit
+        val on = send(true)
+        val off = send(false)
+
+        // The waiting one first, or the end of the other would let it go before it is cancelled.
+        off.cancel()
+        on.cancel()
+        first.complete(Unit)
+        on.join()
+        off.join()
+
+        coVerify(exactly = 1) { api.setFavouriteCourse(5, false) }
+        assertEquals(false, cached())
     }
 }

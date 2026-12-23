@@ -21,7 +21,7 @@ interface DashboardRepository {
 
     /**
      * Marks or unmarks [courseId] as a favourite: at once in the cache, then on Moodle. On a failure the cache goes back to
-     * what Moodle holds. Calls made one after the other reach Moodle in that order.
+     * what Moodle holds. Calls made one after the other reach Moodle in that order. Cancelling the caller does not stop a call.
      */
     suspend fun setFavourite(courseId: Int, favourite: Boolean): Resource<Unit>
 

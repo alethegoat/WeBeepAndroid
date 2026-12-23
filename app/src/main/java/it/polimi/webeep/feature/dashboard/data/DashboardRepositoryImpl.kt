@@ -107,20 +107,21 @@ class DashboardRepositoryImpl @Inject constructor(
     override suspend fun canSetFavourite(): Boolean = serverFunctions.supports(SET_FAVOURITES)
 
     override suspend fun setFavourite(courseId: Int, favourite: Boolean): Resource<Unit> = resourceOf {
-        val token = tokenProvider.getToken() ?: throw MissingTokenException()
-        val request = cacheLock.withLock { startChange(courseId, favourite) }
-        var accepted = false
-        try {
-            sendLock.withLock {
-                // A logout or user switch while waiting: the write must not reach another account.
-                if (tokenProvider.getToken() != token) throw MissingTokenException()
-                apiService.setFavouriteCourse(courseId, favourite)
-            }
-            accepted = true
-        } finally {
-            // Also when cancelled: a change that never ends would win over every later list.
-            withContext(NonCancellable) {
-                cacheLock.withLock { endChange(courseId, request, favourite, accepted, token) }
+        // To the end, whoever stops waiting: leaving the screen must not lose the change, nor the ones queued behind it.
+        withContext(NonCancellable) {
+            val token = tokenProvider.getToken() ?: throw MissingTokenException()
+            val userId = tokenProvider.getUserId()
+            val request = cacheLock.withLock { startChange(courseId, favourite) }
+            var accepted = false
+            try {
+                sendLock.withLock {
+                    // A logout or user switch while waiting: the write must not reach another account.
+                    if (tokenProvider.getToken() != token) throw MissingTokenException()
+                    apiService.setFavouriteCourse(courseId, favourite)
+                }
+                accepted = true
+            } finally {
+                cacheLock.withLock { endChange(courseId, request, favourite, accepted, userId) }
             }
         }
     }
@@ -138,7 +139,7 @@ class DashboardRepositoryImpl @Inject constructor(
     }
 
     // Under [cacheLock].
-    private suspend fun endChange(courseId: Int, request: Long, favourite: Boolean, accepted: Boolean, token: String) {
+    private suspend fun endChange(courseId: Int, request: Long, favourite: Boolean, accepted: Boolean, userId: Int?) {
         val change = changes[courseId] ?: return
         val confirmed = if (accepted) favourite else change.confirmed
         // A newer call has the last word on what the course shows.
@@ -147,7 +148,8 @@ class DashboardRepositoryImpl @Inject constructor(
             return
         }
         changes[courseId] = change.copy(value = confirmed, confirmed = confirmed, settledAt = ++count)
-        if (!accepted && tokenProvider.getToken() == token) courseDao.setFavourite(courseId, confirmed)
+        // By user and not by token: a rejected token is already gone here, but the cache still belongs to the same user.
+        if (!accepted && tokenProvider.getUserId() == userId) courseDao.setFavourite(courseId, confirmed)
     }
 
     // Under [cacheLock].
