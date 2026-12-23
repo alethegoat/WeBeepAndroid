@@ -1,6 +1,5 @@
 package it.polimi.webeep.feature.course.presentation.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,8 +9,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,7 +34,7 @@ internal fun SectionHeaderRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(role = Role.Button) { onAction(CourseDetailAction.ToggleSection(item.sectionId)) }
+                .expandable(expandLabels(item.isExpanded)) { onAction(CourseDetailAction.ToggleSection(item.sectionId)) }
                 .padding(
                     start = WeBeepSpacing.md,
                     end = WeBeepSpacing.xxs,
@@ -62,14 +61,17 @@ internal fun SectionHeaderRow(
                         modifier = Modifier.padding(top = WeBeepSpacing.xxs)
                     )
                 }
+                if (item.fileCount > 0) {
+                    Text(
+                        text = pluralStringResource(R.plurals.storage_file_count, item.fileCount, item.fileCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = WeBeepSpacing.xxs)
+                    )
+                }
             }
             BulkActionButton(action = bulkAction, name = item.name, onAction = onAction)
-            ExpandChevron(
-                expanded = item.isExpanded,
-                contentDescription = stringResource(
-                    if (item.isExpanded) R.string.cd_collapse_section else R.string.cd_expand_section
-                )
-            )
+            ExpandChevron(expanded = item.isExpanded)
         }
     }
 }

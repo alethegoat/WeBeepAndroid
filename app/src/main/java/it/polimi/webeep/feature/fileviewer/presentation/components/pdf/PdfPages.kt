@@ -79,7 +79,7 @@ internal fun PdfPages(
     val zoomState = rememberZoomState()
     // rememberLazyListState is saveable: the page survives rotation, and the saved state wins over initialPage.
     val lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = initialPage)
-    val currentPage by rememberCurrentPage(lazyListState)
+    val currentPage by rememberCurrentPage(lazyListState, zoomState)
     var showGoToPage by remember { mutableStateOf(false) }
 
     val currentOnZoomedChange by rememberUpdatedState(onZoomedChange)
@@ -282,12 +282,13 @@ private fun ZoomSnapshot.targets(sidePadding: Int, maxPageWidth: Int): Map<Int, 
     }.toMap()
 }
 
-/** The page whose centre is closest to the viewport centre. */
+/** The page whose centre is closest to the middle of the screen, which is not the middle of the list while zoomed. */
 @Composable
-private fun rememberCurrentPage(lazyListState: LazyListState): State<Int> = remember(lazyListState) {
+private fun rememberCurrentPage(lazyListState: LazyListState, zoomState: ZoomState): State<Int> = remember(lazyListState, zoomState) {
     derivedStateOf {
         val layoutInfo = lazyListState.layoutInfo
-        val viewportCenter = (layoutInfo.viewportEndOffset + layoutInfo.viewportStartOffset) / 2
+        val listCenter = (layoutInfo.viewportEndOffset + layoutInfo.viewportStartOffset) / 2
+        val viewportCenter = listCenter - zoomState.offset.y / zoomState.scale
         layoutInfo.visibleItemsInfo
             .minByOrNull { abs(it.offset + (it.size / 2) - viewportCenter) }
             ?.index ?: 0

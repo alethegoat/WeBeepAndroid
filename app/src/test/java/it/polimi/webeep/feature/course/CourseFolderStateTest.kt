@@ -60,6 +60,6 @@ class CourseFolderStateTest {
         fileUrl = "https://webeep.polimi.it/pluginfile.php/1$path$name",
         fileSize = 1L,
         mimeType = "application/octet-stream",
-        formattedSize = "1 B"
+        meta = "1 B"
     )
 }

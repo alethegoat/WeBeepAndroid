@@ -57,6 +57,6 @@ class FilePreviewTest {
         fileUrl = url,
         fileSize = 1L,
         mimeType = mimeType,
-        formattedSize = "1 B"
+        meta = "1 B"
     )
 }

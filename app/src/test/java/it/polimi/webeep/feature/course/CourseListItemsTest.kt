@@ -148,6 +148,27 @@ class CourseListItemsTest {
         assertTrue(content.noMatches)
     }
 
+    private fun headerCounts(sections: List<SectionUiModel>) = buildCourseListItems(sections, expandedFolders = emptySet(), query = "")
+        .items.filterIsInstance<CourseListItem.SectionHeader>().map { it.fileCount }
+
+    @Test
+    fun `a section counts its files, also those in closed and nested folders`() {
+        // Two files in the folder, one of them two folders down, one single file and two in the multi-file module.
+        val section = SectionUiModel(id = 1, name = "S", summary = null, modules = listOf(folder, singleFile, multiFile))
+
+        assertEquals(listOf(5), headerCounts(listOf(section)))
+    }
+
+    @Test
+    fun `a section does not count links`() {
+        val link = singleFile.copy(id = 40, type = "url")
+        val leaving = singleFile.copy(id = 41, files = listOf(file("page", "/").copy(opensBrowser = true)))
+        val section = SectionUiModel(id = 1, name = "S", summary = null, modules = listOf(singleFile, link, leaving))
+        val onlyLinks = section.copy(id = 2, modules = listOf(link, leaving))
+
+        assertEquals(listOf(1, 0, 0), headerCounts(listOf(section, onlyLinks, section.copy(id = 3, modules = emptyList()))))
+    }
+
     @Test
     fun duplicateFilesGetDistinctKeys() {
         val duplicated = listOf(
@@ -168,7 +189,7 @@ class CourseListItemsTest {
         fileUrl = "https://example.invalid$path$name",
         fileSize = 1L,
         mimeType = null,
-        formattedSize = "1 B"
+        meta = "1 B"
     )
 
     /** A file of its own on WeBeep, unlike those of [file], which all share one external URL. */

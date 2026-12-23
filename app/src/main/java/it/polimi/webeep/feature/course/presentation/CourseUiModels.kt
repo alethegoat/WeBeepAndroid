@@ -1,7 +1,18 @@
 package it.polimi.webeep.feature.course.presentation
 
 import androidx.compose.runtime.Immutable
+import it.polimi.webeep.core.common.CourseTitle
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
+
+/** What the header says about the course. */
+@Immutable
+data class CourseHeaderUiModel(
+    /** Null when the course is not cached: the screen then shows a localized placeholder. */
+    val title: CourseTitle?,
+    /** Key of the generated cover, the same as on the card of the course. */
+    val artKey: String,
+    val imageUrl: String? = null
+)
 
 /** A section as shown on screen; [isExpanded] is forced on while a search matches it. */
 @Immutable
@@ -22,7 +33,9 @@ data class ModuleUiModel(
     val iconUrl: String?,
     val description: String?,
     val url: String?,
-    val files: List<FileUiModel>
+    val files: List<FileUiModel>,
+    /** For a link module that leaves the app, the site it leads to; null otherwise. */
+    val browserHost: String? = null
 )
 
 /** A file as shown on screen. [download] is what the download feature needs to save it; [fileUrl] is token-free. */
@@ -34,5 +47,8 @@ data class FileUiModel(
     val fileUrl: String,
     val fileSize: Long,
     val mimeType: String?,
-    val formattedSize: String
+    /** Second line of the row: type, size and date, or the site of a link that leaves the app. */
+    val meta: String,
+    /** Tapping it leaves the app, so there is nothing to download. */
+    val opensBrowser: Boolean = false
 )

@@ -17,9 +17,10 @@ import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
 
 /**
- * Top bar that is transparent over the header and becomes an opaque
+ * Top bar that is transparent over the cover and becomes an opaque
  * surfaceContainer as soon as content scrolls underneath it, so text never
- * shows through. The short course name fades in once the header is gone.
+ * shows through. The back arrow stands on a circle of the same colour while the
+ * bar is transparent. The short course name fades in once the header is gone.
  */
 @Composable
 internal fun CourseTopBar(title: String, showTitle: Boolean, isScrolled: Boolean, onBackClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -28,6 +29,13 @@ internal fun CourseTopBar(title: String, showTitle: Boolean, isScrolled: Boolean
         targetValue = if (isScrolled) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,
         animationSpec = WeBeepMotion.smooth(reduceMotion = reduceMotion),
         label = "top_bar_container"
+    )
+    val surface = MaterialTheme.colorScheme.surfaceContainer
+    val backContainerColor by animateColorAsState(
+        // The same hue when transparent, so the fade does not pass through grey.
+        targetValue = if (isScrolled) surface.copy(alpha = 0f) else surface,
+        animationSpec = WeBeepMotion.smooth(reduceMotion = reduceMotion),
+        label = "back_button_container"
     )
     BackTopBar(
         title = {
@@ -51,6 +59,7 @@ internal fun CourseTopBar(title: String, showTitle: Boolean, isScrolled: Boolean
             scrolledContainerColor = containerColor,
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             navigationIconContentColor = MaterialTheme.colorScheme.onSurface
-        )
+        ),
+        backContainerColor = backContainerColor
     )
 }

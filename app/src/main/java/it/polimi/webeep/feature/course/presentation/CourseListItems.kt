@@ -37,6 +37,8 @@ sealed interface CourseListItem {
         val name: String,
         val summary: String?,
         val isExpanded: Boolean,
+        /** How many files the section lists, links aside. */
+        val fileCount: Int,
         /** The files of the section that the app can download, for "download all". */
         val downloads: List<DownloadableFile>
     ) : CourseListItem {
@@ -110,6 +112,9 @@ private class CourseListBuilder(private val openFolders: Set<String>, private va
         group.clear()
         val headerKey = uniqueKey("section:${section.id}")
         val downloads = downloadsOf(section.modules)
+        val fileCount = section.modules
+            .filter { it.kind() != ModuleKind.LINK }
+            .sumOf { module -> module.files.count { !it.opensBrowser } }
         group += { position ->
             CourseListItem.SectionHeader(
                 key = headerKey,
@@ -118,6 +123,7 @@ private class CourseListBuilder(private val openFolders: Set<String>, private va
                 name = section.name,
                 summary = section.summary,
                 isExpanded = section.isExpanded,
+                fileCount = fileCount,
                 downloads = downloads
             )
         }

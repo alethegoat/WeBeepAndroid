@@ -10,7 +10,7 @@ import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import it.polimi.webeep.core.common.CachedList
 import it.polimi.webeep.core.common.ConnectivityObserver
-import it.polimi.webeep.core.common.CourseTitleParser
+import it.polimi.webeep.core.common.ContentLanguage
 import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.core.common.RefreshState
 import it.polimi.webeep.core.common.waitsForNetwork
@@ -25,6 +25,8 @@ import it.polimi.webeep.feature.course.domain.model.Section
 import it.polimi.webeep.feature.download.domain.DownloadRepository
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.navigation.CourseDetail
+import java.time.ZoneId
+import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
@@ -73,6 +75,7 @@ class CourseDetailViewModel @Inject constructor(
     private val downloadRepository: DownloadRepository,
     private val courseRepository: CourseRepository,
     private val connectivityObserver: ConnectivityObserver,
+    private val contentLanguage: ContentLanguage,
     private val savedStateHandle: SavedStateHandle,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher
@@ -88,7 +91,7 @@ class CourseDetailViewModel @Inject constructor(
         private set
 
     private val loaded = MutableStateFlow<Loaded>(Loaded.Loading)
-    private val courseName = MutableStateFlow("")
+    private val header = MutableStateFlow<CourseHeaderUiModel?>(null)
     private val freshness = MutableStateFlow(Freshness())
 
     /**
@@ -102,13 +105,13 @@ class CourseDetailViewModel @Inject constructor(
     /** Rows are rebuilt off the main thread whenever contents, open folders or the search change. */
     private val screen: Flow<CourseDetailUiState> = combine(
         loaded,
-        courseName,
+        header,
         expandedFolders,
         savedStateHandle.getStateFlow(SEARCH_QUERY_KEY, searchQuery)
-    ) { loaded, name, folders, query ->
+    ) { loaded, header, folders, query ->
         CourseDetailUiState(
             courseId = courseId,
-            courseTitle = name.takeIf { it.isNotBlank() }?.let(CourseTitleParser::parse),
+            header = header,
             content = loaded.toContent(folders, query),
             searchQuery = query,
             expandedFolders = folders
@@ -146,7 +149,7 @@ class CourseDetailViewModel @Inject constructor(
     private var contentsJob: Job? = null
 
     init {
-        loadCourseName()
+        loadHeader()
         observeConnectivity()
         observeLastSync()
         loadContents()
@@ -190,9 +193,9 @@ class CourseDetailViewModel @Inject constructor(
         viewModelScope.launch { downloadRepository.enqueueAll(prompt.files.filter { downloads.stateOf(it).isPending() }) }
     }
 
-    private fun loadCourseName() {
+    private fun loadHeader() {
         viewModelScope.launch {
-            courseRepository.getCourseName(courseId)?.let { courseName.value = it }
+            header.value = courseHeaderOf(courseId, courseRepository.getCourseSummary(courseId))
         }
     }
 
@@ -244,7 +247,15 @@ class CourseDetailViewModel @Inject constructor(
 
     private suspend fun showSections(sections: List<Section>) {
         val previous = (loaded.value as? Loaded.Sections)?.sections.orEmpty()
-        val uiSections = withContext(ioDispatcher) { sections.toUiModels(previous.expansionById(), courseId) }
+        val uiSections = withContext(ioDispatcher) {
+            val context = FileTextContext(
+                now = System.currentTimeMillis(),
+                zone = ZoneId.systemDefault(),
+                // Dates are written in the language of the texts, which is not always the device's.
+                locale = Locale.forLanguageTag(contentLanguage.current())
+            )
+            sections.toUiModels(previous.expansionById(), courseId, context)
+        }
         loaded.value = Loaded.Sections(uiSections)
     }
 

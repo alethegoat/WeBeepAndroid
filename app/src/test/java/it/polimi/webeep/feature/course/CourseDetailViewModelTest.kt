@@ -12,9 +12,11 @@ import it.polimi.webeep.core.common.ConnectivityObserver
 import it.polimi.webeep.core.common.DataError
 import it.polimi.webeep.core.common.RefreshState
 import it.polimi.webeep.core.ui.components.GroupPosition
+import it.polimi.webeep.core.ui.components.courseArtKey
 import it.polimi.webeep.core.ui.util.RefreshProblem
 import it.polimi.webeep.feature.course.domain.CourseRepository
 import it.polimi.webeep.feature.course.domain.GetCourseContentsUseCase
+import it.polimi.webeep.feature.course.domain.model.CourseSummary
 import it.polimi.webeep.feature.course.domain.model.FileResource
 import it.polimi.webeep.feature.course.domain.model.Module
 import it.polimi.webeep.feature.course.domain.model.Section
@@ -24,6 +26,7 @@ import it.polimi.webeep.feature.course.presentation.CourseDetailContent
 import it.polimi.webeep.feature.course.presentation.CourseDetailEffect
 import it.polimi.webeep.feature.course.presentation.CourseDetailUiState
 import it.polimi.webeep.feature.course.presentation.CourseDetailViewModel
+import it.polimi.webeep.feature.course.presentation.CourseHeaderUiModel
 import it.polimi.webeep.feature.course.presentation.CourseListContent
 import it.polimi.webeep.feature.course.presentation.CourseListItem
 import it.polimi.webeep.feature.course.presentation.FileUiModel
@@ -115,7 +118,7 @@ class CourseDetailViewModelTest {
 
         savedStateHandle = SavedStateHandle(mapOf("courseId" to 5))
 
-        coEvery { courseRepository.getCourseName(5) } returns "Informatica 1"
+        coEvery { courseRepository.getCourseSummary(5) } returns CourseSummary("Informatica 1", imageUrl = null)
         every { courseRepository.getLastSync(5) } returns lastSync
         coEvery { getCourseContentsUseCase(5) } returns flowOf(CachedList(sampleSections, RefreshState.Done))
     }
@@ -126,6 +129,7 @@ class CourseDetailViewModelTest {
             downloadRepository,
             courseRepository,
             connectivity,
+            { "it" },
             savedStateHandle,
             kotlinx.coroutines.test.UnconfinedTestDispatcher(),
             kotlinx.coroutines.test.UnconfinedTestDispatcher()
@@ -139,9 +143,34 @@ class CourseDetailViewModelTest {
         viewModel.uiState.test {
             val state = awaitState { it.content is CourseDetailContent.Content }
             assertEquals(5, state.courseId)
-            assertEquals("Informatica 1", state.courseTitle?.name)
+            assertEquals("Informatica 1", state.header?.title?.name)
             val list = (state.content as CourseDetailContent.Content).list
             assertEquals("General", (list.items.first() as CourseListItem.SectionHeader).name)
+        }
+    }
+
+    @Test
+    fun `the header has the name, the cover key and the photo of the course`() = runTest {
+        val name = "052537 - INFORMATICA (ROSSI MARIO) [2026-27]"
+        coEvery { courseRepository.getCourseSummary(5) } returns CourseSummary(name, imageUrl = "https://example.com/photo.jpg")
+        initViewModel()
+
+        viewModel.uiState.test {
+            val header = awaitState { it.header != null }.header!!
+            assertEquals("Informatica", header.title?.name)
+            // The key the card of the dashboard draws its cover with.
+            assertEquals(courseArtKey(name), header.artKey)
+            assertEquals("https://example.com/photo.jpg", header.imageUrl)
+        }
+    }
+
+    @Test
+    fun `a course that is not cached still has a header`() = runTest {
+        coEvery { courseRepository.getCourseSummary(5) } returns null
+        initViewModel()
+
+        viewModel.uiState.test {
+            assertEquals(CourseHeaderUiModel(title = null, artKey = "5"), awaitState { it.header != null }.header)
         }
     }
 
@@ -264,7 +293,7 @@ class CourseDetailViewModelTest {
 
         viewModel.uiState.test {
             awaitState { it.content is CourseDetailContent.Content }
-            assertEquals("200.0 KB", firstFile().formattedSize)
+            assertTrue(firstFile().meta, firstFile().meta.startsWith("PDF · 200.0 KB · "))
         }
     }
 

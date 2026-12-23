@@ -1,6 +1,7 @@
 package it.polimi.webeep.feature.course.domain
 
 import it.polimi.webeep.core.common.Resource
+import it.polimi.webeep.feature.course.domain.model.CourseSummary
 import it.polimi.webeep.feature.course.domain.model.Section
 import kotlinx.coroutines.flow.Flow
 
@@ -18,6 +19,6 @@ interface CourseRepository {
      */
     fun getLastSync(courseId: Int): Flow<Long?>
 
-    /** Cached full name of [courseId], or `null` if the course is not cached. */
-    suspend fun getCourseName(courseId: Int): String?
+    /** Cached name and photo of [courseId], or `null` if the course is not cached. */
+    suspend fun getCourseSummary(courseId: Int): CourseSummary?
 }

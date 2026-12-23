@@ -4,12 +4,14 @@ import it.polimi.webeep.core.common.ContentLanguage
 import it.polimi.webeep.core.common.MissingTokenException
 import it.polimi.webeep.core.common.Resource
 import it.polimi.webeep.core.common.resourceOf
+import it.polimi.webeep.core.common.stripAuthFromUrl
 import it.polimi.webeep.core.database.dao.CourseContentDao
 import it.polimi.webeep.core.database.dao.CourseDao
 import it.polimi.webeep.core.datastore.TokenProvider
 import it.polimi.webeep.core.di.DefaultDispatcher
 import it.polimi.webeep.core.network.MoodleApiService
 import it.polimi.webeep.feature.course.domain.CourseRepository
+import it.polimi.webeep.feature.course.domain.model.CourseSummary
 import it.polimi.webeep.feature.course.domain.model.Section
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -58,5 +60,10 @@ class CourseRepositoryImpl @Inject constructor(
 
     override fun getLastSync(courseId: Int): Flow<Long?> = contentDao.getLastSyncedAt(courseId)
 
-    override suspend fun getCourseName(courseId: Int): String? = courseDao.getCourseById(courseId)?.fullname
+    override suspend fun getCourseSummary(courseId: Int): CourseSummary? = courseDao.getCourseById(courseId)?.let { course ->
+        CourseSummary(
+            name = course.fullname,
+            imageUrl = course.courseImage?.let(::stripAuthFromUrl)?.takeIf { it.isNotBlank() }
+        )
+    }
 }
