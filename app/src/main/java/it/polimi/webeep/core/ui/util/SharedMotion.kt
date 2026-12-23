@@ -9,7 +9,9 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -19,7 +21,9 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -91,6 +95,39 @@ private class AnimatedCornerClip(private val corner: State<Dp>) : SharedTransiti
         path.addRoundRect(RoundRect(bounds, CornerRadius(radius)))
         return path
     }
+}
+
+/**
+ * While the navigation transition runs, draws this once into a texture and lets the transition move, scale or fade that.
+ * Without it every text, card and gradient is drawn again at each frame, and scaled text is even rasterized anew each time.
+ * Only for the length of the transition, because the texture is as large as the screen. Whatever it holds must keep still
+ * meanwhile, or it is drawn again anyway. Not for a screen with a surface of its own, such as a video.
+ */
+@Composable
+fun Modifier.rasterizedInTransition(): Modifier {
+    val transition = LocalNavAnimatedVisibilityScope.current?.transition ?: return this
+    // Read in the layer block: the switch updates the layer and recomposes nothing.
+    return graphicsLayer {
+        compositingStrategy = if (transition.isRunning) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }
+}
+
+/** The [content] of a destination that slides or fades as a whole, see [rasterizedInTransition]. */
+@Composable
+fun AnimatedVisibilityScope.NavScreen(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+        Box(modifier = modifier.rasterizedInTransition(), propagateMinConstraints = true) { content() }
+    }
+}
+
+/**
+ * Whether the navigation has finished bringing this screen in; it never goes back to false. What takes longer than a frame to
+ * compose, or animates by itself, waits for it. Always true outside navigation (previews, tests).
+ */
+@Composable
+fun hasScreenArrived(): Boolean {
+    val transition = LocalNavAnimatedVisibilityScope.current?.transition ?: return true
+    return transition.currentState != EnterExitState.PreEnter
 }
 
 /**

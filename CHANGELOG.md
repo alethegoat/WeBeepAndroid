@@ -29,6 +29,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Changed
 
+- Smoother animations when a course opens and closes and when the screen changes.
 - Ready for Android 17 (`targetSdk` 37): connections to WeBeep need certificates published in the Certificate Transparency logs.
 - Audio and video stop for calls and for other apps' audio, and pause when headphones are unplugged.
 - Debug builds install beside the real app.
