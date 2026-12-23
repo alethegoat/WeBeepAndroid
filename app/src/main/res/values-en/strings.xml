@@ -14,6 +14,18 @@
     <string name="student_placeholder">Student</string>
     <string name="offline_cache_message">You are offline. Viewing cached data.</string>
     <string name="offline_no_connection_message">No Internet connection.</string>
+    <string name="updated_today">Updated at %1$s</string>
+    <string name="updated_yesterday">Updated yesterday at %1$s</string>
+    <string name="updated_on">Updated %1$s at %2$s</string>
+    <string name="offline_updated_today">You are offline. Data updated at %1$s</string>
+    <string name="offline_updated_yesterday">You are offline. Data updated yesterday at %1$s</string>
+    <string name="offline_updated_on">You are offline. Data updated %1$s at %2$s</string>
+    <!-- Day and month, as a java.time pattern. -->
+    <string name="updated_date_pattern">MMM d</string>
+    <string name="updated_date">on %1$s</string>
+    <!-- For days whose name starts with a vowel: 1, 8 and 11. -->
+    <string name="updated_date_elided">on %1$s</string>
+    <string name="refresh_failed">Update failed. %1$s</string>
     <string name="search_courses_placeholder">Search courses...</string>
     <string name="cd_search">Search</string>
     <string name="clear_search">Clear search</string>

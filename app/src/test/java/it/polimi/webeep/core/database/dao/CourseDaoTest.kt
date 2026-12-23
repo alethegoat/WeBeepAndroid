@@ -1,6 +1,7 @@
 package it.polimi.webeep.core.database.dao
 
 import app.cash.turbine.test
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -12,6 +13,16 @@ import org.robolectric.RobolectricTestRunner
 class CourseDaoTest : DaoTestBase() {
 
     private val dao get() = db.courseDao()
+
+    @Test
+    fun `the last sync time is the newest of the cached courses, or none without courses`() = runTest {
+        assertNull(dao.getLastSyncTimestamp().first())
+
+        dao.insertCourse(course(1, sync = 10L))
+        dao.insertCourse(course(2, sync = 30L))
+
+        assertEquals(30L, dao.getLastSyncTimestamp().first())
+    }
 
     @Test
     fun `insertCourse returns the row id and stores the course`() = runTest {
@@ -136,7 +147,8 @@ class CourseDaoTest : DaoTestBase() {
             1,
             listOf(section(10, 1, 0)),
             listOf(module(100, 10)),
-            listOf(content(100))
+            listOf(content(100)),
+            syncedAt = 0L
         )
 
         dao.replaceAllCourses(emptyList())

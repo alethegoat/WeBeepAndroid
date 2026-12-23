@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import android.content.res.AssetManager
 import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.mockk.every
@@ -91,6 +92,47 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate6To7_addsAnEmptyTableAndKeepsEveryRow() {
+        helper.createDatabase(testDb, 6).apply {
+            execSQL(
+                "INSERT INTO courses (id, shortname, fullname, startdate, enddate, isFavourite, lastSyncTimestamp) " +
+                    "VALUES (10, 'ACA', 'Advanced Computer Architectures', 0, 0, 0, 5)"
+            )
+            execSQL("INSERT INTO course_sections (id, courseId, name, section, visible) VALUES (20, 10, 'Intro', 0, 1)")
+            execSQL("INSERT INTO downloads (localName, displayName, sizeBytes, downloadedAt) VALUES ('a.pdf', 'a.pdf', 1, 2)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDb, 7, true, DatabaseMigrations.MIGRATION_6_7)
+
+        listOf("courses", "course_sections", "downloads").forEach { table -> assertEquals(table, 1, db.count(table)) }
+        assertEquals(0, db.count("course_sync_meta"))
+        db.execSQL("INSERT INTO course_sync_meta (courseId, lastSyncedAt) VALUES (10, 99)")
+        assertEquals(1, db.count("course_sync_meta"))
+        db.close()
+    }
+
+    @Test
+    fun migrateFromEveryEarlierVersion_keepsTheCourses() {
+        (1..6).forEach { version ->
+            val name = "$testDb-$version"
+            helper.createDatabase(name, version).apply {
+                execSQL(
+                    "INSERT INTO courses (id, shortname, fullname, startdate, enddate, isFavourite, lastSyncTimestamp) " +
+                        "VALUES (10, 'ACA', 'Advanced Computer Architectures', 0, 0, 0, 5)"
+                )
+                close()
+            }
+
+            val db = helper.runMigrationsAndValidate(name, 7, true, *DatabaseMigrations.ALL)
+
+            assertEquals("from $version", 1, db.count("courses"))
+            assertEquals("from $version", 0, db.count("course_sync_meta"))
+            db.close()
+        }
+    }
+
+    @Test
     fun migrateAll_preservesCachedRows() {
         helper.createDatabase(testDb, 1).apply {
             execSQL(
@@ -106,7 +148,7 @@ class MigrationTest {
             close()
         }
 
-        val db = helper.runMigrationsAndValidate(testDb, 6, true, *DatabaseMigrations.ALL)
+        val db = helper.runMigrationsAndValidate(testDb, 7, true, *DatabaseMigrations.ALL)
 
         db.query("SELECT fullname, isFavourite FROM courses WHERE id = 10").use { cursor ->
             assertTrue(cursor.moveToFirst())
@@ -138,9 +180,14 @@ class MigrationTest {
             .addMigrations(*DatabaseMigrations.ALL)
             .build()
         // Opening validates the migrated schema against the Room entities.
-        assertEquals(6, database.openHelper.writableDatabase.version)
+        assertEquals(7, database.openHelper.writableDatabase.version)
         database.close()
     }
+}
+
+private fun SupportSQLiteDatabase.count(table: String): Int = query("SELECT COUNT(*) FROM $table").use {
+    it.moveToFirst()
+    it.getInt(0)
 }
 
 /**

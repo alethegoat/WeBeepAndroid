@@ -4,7 +4,11 @@ import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 
 /** User intents the course screen sends to its ViewModel. */
 sealed interface CourseDetailAction {
+    /** Reload after an error. */
     data object Retry : CourseDetailAction
+
+    /** Pull-to-refresh, or "retry" on the notice: fetch again, keeping what is on screen. */
+    data object Refresh : CourseDetailAction
     data class ToggleSection(val sectionId: Int) : CourseDetailAction
     data class ToggleFolder(val key: String) : CourseDetailAction
     data class SearchQueryChange(val query: String) : CourseDetailAction

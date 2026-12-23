@@ -1,8 +1,12 @@
 package it.polimi.webeep.core.database.dao
 
 import app.cash.turbine.test
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -86,8 +90,8 @@ class CourseContentDaoTest : DaoTestBase() {
 
     @Test
     fun `deleteSectionsByCourse cascades to modules and contents`() = runTest {
-        dao.replaceCourseContent(1, listOf(section(10, 1, 0)), listOf(module(100, 10)), listOf(content(100)))
-        dao.replaceCourseContent(2, listOf(section(20, 2, 0)), listOf(module(200, 20)), listOf(content(200)))
+        dao.replaceCourseContent(1, listOf(section(10, 1, 0)), listOf(module(100, 10)), listOf(content(100)), syncedAt = 0L)
+        dao.replaceCourseContent(2, listOf(section(20, 2, 0)), listOf(module(200, 20)), listOf(content(200)), syncedAt = 0L)
 
         dao.deleteSectionsByCourse(1)
 
@@ -99,9 +103,9 @@ class CourseContentDaoTest : DaoTestBase() {
 
     @Test
     fun `replaceCourseContent swaps old content for the new one`() = runTest {
-        dao.replaceCourseContent(1, listOf(section(10, 1, 0)), listOf(module(100, 10)), listOf(content(100, "old.pdf")))
+        dao.replaceCourseContent(1, listOf(section(10, 1, 0)), listOf(module(100, 10)), listOf(content(100, "old.pdf")), syncedAt = 0L)
 
-        dao.replaceCourseContent(1, listOf(section(11, 1, 0)), listOf(module(101, 11)), listOf(content(101, "new.pdf")))
+        dao.replaceCourseContent(1, listOf(section(11, 1, 0)), listOf(module(101, 11)), listOf(content(101, "new.pdf")), syncedAt = 0L)
 
         val sections = dao.getSectionsByCourseSync(1)
         assertEquals(listOf(11), sections.map { it.section.id })
@@ -111,20 +115,20 @@ class CourseContentDaoTest : DaoTestBase() {
 
     @Test
     fun `replaceCourseContent leaves other courses untouched`() = runTest {
-        dao.replaceCourseContent(2, listOf(section(20, 2, 0)), listOf(module(200, 20)), listOf(content(200)))
+        dao.replaceCourseContent(2, listOf(section(20, 2, 0)), listOf(module(200, 20)), listOf(content(200)), syncedAt = 0L)
 
-        dao.replaceCourseContent(1, listOf(section(10, 1, 0)), emptyList(), emptyList())
+        dao.replaceCourseContent(1, listOf(section(10, 1, 0)), emptyList(), emptyList(), syncedAt = 0L)
 
         assertEquals(listOf(20), dao.getSectionsByCourseSync(2).map { it.section.id })
     }
 
     @Test
     fun `replaceCourseContent rolls back when a later insert fails`() = runTest {
-        dao.replaceCourseContent(1, listOf(section(10, 1, 0)), listOf(module(100, 10)), listOf(content(100)))
+        dao.replaceCourseContent(1, listOf(section(10, 1, 0)), listOf(module(100, 10)), listOf(content(100)), syncedAt = 0L)
 
         // The module points at a section that does not exist, so the foreign key fails mid-transaction.
         val failure = runCatching {
-            dao.replaceCourseContent(1, listOf(section(11, 1, 0)), listOf(module(101, 999)), emptyList())
+            dao.replaceCourseContent(1, listOf(section(11, 1, 0)), listOf(module(101, 999)), emptyList(), syncedAt = 0L)
         }
 
         assertTrue(failure.isFailure)
@@ -138,7 +142,7 @@ class CourseContentDaoTest : DaoTestBase() {
         dao.getSectionsByCourse(1).test {
             assertTrue(awaitItem().isEmpty())
 
-            dao.replaceCourseContent(1, listOf(section(10, 1, 0)), listOf(module(100, 10)), emptyList())
+            dao.replaceCourseContent(1, listOf(section(10, 1, 0)), listOf(module(100, 10)), emptyList(), syncedAt = 0L)
             assertEquals(listOf(10), awaitItem().map { it.section.id })
 
             dao.insertContents(listOf(content(100, "late.pdf")))
@@ -148,6 +152,62 @@ class CourseContentDaoTest : DaoTestBase() {
             )
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `the time of the fetch is written with the content and replaced by the next one`() = runTest {
+        dao.getLastSyncedAt(1).test {
+            assertNull(awaitItem())
+
+            dao.replaceCourseContent(1, listOf(section(10, 1, 0)), emptyList(), emptyList(), syncedAt = 100L)
+            assertEquals(100L, awaitItem())
+
+            dao.replaceCourseContent(1, listOf(section(10, 1, 0)), emptyList(), emptyList(), syncedAt = 200L)
+            assertEquals(200L, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(1, count("course_sync_meta"))
+    }
+
+    @Test
+    fun `a course without any section still records its fetch`() = runTest {
+        dao.replaceCourseContent(1, emptyList(), emptyList(), emptyList(), syncedAt = 100L)
+
+        assertEquals(100L, dao.getLastSyncedAt(1).first())
+        assertNull(dao.getLastSyncedAt(2).first())
+    }
+
+    @Test
+    fun `a failed replacement keeps the old content with its old time`() = runTest {
+        dao.replaceCourseContent(1, listOf(section(10, 1, 0)), emptyList(), emptyList(), syncedAt = 100L)
+
+        val failure = runCatching {
+            dao.replaceCourseContent(1, listOf(section(11, 1, 0)), listOf(module(101, 999)), emptyList(), syncedAt = 200L)
+        }
+
+        assertTrue(failure.isFailure)
+        assertEquals(100L, dao.getLastSyncedAt(1).first())
+        assertEquals(listOf(10), dao.getSectionsByCourseSync(1).map { it.section.id })
+    }
+
+    @Test
+    fun `the time goes with a course that was left and stays for the others`() = runTest {
+        dao.replaceCourseContent(1, emptyList(), emptyList(), emptyList(), syncedAt = 100L)
+        dao.replaceCourseContent(2, emptyList(), emptyList(), emptyList(), syncedAt = 200L)
+
+        db.courseDao().replaceAllCourses(listOf(course(2, fullname = "Renamed")))
+
+        assertNull(dao.getLastSyncedAt(1).first())
+        assertEquals(200L, dao.getLastSyncedAt(2).first())
+    }
+
+    @Test
+    fun `clearing the database forgets the times`() = runTest {
+        dao.replaceCourseContent(1, emptyList(), emptyList(), emptyList(), syncedAt = 100L)
+
+        withContext(Dispatchers.IO) { db.clearAllTables() }
+
+        assertEquals(0, count("course_sync_meta"))
     }
 
     private fun count(table: String): Int = db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM $table").use {

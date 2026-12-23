@@ -19,7 +19,7 @@ WeBeep Android is an **unofficial**, open-source client for the WeBeep (Moodle) 
 | Moodle access token (`wstoken`) | Authenticate your requests to WeBeep | On the device only, encrypted with Tink; the key is held in the Android Keystore |
 | Moodle user ID | Loading your enrolled courses | On the device only, stored encrypted together with the token |
 | Your name | Greeting in the app | Fetched from WeBeep when needed and kept in memory only; not stored on the device |
-| Course list, sections, file names and metadata | Offline access and change detection | Local Room database (app-private) |
+| Course list, sections, file names and metadata, and when they were last updated | Offline access and change detection | Local Room database (app-private) |
 | Files you open or download | Offline viewing | App-private internal storage (`files/downloads`) |
 | Record of downloaded and queued files (name, course, size, dates, address without token) | Resuming downloads and telling when a new version exists | Local Room database and WorkManager queue (app-private) |
 | Last page read in each PDF (a hash of the file address, and the page number; at most 100 files) | Reopening a PDF where you left it | App-private storage (`reading_positions`); erased on logout |
@@ -55,7 +55,7 @@ WeBeep Android è un client **non ufficiale** e open source per la piattaforma W
 | Token di accesso Moodle (`wstoken`) | Autenticare le richieste a WeBeep | Solo sul dispositivo, cifrato con Tink; la chiave è custodita nell'Android Keystore |
 | User ID Moodle | Caricamento dei corsi a cui sei iscritto | Solo sul dispositivo, salvato cifrato insieme al token |
 | Il tuo nome | Saluto nell'app | Richiesto a WeBeep quando serve e tenuto solo in memoria; non salvato sul dispositivo |
-| Elenco corsi, sezioni, nomi e metadati dei file | Accesso offline e rilevamento delle novità | Database Room locale (privato dell'app) |
+| Elenco corsi, sezioni, nomi e metadati dei file, e quando sono stati aggiornati | Accesso offline e rilevamento delle novità | Database Room locale (privato dell'app) |
 | File che apri o scarichi | Visualizzazione offline | Storage interno privato dell'app (`files/downloads`) |
 | Registro dei file scaricati e in coda (nome, corso, dimensione, date, indirizzo senza token) | Riprendere i download e segnalare le nuove versioni | Database Room locale e coda di WorkManager (privati dell'app) |
 | Ultima pagina letta di ogni PDF (un hash dell'indirizzo del file e il numero di pagina; al massimo 100 file) | Riaprire un PDF dove eri arrivato | Storage privato dell'app (`reading_positions`); cancellata al logout |

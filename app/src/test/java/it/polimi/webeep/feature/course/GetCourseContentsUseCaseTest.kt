@@ -1,8 +1,10 @@
 package it.polimi.webeep.feature.course
 
 import app.cash.turbine.test
+import it.polimi.webeep.core.common.CachedList
 import it.polimi.webeep.core.common.ConnectivityObserver
 import it.polimi.webeep.core.common.DataError
+import it.polimi.webeep.core.common.RefreshState
 import it.polimi.webeep.core.common.Resource
 import it.polimi.webeep.feature.course.domain.CourseRepository
 import it.polimi.webeep.feature.course.domain.GetCourseContentsUseCase
@@ -29,6 +31,8 @@ class GetCourseContentsUseCaseTest {
 
         override fun getCachedCourseContents(courseId: Int): Flow<List<Section>> = cache
 
+        override fun getLastSync(courseId: Int): Flow<Long?> = flowOf(null)
+
         override suspend fun getCourseName(courseId: Int): String? = null
     }
 
@@ -44,7 +48,8 @@ class GetCourseContentsUseCaseTest {
         repository.cache.value = listOf(section)
 
         GetCourseContentsUseCase(repository, online(false))(5).test {
-            assertEquals(Resource.Success(listOf(section)), awaitItem())
+            assertEquals(CachedList(listOf(section), RefreshState.Running), awaitItem())
+            assertEquals(CachedList(listOf(section), RefreshState.Offline), awaitItem())
             assertTrue(repository.refreshedIds.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
@@ -56,38 +61,29 @@ class GetCourseContentsUseCaseTest {
 
         GetCourseContentsUseCase(repository, online(true))(5).test {
             awaitItem()
+            assertEquals(RefreshState.Done, awaitItem().refresh)
             assertEquals(listOf(5), repository.refreshedIds)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun `a refresh error with an empty cache is emitted followed by the empty list`() = runTest {
-        repository.refreshResult = Resource.Error(DataError.Network)
-
+    fun `an empty cache after a successful refresh is an empty list that is done`() = runTest {
         GetCourseContentsUseCase(repository, online(true))(5).test {
-            assertEquals(Resource.Error(DataError.Network), awaitItem())
-            assertEquals(Resource.Success(emptyList<Section>()), awaitItem())
+            awaitItem()
+            assertEquals(CachedList(emptyList<Section>(), RefreshState.Done), awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun `a refresh error is hidden when the cache has content`() = runTest {
+    fun `a refresh error is reported next to the cached content`() = runTest {
         repository.cache.value = listOf(section)
         repository.refreshResult = Resource.Error(DataError.Network)
 
         GetCourseContentsUseCase(repository, online(true))(5).test {
-            assertEquals(Resource.Success(listOf(section)), awaitItem())
-            expectNoEvents()
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `an empty cache after a successful refresh reports an empty list`() = runTest {
-        GetCourseContentsUseCase(repository, online(true))(5).test {
-            assertEquals(Resource.Success(emptyList<Section>()), awaitItem())
+            awaitItem()
+            assertEquals(CachedList(listOf(section), RefreshState.Failed(DataError.Network)), awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
     }

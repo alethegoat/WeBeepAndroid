@@ -2,6 +2,9 @@ package it.polimi.webeep.feature.dashboard.presentation
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
+import it.polimi.webeep.core.common.RefreshState
+import it.polimi.webeep.core.ui.util.RefreshProblem
+import it.polimi.webeep.core.ui.util.refreshProblemOf
 
 /**
  * Everything the dashboard draws. [searchQuery] and [filter] live here (and in the saved
@@ -15,12 +18,19 @@ data class DashboardUiState(
     val userAvatar: String = "",
     val searchQuery: String = "",
     val filter: CourseFilter = DEFAULT_COURSE_FILTER,
+    /** A refresh the user asked for is running. */
     val isRefreshing: Boolean = false,
     val isOnline: Boolean = true,
+    /** The outcome of the last refresh of the list. */
+    val refresh: RefreshState = RefreshState.Done,
+    /** When the cached list was fetched, in epoch milliseconds. */
+    val lastUpdatedAt: Long? = null,
     /** Notifications are off, can be asked for and are worth it; the card still waits for courses to be on screen. */
     val canOfferNotifications: Boolean = false
 ) {
     val filtersActive: Boolean get() = searchQuery.isNotEmpty() || filter != DEFAULT_COURSE_FILTER
+
+    val refreshProblem: RefreshProblem? get() = refreshProblemOf(refresh, isOnline)
 
     val showNotificationPrompt: Boolean
         get() = canOfferNotifications && content is DashboardContent.Success && content.courses.isNotEmpty()
@@ -35,6 +45,6 @@ sealed interface DashboardContent {
     /** [courses] is the unfiltered list (cache availability); [visibleCourses] is what is shown. */
     data class Success(val courses: List<CourseUiModel>, val visibleCourses: List<CourseUiModel>) : DashboardContent
 
-    /** Loading failed and there is nothing cached to show; [messageRes] is the text. */
+    /** Loading failed, or there is no connection, and there is nothing cached to show; [messageRes] is the text. */
     data class Error(@StringRes val messageRes: Int) : DashboardContent
 }

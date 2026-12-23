@@ -27,6 +27,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import it.polimi.webeep.R
+import it.polimi.webeep.core.common.DataError
+import it.polimi.webeep.core.common.RefreshState
 import it.polimi.webeep.core.ui.components.AuroraBackground
 import it.polimi.webeep.core.ui.components.EmptyStateView
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
@@ -198,6 +200,12 @@ private fun DashboardScreenPreviewError() {
 @Composable
 private fun DashboardScreenPreviewOfflineWithCache() {
     PreviewScreen(previewContentState(previewCourses, isOnline = false))
+}
+
+@Preview(name = "Refresh failed with cache")
+@Composable
+private fun DashboardScreenPreviewRefreshFailed() {
+    PreviewScreen(previewContentState(previewCourses).copy(refresh = RefreshState.Failed(DataError.Network), lastUpdatedAt = 0L))
 }
 
 @Preview(name = "Notification offer")
