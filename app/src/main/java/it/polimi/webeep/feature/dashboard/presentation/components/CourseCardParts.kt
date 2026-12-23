@@ -21,10 +21,14 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -49,12 +53,13 @@ import it.polimi.webeep.core.ui.util.LocalReduceMotion
 private const val PERCENT_TOLERANCE = 0.0001f
 
 /**
- * The side cover. The generated art with the initials is always there; the photo of the course, if
- * any, is drawn over it once loaded, so the card is never an empty box while loading or on failure.
+ * The side cover. The generated art is always there; the photo of the course, if any, is drawn over it
+ * and takes the place of the initials once loaded, so the card is never an empty box while loading or on failure.
  */
 @Composable
 internal fun CourseCover(key: String, initials: String, image: String?, modifier: Modifier = Modifier) {
     val content = courseCoverColors(key).content
+    var photoShown by remember(image) { mutableStateOf(false) }
     Box(
         modifier = modifier
             .width(CourseCardDimens.CoverWidth)
@@ -62,24 +67,8 @@ internal fun CourseCover(key: String, initials: String, image: String?, modifier
         contentAlignment = Alignment.Center
     ) {
         CourseArt(key = key, modifier = Modifier.matchParentSize())
-        // Decorative: the title next to it already says which course this is.
-        val decorative = Modifier.semantics { hideFromAccessibility() }
-        if (initials.isNotEmpty()) {
-            Text(
-                text = initials,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = content,
-                maxLines = 1,
-                modifier = decorative
-            )
-        } else {
-            Icon(
-                imageVector = Icons.Outlined.School,
-                contentDescription = null,
-                tint = content,
-                modifier = decorative
-            )
-        }
+        // Not behind a photo: a logo with a transparent background would show the letters through it.
+        if (!photoShown) CourseInitials(initials = initials, color = content)
         if (!image.isNullOrBlank()) {
             val context = LocalContext.current
             val fadeMillis = WeBeepMotion.duration(WeBeepMotion.SHORT_MS, LocalReduceMotion.current)
@@ -90,9 +79,27 @@ internal fun CourseCover(key: String, initials: String, image: String?, modifier
                 contentDescription = null,
                 // Takes the size of the cover without having a say in it.
                 modifier = Modifier.matchParentSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
+                onSuccess = { photoShown = true }
             )
         }
+    }
+}
+
+/** Decorative: the title next to it already says which course this is. An icon stands in for missing initials. */
+@Composable
+private fun CourseInitials(initials: String, color: Color, modifier: Modifier = Modifier) {
+    val decorative = modifier.semantics { hideFromAccessibility() }
+    if (initials.isNotEmpty()) {
+        Text(
+            text = initials,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = color,
+            maxLines = 1,
+            modifier = decorative
+        )
+    } else {
+        Icon(imageVector = Icons.Outlined.School, contentDescription = null, tint = color, modifier = decorative)
     }
 }
 
