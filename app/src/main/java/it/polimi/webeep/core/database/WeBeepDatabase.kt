@@ -7,6 +7,7 @@ import it.polimi.webeep.core.database.dao.CourseContentDao
 import it.polimi.webeep.core.database.dao.CourseDao
 import it.polimi.webeep.core.database.dao.DeadlineDao
 import it.polimi.webeep.core.database.dao.DownloadDao
+import it.polimi.webeep.core.database.dao.SearchDao
 import it.polimi.webeep.core.database.entity.CourseChangeEntity
 import it.polimi.webeep.core.database.entity.CourseEntity
 import it.polimi.webeep.core.database.entity.CourseModuleEntity
@@ -47,4 +48,6 @@ abstract class WeBeepDatabase : RoomDatabase() {
     abstract fun courseChangeDao(): CourseChangeDao
 
     abstract fun deadlineDao(): DeadlineDao
+
+    abstract fun searchDao(): SearchDao
 }

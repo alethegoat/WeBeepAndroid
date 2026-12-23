@@ -34,6 +34,7 @@ fun DashboardRoute(
     onCourseClick: (courseId: Int) -> Unit,
     onNewsClick: () -> Unit,
     onDeadlinesClick: () -> Unit,
+    onSearchClick: (query: String) -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = hiltViewModel()
@@ -77,6 +78,7 @@ fun DashboardRoute(
         onCourseClick = onCourseClick,
         onNewsClick = onNewsClick,
         onDeadlinesClick = onDeadlinesClick,
+        onSearchClick = onSearchClick,
         onSettingsClick = onSettingsClick,
         modifier = modifier,
         snackbarHostState = snackbarHostState

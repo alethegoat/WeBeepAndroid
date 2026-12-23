@@ -33,6 +33,12 @@ fun metaWithLead(lead: String?, meta: String?): AnnotatedString {
  */
 @Composable
 fun RowLabels(title: String, meta: String?, modifier: Modifier = Modifier, lead: String? = null, tabularFigures: Boolean = false) {
+    RowLabels(title = AnnotatedString(title), meta = metaWithLead(lead, meta), modifier = modifier, tabularFigures = tabularFigures)
+}
+
+/** Same as the plain version, for texts with parts that stand out. */
+@Composable
+fun RowLabels(title: AnnotatedString, meta: AnnotatedString, modifier: Modifier = Modifier, tabularFigures: Boolean = false) {
     Column(modifier = modifier) {
         Text(
             text = title,
@@ -41,9 +47,9 @@ fun RowLabels(title: String, meta: String?, modifier: Modifier = Modifier, lead:
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        if (lead != null || !meta.isNullOrBlank()) {
+        if (meta.isNotBlank()) {
             Text(
-                text = metaWithLead(lead, meta),
+                text = meta,
                 style = MaterialTheme.typography.bodySmall.let { if (tabularFigures) it.copy(fontFeatureSettings = "tnum") else it },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = MAX_META_LINES,

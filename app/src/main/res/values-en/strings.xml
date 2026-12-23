@@ -302,4 +302,21 @@
         <item quantity="one">In %d minute</item>
         <item quantity="other">In %d minutes</item>
     </plurals>
+    <string name="search_all_title">Search in all courses</string>
+    <string name="search_all_placeholder">Courses, files, activities...</string>
+    <string name="search_everywhere">Search “%1$s” in all materials</string>
+    <string name="search_idle_subtitle">Type at least two letters of the name of a course, file, folder, link or activity. It works offline too.</string>
+    <string name="search_none_title">No results</string>
+    <string name="search_none_subtitle">Try fewer words or a part of the name.</string>
+    <string name="search_group_courses">Courses</string>
+    <string name="search_group_materials">Materials</string>
+    <string name="search_group_activities">Activities</string>
+    <plurals name="search_more">
+        <item quantity="one">%d more result: add a word to narrow the search.</item>
+        <item quantity="other">%d more results: add a word to narrow the search.</item>
+    </plurals>
+    <plurals name="search_missing_courses">
+        <item quantity="one">The materials of %d course are not here yet: open the course, or tap “Check now” in Settings.</item>
+        <item quantity="other">The materials of %d courses are not here yet: open the courses, or tap “Check now” in Settings.</item>
+    </plurals>
 </resources>

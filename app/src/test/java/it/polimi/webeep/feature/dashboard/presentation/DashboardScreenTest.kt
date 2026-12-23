@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -57,6 +58,7 @@ class DashboardScreenTest {
     private var settingsClicks = 0
     private var newsClicks = 0
     private var deadlinesClicks = 0
+    private val searches = mutableListOf<String>()
 
     private fun show(state: DashboardUiState) {
         composeRule.setAppContent {
@@ -66,6 +68,7 @@ class DashboardScreenTest {
                 onCourseClick = { openedCourses += it },
                 onNewsClick = { newsClicks++ },
                 onDeadlinesClick = { deadlinesClicks++ },
+                onSearchClick = { searches += it },
                 onSettingsClick = { settingsClicks++ }
             )
         }
@@ -95,6 +98,48 @@ class DashboardScreenTest {
         composeRule.onNode(hasSetTextAction()).performTextInput("math")
 
         assertEquals(listOf<DashboardAction>(DashboardAction.SearchQueryChange("math")), actions)
+    }
+
+    @Test
+    fun `the search in every course opens beside the field, with what is typed`() {
+        var state by mutableStateOf(previewContentState(previewCourses))
+        composeRule.setAppContent {
+            DashboardScreen(
+                state = state,
+                onAction = {},
+                onCourseClick = {},
+                onNewsClick = {},
+                onDeadlinesClick = {},
+                onSearchClick = { searches += it },
+                onSettingsClick = {}
+            )
+        }
+        composeRule.onNodeWithText(string(R.string.search_everywhere, ""), substring = true).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(string(R.string.search_all_title)).performClick()
+
+        state = state.copy(searchQuery = "quiz ")
+        composeRule.onNodeWithText(string(R.string.search_everywhere, "quiz")).performClick()
+
+        assertEquals(listOf("", "quiz"), searches)
+    }
+
+    @Test
+    fun `one letter does not offer the search in every course`() {
+        show(previewContentState(previewCourses).copy(searchQuery = "q"))
+
+        composeRule.onNodeWithText(string(R.string.search_everywhere, "q")).assertDoesNotExist()
+    }
+
+    @Test
+    fun `with no course found the search in every course is still offered`() {
+        val state = previewContentState(previewCourses)
+        val content = (state.content as DashboardContent.Success).copy(visibleCourses = emptyList())
+        show(state.copy(searchQuery = "quiz", content = content))
+
+        composeRule.onNodeWithText(string(R.string.no_courses_found)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.search_everywhere, "quiz")).performClick()
+
+        assertEquals(listOf("quiz"), searches)
     }
 
     @Test
@@ -135,7 +180,7 @@ class DashboardScreenTest {
         show(state)
 
         composeRule.onNodeWithText(string(R.string.try_changing_filters)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.reset_filters)).performClick()
+        composeRule.onNodeWithText(string(R.string.reset_filters)).performScrollTo().performClick()
 
         assertEquals(listOf<DashboardAction>(DashboardAction.ResetFilters), actions)
     }
@@ -330,9 +375,11 @@ class DashboardScreenTest {
 
         val window = composeRule.onRoot().getUnclippedBoundsInRoot()
         val field = composeRule.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
+        // The button beside the field ends the row; its bounds are 4 dp smaller than its touch target on each side.
+        val button = composeRule.onNodeWithContentDescription(string(R.string.search_all_title)).getUnclippedBoundsInRoot()
 
-        assertTrue(field.right - field.left < (window.right - window.left) / 2)
-        assertEquals((field.left - window.left).value, (window.right - field.right).value, 1f)
+        assertTrue(button.right - field.left < (window.right - window.left) / 2)
+        assertEquals((field.left - window.left).value, (window.right - button.right).value, 5f)
     }
 
     private fun showAtDoubleFontSize(state: DashboardUiState) = composeRule.setAppContentAtFontScale(2f) {
@@ -342,6 +389,7 @@ class DashboardScreenTest {
             onCourseClick = {},
             onNewsClick = {},
             onDeadlinesClick = {},
+            onSearchClick = {},
             onSettingsClick = {}
         )
     }
@@ -355,6 +403,7 @@ class DashboardScreenTest {
                 onCourseClick = {},
                 onNewsClick = {},
                 onDeadlinesClick = {},
+                onSearchClick = {},
                 onSettingsClick = {}
             )
         }
@@ -431,6 +480,7 @@ class DashboardScreenTest {
                 onCourseClick = {},
                 onNewsClick = {},
                 onDeadlinesClick = { deadlinesClicks++ },
+                onSearchClick = { searches += it },
                 onSettingsClick = {}
             )
         }

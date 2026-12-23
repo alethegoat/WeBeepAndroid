@@ -30,6 +30,10 @@ data object CourseNews
 @Serializable
 data object Deadlines
 
+/** Search in every course, reached from the dashboard with the [query] typed there. */
+@Serializable
+data class Search(val query: String = "")
+
 /** Sections and files of the course [courseId]. */
 @Serializable
 data class CourseDetail(val courseId: Int)

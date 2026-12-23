@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
@@ -20,11 +19,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -36,6 +33,7 @@ import it.polimi.webeep.core.ui.components.EmptyStateView
 import it.polimi.webeep.core.ui.components.WeBeepSnackbarHost
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
+import it.polimi.webeep.core.ui.util.HideKeyboardOnScroll
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
 import it.polimi.webeep.core.ui.util.STAGGER_STEP_MS
 import it.polimi.webeep.core.ui.util.errorIllustrationFor
@@ -44,7 +42,6 @@ import it.polimi.webeep.feature.dashboard.presentation.components.DashboardCours
 import it.polimi.webeep.feature.dashboard.presentation.components.DashboardTopBar
 import it.polimi.webeep.feature.dashboard.presentation.components.ENTRANCE_ITEM_COUNT
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filter
 
 /** Long enough for the last staggered card to settle. */
 private const val ENTRANCE_DURATION_MS = ENTRANCE_ITEM_COUNT * STAGGER_STEP_MS + WeBeepMotion.MEDIUM_MS + 100L
@@ -58,6 +55,7 @@ fun DashboardScreen(
     onCourseClick: (courseId: Int) -> Unit,
     onNewsClick: () -> Unit,
     onDeadlinesClick: () -> Unit,
+    onSearchClick: (query: String) -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
@@ -112,6 +110,7 @@ fun DashboardScreen(
                         onCourseClick = onCourseClick,
                         onNewsClick = onNewsClick,
                         onDeadlinesClick = onDeadlinesClick,
+                        onSearchClick = onSearchClick,
                         playEntrance = entrancePending
                     )
                     is DashboardContent.Error -> EmptyStateView(
@@ -125,17 +124,6 @@ fun DashboardScreen(
                 }
             }
         }
-    }
-}
-
-/** Collected, not read in composition: scrolling never recomposes the screen. */
-@Composable
-private fun HideKeyboardOnScroll(gridState: LazyGridState) {
-    val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(gridState, keyboard) {
-        snapshotFlow { gridState.isScrollInProgress }
-            .filter { it }
-            .collect { keyboard?.hide() }
     }
 }
 
@@ -180,6 +168,7 @@ private fun PreviewScreen(state: DashboardUiState) {
             onCourseClick = {},
             onNewsClick = {},
             onDeadlinesClick = {},
+            onSearchClick = {},
             onSettingsClick = {}
         )
     }

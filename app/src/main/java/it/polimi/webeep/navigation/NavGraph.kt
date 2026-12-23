@@ -25,6 +25,7 @@ import it.polimi.webeep.feature.deadlines.presentation.deadlinesDestination
 import it.polimi.webeep.feature.download.presentation.storageDestination
 import it.polimi.webeep.feature.fileviewer.presentation.fileViewerDestination
 import it.polimi.webeep.feature.news.presentation.newsDestination
+import it.polimi.webeep.feature.search.presentation.searchDestination
 import it.polimi.webeep.feature.settings.presentation.settingsDestination
 
 /**
@@ -60,6 +61,7 @@ fun NavGraph(startLoggedIn: Boolean, modifier: Modifier = Modifier, navControlle
                     onOpenCourse = { courseId -> navController.navigate(CourseDetail(courseId)) },
                     onOpenNews = { navController.navigate(CourseNews) },
                     onOpenDeadlines = { navController.navigate(Deadlines) },
+                    onOpenSearch = { query -> navController.navigate(Search(query)) },
                     onOpenSettings = { navController.navigate(Settings) }
                 )
                 newsDestination(
@@ -68,6 +70,11 @@ fun NavGraph(startLoggedIn: Boolean, modifier: Modifier = Modifier, navControlle
                     onBack = navController::navigateUp
                 )
                 deadlinesDestination(onBack = navController::navigateUp)
+                searchDestination(
+                    onOpenCourse = { courseId -> navController.navigate(CourseDetail(courseId)) },
+                    onOpenViewer = { navController.navigate(it) },
+                    onBack = navController::navigateUp
+                )
                 settingsDestination(
                     onBack = navController::navigateUp,
                     onLoggedOut = navController::navigateToLogin,

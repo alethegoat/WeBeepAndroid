@@ -24,6 +24,7 @@ All paths are relative to `app/src/main/java/it/polimi/webeep`.
 | `feature/download` | Downloads to private storage: `DownloadWorker`, `FileDownloader`, `DownloadStorage`, and the storage screen. |
 | `feature/news` | Files added or updated in every course, and which ones the user has seen. |
 | `feature/deadlines` | What the user still has to do in every course, and the reminders: `DeadlineReminderWorker`. |
+| `feature/search` | Search by name in the contents of every course. |
 | `feature/fileviewer` | PDF, media, image and code viewers; the last page read of each PDF. |
 | `feature/settings` | Theme, language, sync frequency, Wi-Fi only, logout. |
 | `feature/sync` | `CourseSyncWorker`, scheduling, change detection, notifications, `SyncState`. |
@@ -54,7 +55,7 @@ flowchart LR
 - `presentation` and `data` depend on `domain`. `domain` depends on neither. No `domain` file imports `android.*` or `androidx.*`.
 - `presentation` never imports another feature's `data`. `domain` never imports `core/ui`.
 - `data` talks to `core/network`, `core/database` and `core/datastore`. Repository interfaces live in `domain`; implementations are bound in `feature/<x>/di`.
-- Features may use another feature's `domain` types. Current links: `course` to `download`; `fileviewer` to `course` and `download`; `auth` and `settings` to `sync`; `settings` to `auth`, `deadlines` and `download`; `sync` to `course`, `dashboard`, `deadlines`, `news` and `settings`; `dashboard` to `deadlines`, `news`, `settings` and `sync`; `deadlines` to `settings` and `sync`; `course` to `news`; `news` to `course` and `sync`. `course` and `dashboard` also use the labels in `feature/news/presentation/NewsLabels.kt`.
+- Features may use another feature's `domain` types. Current links: `course` to `download`; `fileviewer` to `course` and `download`; `auth` and `settings` to `sync`; `settings` to `auth`, `deadlines` and `download`; `sync` to `course`, `dashboard`, `deadlines`, `news` and `settings`; `dashboard` to `deadlines`, `news`, `search`, `settings` and `sync`; `search` to `course`, `dashboard`, `download` and `sync`; `deadlines` to `settings` and `sync`; `course` to `news`; `news` to `course` and `sync`. `course` and `dashboard` also use the labels in `feature/news/presentation/NewsLabels.kt`, and `search` the row parts of `course` (`FileRowParts.kt`, `browserHostOf`).
 - `core/session` is the exception that points the other way: `SessionExpiryHandler` uses `AuthRepository`, and `SessionDataCleanerImpl` uses the download, sync and reading position repositories and the reminders, because logout must wipe all of them.
 - `navigation` is the only place that knows every feature's destination.
 
@@ -142,7 +143,7 @@ Every screen follows the same pattern. `feature/course/presentation` is the full
 
 ## Navigation
 
-- Routes are `@Serializable` types in `navigation/Routes.kt`: `Login`, `Dashboard`, `Settings`, `Storage`, `CourseNews`, `Deadlines`, `CourseDetail(courseId)`, `FileViewer(url, title, mimeType, courseId)`.
+- Routes are `@Serializable` types in `navigation/Routes.kt`: `Login`, `Dashboard`, `Settings`, `Storage`, `CourseNews`, `Deadlines`, `Search(query)`, `CourseDetail(courseId)`, `FileViewer(url, title, mimeType, courseId)`.
 - Routes carry only what a screen cannot look up itself. They never carry tokens. `FileViewer.url` has been through `stripAuthFromUrl`. ViewModels read their arguments with `SavedStateHandle.toRoute<T>()` (covered by `navigation/RoutesTest.kt`).
 - Each feature exposes one `NavGraphBuilder` extension in its `presentation/*Navigation.kt`: `loginDestination`, `dashboardDestination`, `settingsDestination`, `courseDestination`, `fileViewerDestination`. `NavGraph.kt` wires them and supplies the callbacks, so features do not know each other's routes.
 - `NavController.navigateToLogin()` clears the whole back stack and is a no-op if login is already showing. Logout, the loss of the session (`WeBeepApp`) and the SSO deep link call it. `navigateToLoginOnTop()` is what the "session expired" banner uses: it pushes login over the current screen, so back returns to the offline content. The SSO deep link does the same while the session is `EXPIRED` (`navigateToLoginFor`), so a failed login does not hide that content. Back is ignored while a login is being completed. After a login `navigateToDashboard()` clears the stack, because older screens may hold another user's data in memory. The start destination is the dashboard unless the session is `LOGGED_OUT`.
@@ -222,6 +223,16 @@ A download is WorkManager work, so it survives the death of the process and wait
 - **Reminders.** `DeadlineReminderScheduler` keeps one work in the queue, for the first reminder to come. `DeadlineReminderWorker` tries to refresh for 20 s, reminds of what came due since the time it was planned for, and plans the next one from the moment it looked at the clock, so nothing is lost or repeated when Android runs it late. A work per deadline would take the few places that WorkManager has with Android from the sync and the downloads. No exact alarm is used, because it needs a permission: the settings say "about". `ReminderPlanner` holds the rules, without Android. `it.polimi.webeep.feature.deadlines.DeadlineReminderWorker` **is stored in WorkManager's queue on installed apps. Do not move or rename it.**
 - **Changes.** Every refresh and every change of the setting plan again. A reminder that is due and that Android is holding back stays in the queue, because it will plan the next one.
 - **Notifications.** They have a channel of their own and a tag per event, since the ids are those of the courses in the sync notifications. They give the date, not the time left, and the lock screen shows no names. The wipe at logout cancels the work and the notifications.
+
+## Search
+
+`feature/search` finds courses, files, folders, links and activities by name. It asks the network nothing: `SearchDao` reads the names that Room already holds for the course screen, so there is no table and no index to keep in step.
+
+- `SearchIndex` is built once when the screen opens, and again if a course changes meanwhile. It folds case and accents (`foldedForSearch`), which SQLite's `LIKE` cannot do outside ASCII. A query then only compares strings, off the main thread, 150 ms after the last key.
+- Every word has to match, in any order, and at least one in the name of the entry itself; the others can be in its folder, section or course. Names that start with a word come first, then ongoing and favourite courses (`CourseSyncOrder`). Each group shows 50 matches and says how many more there are.
+- A module with one file answers to both its name and the file's.
+- Courses whose contents were never downloaded cannot be searched: the screen says how many they are.
+- What is typed stays in the saved state, under the key of the route's argument. The row on the dashboard passes on what was typed there.
 
 ## Session and security
 
