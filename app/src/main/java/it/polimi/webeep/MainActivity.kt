@@ -116,15 +116,15 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Hands the SSO blob to [SsoCallbackRelay] and strips it from the intent, so it is
-     * never kept by the Activity, the task record or saved state.
+     * never kept by the Activity, the task record or saved state. False when there is nothing new to validate, such as
+     * the second answer of a sign-in that the Auth Tab has already completed.
      */
     private fun consumeSsoDeepLink(intent: Intent): Boolean {
         val data = intent.data ?: return false
-        if (data.scheme !in SSO_CALLBACK_SCHEMES) return false
+        if (data.scheme !in LoginUseCase.CALLBACK_SCHEMES) return false
         val token = SsoCallbackParser.extractToken(data.toString())
         intent.data = null
-        token?.let(ssoCallbackRelay::offer)
-        return token != null
+        return token != null && ssoCallbackRelay.offer(token)
     }
 
     private fun checkCourseIntent(intent: Intent) {
@@ -133,9 +133,5 @@ class MainActivity : AppCompatActivity() {
             pendingCourseId = courseId
             intent.removeExtra(SyncExtras.COURSE_ID)
         }
-    }
-
-    private companion object {
-        val SSO_CALLBACK_SCHEMES = setOf(LoginUseCase.SSO_URL_SCHEME, "moodlemobile")
     }
 }

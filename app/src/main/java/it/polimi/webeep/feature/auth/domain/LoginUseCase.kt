@@ -95,6 +95,12 @@ class LoginUseCase @Inject constructor(private val authRepository: AuthRepositor
         /** Custom URL scheme Moodle redirects to; must match the manifest intent filter. */
         const val SSO_URL_SCHEME = "webeepandroid"
 
+        /** The scheme the PoliMi server redirects to, whatever [SSO_URL_SCHEME] asks for. Also in the manifest. */
+        const val FORCED_URL_SCHEME = "moodlemobile"
+
+        /** Schemes an SSO callback may arrive on. */
+        val CALLBACK_SCHEMES = setOf(SSO_URL_SCHEME, FORCED_URL_SCHEME)
+
         /**
          * Random positive integer as a string. It must stay numeric: older Moodle used `PARAM_INT`, which would
          * collapse a UUID to 0 and break the hash.

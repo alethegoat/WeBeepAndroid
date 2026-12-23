@@ -44,6 +44,7 @@
     <string name="login_subtitle">Accedi per visualizzare i tuoi corsi</string>
     <string name="login_sso_button">Accedi con SSO</string>
     <string name="login_loading">Accesso in corso</string>
+    <string name="login_open_in_browser">Problemi ad accedere? Apri nel browser</string>
     <string name="course_content_title">Contenuto del corso</string>
     <string name="cd_back">Torna indietro</string>
     <string name="course_empty_title">Corso vuoto</string>

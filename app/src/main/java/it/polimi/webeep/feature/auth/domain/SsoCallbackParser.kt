@@ -23,4 +23,8 @@ object SsoCallbackParser {
         }
         return decoded.trim().takeIf { it.isNotBlank() }
     }
+
+    /** [extractToken] for a redirect that did not come through the manifest, whose filter is what checks the scheme there. */
+    fun extractTokenFromRedirect(rawUri: String): String? =
+        if (rawUri.substringBefore(':', missingDelimiterValue = "") in LoginUseCase.CALLBACK_SCHEMES) extractToken(rawUri) else null
 }

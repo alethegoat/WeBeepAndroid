@@ -25,7 +25,7 @@ WeBeep Android is an **unofficial**, open-source client for the WeBeep (Moodle) 
 | Last page read in each PDF (a hash of the file address, and the page number; at most 100 files) | Reopening a PDF where you left it | App-private storage (`reading_positions`); erased on logout |
 | Settings (theme, language, sync frequency, whether you answered the notification offer) | Your preferences | Local DataStore |
 
-- **Login**: the Politecnico SSO page opens in your browser (Custom Tabs). The app never sees your password. The Moodle "private token" returned by SSO is discarded, not stored.
+- **Login**: the Politecnico SSO page opens in your browser (an Auth Tab where the browser has it, otherwise a Custom Tab). The app never sees your password. The Moodle "private token" returned by SSO is discarded, not stored.
 - **Network**: requests go only to `https://webeep.polimi.it` (HTTPS only). Files you choose to open with another app are shared with that app through a temporary `content://` link.
 - **Fonts**: the Outfit and Inter fonts (SIL Open Font License 1.1) are bundled in the app. No font is downloaded at runtime.
 - **No analytics, ads or crash reporting**: the app contains no tracking SDKs and sends nothing to the developers or other third parties.
@@ -61,7 +61,7 @@ WeBeep Android è un client **non ufficiale** e open source per la piattaforma W
 | Ultima pagina letta di ogni PDF (un hash dell'indirizzo del file e il numero di pagina; al massimo 100 file) | Riaprire un PDF dove eri arrivato | Storage privato dell'app (`reading_positions`); cancellata al logout |
 | Impostazioni (tema, lingua, frequenza di sync, se hai risposto alla proposta di notifiche) | Le tue preferenze | DataStore locale |
 
-- **Login**: la pagina SSO del Politecnico si apre nel browser (Custom Tabs). L'app non vede mai la tua password. Il "private token" Moodle restituito dall'SSO viene scartato, non salvato.
+- **Login**: la pagina SSO del Politecnico si apre nel browser (in un Auth Tab dove il browser lo offre, altrimenti in una Custom Tab). L'app non vede mai la tua password. Il "private token" Moodle restituito dall'SSO viene scartato, non salvato.
 - **Rete**: le richieste vanno solo a `https://webeep.polimi.it` (solo HTTPS). I file che scegli di aprire con un'altra app le vengono passati tramite un link `content://` temporaneo.
 - **Font**: i font Outfit e Inter (SIL Open Font License 1.1) sono inclusi nell'app. Nessun font viene scaricato durante l'uso.
 - **Niente analytics, pubblicità o crash reporting**: l'app non contiene SDK di tracciamento e non invia nulla agli sviluppatori o ad altre terze parti.

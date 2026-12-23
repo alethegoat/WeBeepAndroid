@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
@@ -53,25 +54,33 @@ fun NavGraph(startLoggedIn: Boolean, modifier: Modifier = Modifier, navControlle
                     transitions.exit(initialState.destination, targetState.destination, pop = true)
                 }
             ) {
-                loginDestination(onLoggedIn = navController::navigateToDashboard)
-                dashboardDestination(
-                    onOpenCourse = { courseId -> navController.navigate(CourseDetail(courseId)) },
-                    onOpenSettings = { navController.navigate(Settings) }
-                )
-                settingsDestination(
-                    onBack = navController::navigateUp,
-                    onLoggedOut = navController::navigateToLogin,
-                    onOpenStorage = { navController.navigate(Storage) }
-                )
-                storageDestination(onBack = navController::navigateUp)
-                courseDestination(
-                    onOpenViewer = { navController.navigate(it) },
-                    onBack = navController::navigateUp
-                )
-                fileViewerDestination(onBack = navController::navigateUp)
+                appDestinations(navController)
             }
         }
     }
+}
+
+/**
+ * Every destination of the app. None declares a deep link: the activity is exported, so one would let any app open that
+ * screen with its own arguments. A test builds the graph from this to check it.
+ */
+internal fun NavGraphBuilder.appDestinations(navController: NavController) {
+    loginDestination(onLoggedIn = navController::navigateToDashboard)
+    dashboardDestination(
+        onOpenCourse = { courseId -> navController.navigate(CourseDetail(courseId)) },
+        onOpenSettings = { navController.navigate(Settings) }
+    )
+    settingsDestination(
+        onBack = navController::navigateUp,
+        onLoggedOut = navController::navigateToLogin,
+        onOpenStorage = { navController.navigate(Storage) }
+    )
+    storageDestination(onBack = navController::navigateUp)
+    courseDestination(
+        onOpenViewer = { navController.navigate(it) },
+        onBack = navController::navigateUp
+    )
+    fileViewerDestination(onBack = navController::navigateUp)
 }
 
 /**
