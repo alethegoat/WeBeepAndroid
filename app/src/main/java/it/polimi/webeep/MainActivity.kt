@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
@@ -15,7 +16,6 @@ import it.polimi.webeep.core.session.SessionExpiryHandler
 import it.polimi.webeep.feature.auth.domain.LoginUseCase
 import it.polimi.webeep.feature.auth.domain.SsoCallbackParser
 import it.polimi.webeep.feature.auth.domain.SsoCallbackRelay
-import it.polimi.webeep.feature.settings.domain.SettingsRepository
 import it.polimi.webeep.feature.sync.domain.SyncExtras
 import it.polimi.webeep.feature.sync.domain.SyncScheduling
 import it.polimi.webeep.navigation.CourseDetail
@@ -34,9 +34,6 @@ class MainActivity : AppCompatActivity() {
     lateinit var tokenProvider: TokenProvider
 
     @Inject
-    lateinit var settingsRepository: SettingsRepository
-
-    @Inject
     lateinit var syncScheduler: SyncScheduling
 
     @Inject
@@ -45,13 +42,17 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var sessionExpiryHandler: SessionExpiryHandler
 
+    private val startViewModel: AppStartViewModel by viewModels()
+
     private var navController: NavHostController? = null
     private var pendingCourseId: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Must run before super.onCreate: swaps Theme.WeBeep.Starting for Theme.WeBeep.
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        val splashGate = startViewModel.splashGate
+        splashScreen.setKeepOnScreenCondition { splashGate.keepOnScreen }
 
         enableEdgeToEdge()
 
@@ -66,7 +67,8 @@ class MainActivity : AppCompatActivity() {
         setContent {
             WeBeepApp(
                 tokenProvider = tokenProvider,
-                settingsRepository = settingsRepository,
+                themeSettings = startViewModel.themeSettings,
+                splashGate = splashGate,
                 sessionExpiryHandler = sessionExpiryHandler,
                 startAtLogin = startAtLogin,
                 onNavControllerReady = { controller ->

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only in the build types of the baseline profile and of the benchmarks (see app/build.gradle.kts). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Exported because the test app starts it. It shows invented data and takes no input. -->
+        <activity
+            android:name="it.polimi.webeep.profiling.ProfilingActivity"
+            android:exported="true" />
+    </application>
+
+</manifest>

@@ -35,6 +35,9 @@ composeRules = "0.4.28"
 ktlintGradle = "14.2.0"
 kover = "0.9.11"
 dokka = "2.3.0"
+benchmark = "1.5.0"
+profileinstaller = "1.4.1"
+uiautomator = "2.4.1"
 
 [libraries]
 # Compose lint rules for detekt; 0.4.x is the last line targeting detekt 1.x (0.5+ needs detekt 2).
@@ -116,8 +119,15 @@ work-testing = { group = "androidx.work", name = "work-testing", version.ref = "
 hilt-work = { group = "androidx.hilt", name = "hilt-work", version.ref = "hiltWork" }
 hilt-compiler-ext = { group = "androidx.hilt", name = "hilt-compiler", version.ref = "hiltWork" }
 
+# Baseline profile
+profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
+benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "benchmark" }
+uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }
+
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
+android-test = { id = "com.android.test", version.ref = "agp" }
+baselineprofile = { id = "androidx.baselineprofile", version.ref = "benchmark" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
