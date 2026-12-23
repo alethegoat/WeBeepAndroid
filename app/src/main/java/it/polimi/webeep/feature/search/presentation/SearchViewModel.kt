@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 
@@ -55,12 +54,14 @@ class SearchViewModel @Inject constructor(
     var query by mutableStateOf(savedStateHandle[QUERY_KEY] ?: "")
         private set
 
-    // Starts unknown, so that a query typed before the names are read says that it is waiting.
-    private val index: Flow<SearchIndex?> = combine<_, _, SearchIndex?>(
+    // Unknown until the names are read, so that a query typed before says that it is waiting. A state of its own: coming back
+    // from a file builds it again, and the results stay on screen, where they were, because the last one is still here.
+    private val index: StateFlow<SearchIndex?> = combine(
         dashboardRepository.getCoursesFromCache(),
         searchRepository.observeEntries()
     ) { courses, entries -> SearchIndex(courses, entries, TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis())) }
-        .onStart { emit(null) }
+        .flowOn(defaultDispatcher)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     private val results: Flow<SearchContent> = combine(
         index,

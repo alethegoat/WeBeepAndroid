@@ -16,6 +16,7 @@ import it.polimi.webeep.util.fakes.FakeDashboardRepository
 import it.polimi.webeep.util.fakes.FakeDownloadRepository
 import it.polimi.webeep.util.fakes.FakeSearchRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -47,6 +48,9 @@ class SearchViewModelTest {
         SearchViewModel(searchRepository, dashboardRepository, downloadRepository, handle, dispatcher)
     }
 
+    /** The screen, as long as it is shown. */
+    private lateinit var collection: Job
+
     private val file = FileResource("integrali.pdf", "/", FILE_URL, 1L, "application/pdf", 9L)
 
     private fun entry(id: String, title: String, target: SearchTarget, alias: String? = null) =
@@ -63,7 +67,7 @@ class SearchViewModelTest {
         dashboardRepository.cachedCoursesFlow.value =
             listOf(Course(1, "097683", "097683 - Analisi 1 (Rossi Mario) [2026-27]", null, null, null, false, null, 0L, 0L))
         if (loaded) searchRepository.entries.tryEmit(entries)
-        backgroundScope.launch { viewModel.uiState.collect {} }
+        collection = backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()
     }
 
@@ -157,6 +161,23 @@ class SearchViewModelTest {
         advanceUntilIdle()
 
         assertEquals("quiz", found().query)
+    }
+
+    @Test
+    fun `coming back after a while finds the results still there`() = runTest(dispatcher) {
+        show()
+        search("integrali")
+        collection.cancel()
+        advanceTimeBy(60_000)
+        // With many files, reading the names again takes longer than the wait after typing.
+        searchRepository.entries.resetReplayCache()
+
+        val seen = mutableListOf<SearchContent>()
+        backgroundScope.launch { viewModel.uiState.collect { seen += it.content } }
+        // Not advanceUntilIdle: it does not wait for the collection above, which is in the background.
+        advanceTimeBy(1_000)
+
+        assertEquals(listOf(SearchContent.Found::class), seen.map { it::class }.distinct())
     }
 
     @Test
