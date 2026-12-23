@@ -23,6 +23,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Changed
 
+- Ready for Android 17 (`targetSdk` 37): connections to WeBeep need certificates published in the Certificate Transparency logs.
+- Audio and video stop for calls and for other apps' audio, and pause when headphones are unplugged.
 - Debug builds install beside the real app.
 - PDFs stay sharp when zoomed in.
 - The sign-in button is readable across its whole width.
