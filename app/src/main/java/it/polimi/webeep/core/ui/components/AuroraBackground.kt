@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -82,8 +83,9 @@ private fun AuroraLayer(animated: Boolean, isDark: Boolean) {
     Spacer(
         modifier = Modifier
             .fillMaxSize()
-            // Own layer: the glows are recorded once and reused while screens animate above.
-            .graphicsLayer()
+            // Still glows are drawn once into a texture: three gradients as large as the screen are too much for every frame
+            // of a scroll. Moving ones change at each frame, and a texture would only add to the work.
+            .graphicsLayer(compositingStrategy = if (animateAurora) CompositingStrategy.Auto else CompositingStrategy.Offscreen)
             .drawBehind {
                 val pulse = motion.pulse.value
                 glow(primary, auroraCenter(motion.x1.value, motion.y1.value, size), size.minDimension * 0.95f * pulse)

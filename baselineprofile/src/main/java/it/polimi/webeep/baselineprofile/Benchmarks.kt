@@ -13,6 +13,7 @@ import org.junit.runner.RunWith
 
 private const val STARTUP_ITERATIONS = 10
 private const val SCROLL_ITERATIONS = 5
+private const val TRANSITION_ITERATIONS = 10
 
 /** What the baseline profile is compared against: nothing compiled ahead of time, and only the profile. */
 private val withoutProfile = CompilationMode.None()
@@ -66,5 +67,33 @@ class DashboardScrollBenchmark {
         }
     ) {
         scrollDashboard()
+    }
+}
+
+/** Frame times while a course opens from its card and closes back into it. */
+@RunWith(AndroidJUnit4::class)
+class CourseTransitionBenchmark {
+
+    @get:Rule
+    val rule = MacrobenchmarkRule()
+
+    @Test
+    fun openAndLeaveWithoutProfile() = openAndLeave(withoutProfile)
+
+    @Test
+    fun openAndLeaveWithProfile() = openAndLeave(withProfile)
+
+    private fun openAndLeave(mode: CompilationMode) = rule.measureRepeated(
+        packageName = targetAppId,
+        metrics = listOf(FrameTimingMetric()),
+        compilationMode = mode,
+        iterations = TRANSITION_ITERATIONS,
+        setupBlock = {
+            killProcess()
+            startDashboard()
+        }
+    ) {
+        openCourse()
+        leaveCourse()
     }
 }

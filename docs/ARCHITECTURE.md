@@ -140,6 +140,7 @@ Every screen follows the same pattern. `feature/course/presentation` is the full
   - `XScreen(state, onAction, ...)` is stateless. It gets everything as parameters, which is what makes Compose UI tests and previews cheap.
 - **Previews.** Stateless screens and components have `@Preview` functions. Shared sample data sits beside them (`CourseDetailPreviewData.kt`, `CourseCardPreviews.kt`). Kover excludes `@Preview` functions.
 - Navigation callbacks are wrapped with `dropUnlessResumed` so a tap during a transition does not push twice.
+- **Transitions stay smooth by doing nothing else meanwhile** (`core/ui/util/SharedMotion.kt`). A destination puts its screen in `NavScreen`, or uses `Modifier.rasterizedInTransition()`, so that the moving screen is a texture and is not drawn again at each frame. What is long to compose, or animates by itself, waits for `hasScreenArrived()`: the materials of a course that land during the transition show when it ends.
 
 ## Navigation
 
@@ -172,7 +173,7 @@ Regenerate them after changing the start of the app, the dashboard or the course
 ANDROID_SERIAL=emulator-5554 ./gradlew :app:generateBaselineProfile
 ```
 
-The benchmarks compare cold start and dashboard scrolling with and without the profile. The last argument is only for an emulator, whose figures are good for that comparison and nothing else:
+The benchmarks compare cold start, dashboard scrolling and opening and leaving a course with and without the profile. The last argument is only for an emulator, whose figures are good for that comparison and nothing else:
 
 ```bash
 ANDROID_SERIAL=emulator-5554 ./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest \

@@ -12,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
@@ -21,11 +23,17 @@ import androidx.navigation.toRoute
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
 import it.polimi.webeep.core.ui.util.LocalNavAnimatedVisibilityScope
 import it.polimi.webeep.core.ui.util.LocalNavSharedTransitionScope
+import it.polimi.webeep.core.ui.util.NavScreen
 import it.polimi.webeep.feature.course.presentation.CourseDetailScreen
+import it.polimi.webeep.feature.course.presentation.CourseDetailUiState
 import it.polimi.webeep.feature.dashboard.presentation.DashboardScreen
 import it.polimi.webeep.navigation.CourseDetail
 import it.polimi.webeep.navigation.Dashboard
 import it.polimi.webeep.navigation.NavTransitions
+import kotlinx.coroutines.delay
+
+/** About what the app takes to read a course from the database: the contents land while the screen is still moving. */
+private const val CONTENT_DELAY_MS = 60L
 
 /**
  * The dashboard and a course with invented data, for the baseline profile and the benchmarks: the real ones are behind a
@@ -58,7 +66,7 @@ private fun ProfilingGraph() {
                 popExitTransition = { transitions.exit(initialState.destination, targetState.destination, pop = true) }
             ) {
                 composable<Dashboard> {
-                    CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+                    NavScreen {
                         DashboardScreen(
                             state = profilingDashboardState,
                             onAction = {},
@@ -73,8 +81,12 @@ private fun ProfilingGraph() {
                 composable<CourseDetail> { entry ->
                     CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                         val courseId = entry.toRoute<CourseDetail>().courseId
+                        val state by produceState(CourseDetailUiState(courseId = courseId), courseId) {
+                            delay(CONTENT_DELAY_MS)
+                            value = profilingCourseState(courseId)
+                        }
                         CourseDetailScreen(
-                            state = remember(courseId) { profilingCourseState(courseId) },
+                            state = state,
                             onAction = {},
                             onBackClick = { navController.navigateUp() }
                         )

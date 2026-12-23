@@ -1,12 +1,11 @@
 package it.polimi.webeep.feature.dashboard.presentation
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import it.polimi.webeep.core.ui.util.LocalNavAnimatedVisibilityScope
+import it.polimi.webeep.core.ui.util.NavScreen
 import it.polimi.webeep.navigation.Dashboard
 import it.polimi.webeep.navigation.dropUnlessResumedWith
 
@@ -23,7 +22,7 @@ fun NavGraphBuilder.dashboardDestination(
     panes: @Composable (entry: NavBackStackEntry, courses: @Composable (chosenCourseId: Int?) -> Unit) -> Unit
 ) {
     composable<Dashboard> { entry ->
-        CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+        NavScreen {
             panes(entry) { chosenCourseId ->
                 DashboardRoute(
                     onCourseClick = dropUnlessResumedWith(onOpenCourse),

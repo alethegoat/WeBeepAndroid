@@ -52,6 +52,8 @@ import it.polimi.webeep.core.ui.util.HideKeyboardOnScroll
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
 import it.polimi.webeep.core.ui.util.courseSharedBounds
 import it.polimi.webeep.core.ui.util.errorIllustrationFor
+import it.polimi.webeep.core.ui.util.hasScreenArrived
+import it.polimi.webeep.core.ui.util.rasterizedInTransition
 import it.polimi.webeep.core.ui.util.rememberNavTransitionRunning
 import it.polimi.webeep.feature.course.presentation.components.BulkDownloadDialog
 import it.polimi.webeep.feature.course.presentation.components.CourseContentList
@@ -101,7 +103,9 @@ fun CourseDetailScreen(
 
     Scaffold(
         // One stable, opaque container for the card -> screen transform, whatever the state.
-        modifier = modifier.courseSharedBounds(state.courseId, isScreen = true),
+        modifier = modifier
+            .courseSharedBounds(state.courseId, isScreen = true)
+            .rasterizedInTransition(),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             CourseTopBar(
@@ -130,6 +134,16 @@ private fun CourseDetailContent.stageKey(): Any = when (this) {
     else -> this::class
 }
 
+/**
+ * [content], but what lands while the screen is still moving in waits for it to stop. A whole course takes several frames to
+ * compose, and they would be missing from the middle of the movement.
+ */
+@Composable
+private fun onceArrived(content: CourseDetailContent): CourseDetailContent {
+    val startedLoading = remember { content == CourseDetailContent.Loading }
+    return if (startedLoading && !hasScreenArrived()) CourseDetailContent.Loading else content
+}
+
 @Composable
 private fun CourseDetailContent(
     state: CourseDetailUiState,
@@ -144,7 +158,7 @@ private fun CourseDetailContent(
     val topPadding = innerPadding.calculateTopPadding()
     val background = MaterialTheme.colorScheme.background
     AnimatedContent(
-        targetState = state.content,
+        targetState = onceArrived(state.content),
         contentKey = { it.stageKey() },
         transitionSpec = {
             if (isNavTransitionRunning()) {

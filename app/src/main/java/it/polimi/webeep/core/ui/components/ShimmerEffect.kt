@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
+import it.polimi.webeep.core.ui.util.hasScreenArrived
 
 private const val SHIMMER_GRADIENT_SPAN = 500f
 
@@ -38,10 +39,10 @@ private const val SHIMMER_GRADIENT_SPAN = 500f
 @Stable
 class ShimmerStyle internal constructor(val progress: State<Float>, val baseColor: Color, val highlightColor: Color, val animated: Boolean)
 
-/** One shared [ShimmerStyle] per list; static when reduced motion is on. */
+/** One shared [ShimmerStyle] per list; static when reduced motion is on, and while the screen is still moving in. */
 @Composable
 fun rememberShimmerStyle(): ShimmerStyle {
-    val animated = !LocalReduceMotion.current
+    val animated = !LocalReduceMotion.current && hasScreenArrived()
     val progress = if (animated) {
         rememberInfiniteTransition(label = "shimmer").animateFloat(
             initialValue = 0f,

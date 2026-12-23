@@ -50,6 +50,13 @@ internal fun MacrobenchmarkScope.scrollDashboard() = flingDownAndUp()
 
 /** From the dashboard: scrolls to the top, opens a course, scrolls it and comes back. */
 internal fun MacrobenchmarkScope.openAndScrollCourse() {
+    openCourse()
+    flingDownAndUp()
+    leaveCourse()
+}
+
+/** Opens the first course and waits for its materials. */
+internal fun MacrobenchmarkScope.openCourse() {
     var flings = 0
     while (!device.hasObject(By.textContains(FIRST_COURSE)) && flings++ < MAX_FLINGS_TO_TOP) {
         list().fling(Direction.UP)
@@ -58,9 +65,12 @@ internal fun MacrobenchmarkScope.openAndScrollCourse() {
     checkNotNull(device.wait(Until.findObject(By.textContains(FIRST_COURSE)), TIMEOUT_MILLIS)) { "No course to open" }.click()
     check(device.wait(Until.hasObject(By.text(FIRST_SECTION)), TIMEOUT_MILLIS)) { "The course did not open" }
     device.waitForIdle()
-    flingDownAndUp()
+}
+
+internal fun MacrobenchmarkScope.leaveCourse() {
     device.pressBack()
     check(device.wait(Until.hasObject(By.textContains(FIRST_COURSE)), TIMEOUT_MILLIS)) { "The dashboard did not come back" }
+    device.waitForIdle()
 }
 
 private fun MacrobenchmarkScope.flingDownAndUp() {
