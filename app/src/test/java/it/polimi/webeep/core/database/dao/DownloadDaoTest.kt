@@ -44,9 +44,10 @@ class DownloadDaoTest : DaoTestBase() {
 
     @Test
     fun `records stay when the course content is replaced`() = runTest {
+        db.courseDao().insertCourse(course(1))
         db.downloadDao().upsert(row("a", "k"))
 
-        db.courseContentDao().replaceCourseContent(1, emptyList(), emptyList(), emptyList())
+        db.courseContentDao().replaceCourseContent(1, emptyList(), emptyList(), emptyList(), syncedAt = 0L)
 
         assertEquals(1, db.downloadDao().getAll().size)
     }
@@ -54,7 +55,13 @@ class DownloadDaoTest : DaoTestBase() {
     @Test
     fun `every cached file is listed with its course`() = runTest {
         db.courseDao().insertCourse(course(3))
-        db.courseContentDao().replaceCourseContent(3, listOf(section(1, 3, 0)), listOf(module(2, 1)), listOf(content(2, "x.pdf")))
+        db.courseContentDao().replaceCourseContent(
+            3,
+            listOf(section(1, 3, 0)),
+            listOf(module(2, 1)),
+            listOf(content(2, "x.pdf")),
+            syncedAt = 0L
+        )
 
         val file = db.courseContentDao().getAllFiles().single()
 

@@ -8,13 +8,15 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import it.polimi.webeep.core.common.CachedList
 import it.polimi.webeep.core.common.ConnectivityObserver
-import it.polimi.webeep.core.common.Resource
+import it.polimi.webeep.core.common.DataError
+import it.polimi.webeep.core.common.RefreshState
 import it.polimi.webeep.core.common.onSuccess
+import it.polimi.webeep.core.common.waitsForNetwork
 import it.polimi.webeep.core.ui.util.toMessageRes
 import it.polimi.webeep.feature.dashboard.domain.DashboardRepository
 import it.polimi.webeep.feature.dashboard.domain.GetCoursesUseCase
-import it.polimi.webeep.feature.dashboard.domain.SyncCoursesUseCase
 import it.polimi.webeep.feature.dashboard.domain.model.Course
 import it.polimi.webeep.feature.settings.domain.SettingsRepository
 import it.polimi.webeep.feature.settings.domain.model.SyncFrequency
@@ -26,7 +28,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -37,12 +38,12 @@ private const val FILTER_KEY = "dashboard_filter"
 
 /**
  * Loads courses (cache first), applies search and filter and keeps both in the saved state; the filtered list is part
- * of [DashboardUiState]. It also offers, once, to turn notifications on.
+ * of [DashboardUiState]. A load that lacked the network is repeated when the connection returns. It also offers, once,
+ * to turn notifications on.
  */
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     private val getCoursesUseCase: GetCoursesUseCase,
-    private val syncCoursesUseCase: SyncCoursesUseCase,
     private val dashboardRepository: DashboardRepository,
     connectivityObserver: ConnectivityObserver,
     private val settingsRepository: SettingsRepository,
@@ -76,9 +77,10 @@ class DashboardViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            connectivityObserver.isOnline.collect { online ->
-                _uiState.update { it.copy(isOnline = online) }
-            }
+            connectivityObserver.isOnline.collect(::onConnectivity)
+        }
+        viewModelScope.launch {
+            dashboardRepository.getLastSync().collect { syncedAt -> _uiState.update { it.copy(lastUpdatedAt = syncedAt) } }
         }
         viewModelScope.launch {
             loadUserInfo()
@@ -91,7 +93,7 @@ class DashboardViewModel @Inject constructor(
 
     fun onAction(action: DashboardAction) {
         when (action) {
-            DashboardAction.Refresh -> refresh()
+            DashboardAction.Refresh -> loadCourses(isUserRefresh = true)
             DashboardAction.Retry -> loadCourses()
             DashboardAction.ResetFilters -> applyFilters(query = "", filter = DEFAULT_COURSE_FILTER)
             is DashboardAction.SearchQueryChange -> applyFilters(query = action.query, filter = _uiState.value.filter)
@@ -141,52 +143,53 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    private suspend fun loadCoursesInternal() {
-        if (_uiState.value.content !is DashboardContent.Success) {
-            _uiState.update { it.copy(content = DashboardContent.Loading) }
-        }
-        getCoursesUseCase().collectLatest { resource ->
-            when (resource) {
-                is Resource.Success -> showCourses(resource.data)
-                is Resource.Error -> _uiState.update {
-                    it.copy(content = DashboardContent.Error(resource.error.toMessageRes()))
-                }
-            }
+    private fun onConnectivity(online: Boolean) {
+        val state = _uiState.value
+        _uiState.update { it.copy(isOnline = online) }
+        val reconnected = online && !state.isOnline
+        if (reconnected && state.refresh.waitsForNetwork) {
+            loadCourses()
+            if (state.userName.isBlank()) viewModelScope.launch { loadUserInfo() }
         }
     }
 
-    private fun loadCourses() {
+    /** The only way to load: it replaces a load in flight and leaves the courses on screen while it runs. */
+    private fun loadCourses(isUserRefresh: Boolean = false) {
         coursesJob?.cancel()
-        coursesJob = viewModelScope.launch {
-            loadCoursesInternal()
-        }
-    }
-
-    private fun refresh() {
-        _uiState.update { it.copy(isRefreshing = true) }
-        viewModelScope.launch {
-            when (val result = syncCoursesUseCase()) {
-                is Resource.Success -> {
-                    showCourses(result.data)
-                    _uiState.update { it.copy(isRefreshing = false) }
-                }
-                is Resource.Error -> _uiState.update {
-                    // Keep existing data; surface the error only when there is nothing to show.
-                    val content = if (it.content is DashboardContent.Success) {
-                        it.content
-                    } else {
-                        DashboardContent.Error(result.error.toMessageRes())
-                    }
-                    it.copy(isRefreshing = false, content = content)
-                }
-            }
-        }
-    }
-
-    private fun showCourses(courses: List<Course>) {
-        val models = courses.map { it.toUiModel() }
         _uiState.update {
-            it.copy(content = DashboardContent.Success(courses = models, visibleCourses = it.visible(models)))
+            it.copy(
+                content = it.content as? DashboardContent.Success ?: DashboardContent.Loading,
+                refresh = RefreshState.Running,
+                isRefreshing = isUserRefresh
+            )
+        }
+        coursesJob = viewModelScope.launch {
+            getCoursesUseCase().collect(::showCourses)
+        }
+    }
+
+    private fun showCourses(result: CachedList<Course>) {
+        val models = result.items.map { it.toUiModel() }
+        val refresh = result.refresh
+        _uiState.update {
+            it.copy(
+                content = it.contentFor(models, refresh),
+                refresh = refresh,
+                isRefreshing = it.isRefreshing && refresh == RefreshState.Running
+            )
+        }
+    }
+
+    /** Courses are shown whatever the refresh says; without any, the refresh says why. */
+    private fun DashboardUiState.contentFor(courses: List<CourseUiModel>, refresh: RefreshState): DashboardContent {
+        val success = DashboardContent.Success(courses = courses, visibleCourses = visible(courses))
+        if (courses.isNotEmpty()) return success
+        return when (refresh) {
+            RefreshState.Done -> success
+            // An empty list already on screen stays there while it is being refreshed.
+            RefreshState.Running -> if (content is DashboardContent.Success) success else DashboardContent.Loading
+            RefreshState.Offline -> DashboardContent.Error(DataError.Network.toMessageRes())
+            is RefreshState.Failed -> DashboardContent.Error(refresh.error.toMessageRes())
         }
     }
 

@@ -1,5 +1,6 @@
 package it.polimi.webeep.feature.course.presentation
 
+import android.content.Context
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -8,16 +9,24 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import it.polimi.webeep.R
+import it.polimi.webeep.core.common.DataError
+import it.polimi.webeep.core.common.RefreshState
+import it.polimi.webeep.core.ui.util.lastUpdateText
 import it.polimi.webeep.feature.download.domain.model.DownloadSnapshot
 import it.polimi.webeep.feature.download.domain.model.DownloadState
 import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.feature.download.domain.model.DownloadedCopy
 import it.polimi.webeep.util.setAppContent
 import it.polimi.webeep.util.string
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -227,7 +236,71 @@ class CourseDetailScreenTest {
         composeRule.onNodeWithText(string(R.string.course_empty_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.refresh)).performClick()
 
-        assertEquals(listOf<CourseDetailAction>(CourseDetailAction.Retry), actions)
+        assertEquals(listOf<CourseDetailAction>(CourseDetailAction.Refresh), actions)
+    }
+
+    private fun updatedText(updatedAt: Long, offline: Boolean = false) = ApplicationProvider.getApplicationContext<Context>()
+        .lastUpdateText(updatedAt, System.currentTimeMillis(), ZoneId.systemDefault(), offline)
+
+    private fun contentState() = previewCourseState(CourseDetailContent.Content(previewList()))
+
+    @Test
+    fun `the header says when the course was last updated`() {
+        val updatedAt = System.currentTimeMillis()
+
+        show(contentState().copy(lastUpdatedAt = updatedAt))
+
+        composeRule.onNodeWithText(updatedText(updatedAt)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a course cached without a time has no label and offline still says so`() {
+        show(contentState().copy(isOnline = false))
+
+        composeRule.onNodeWithText(string(R.string.offline_cache_message)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `offline the notice gives the time and the label is not repeated`() {
+        val updatedAt = System.currentTimeMillis()
+
+        show(contentState().copy(isOnline = false, lastUpdatedAt = updatedAt))
+
+        composeRule.onNodeWithText(updatedText(updatedAt, offline = true)).assertIsDisplayed()
+        composeRule.onNodeWithText(updatedText(updatedAt)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a failed refresh says why above the contents and offers to retry`() {
+        show(contentState().copy(refresh = RefreshState.Failed(DataError.Network)))
+
+        composeRule.onNodeWithText(string(R.string.refresh_failed, string(R.string.error_data_network))).assertIsDisplayed()
+        composeRule.onNodeWithText("Syllabus").assertExists()
+        composeRule.onNodeWithText(string(R.string.retry)).performClick()
+        assertEquals(listOf<CourseDetailAction>(CourseDetailAction.Refresh), actions)
+    }
+
+    @Test
+    fun `pulling the contents down asks for a refresh`() {
+        show(contentState())
+
+        pullDown()
+
+        assertEquals(listOf<CourseDetailAction>(CourseDetailAction.Refresh), actions)
+    }
+
+    @Test
+    fun `an empty course can be pulled too`() {
+        show(previewCourseState(CourseDetailContent.Empty))
+
+        pullDown()
+
+        assertEquals(listOf<CourseDetailAction>(CourseDetailAction.Refresh), actions)
+    }
+
+    private fun pullDown() {
+        composeRule.onRoot().performTouchInput { swipeDown(startY = height / 4f, endY = bottom) }
+        composeRule.waitForIdle()
     }
 
     @Test

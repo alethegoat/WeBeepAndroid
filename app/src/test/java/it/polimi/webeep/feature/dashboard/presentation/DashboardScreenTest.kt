@@ -1,7 +1,12 @@
 package it.polimi.webeep.feature.dashboard.presentation
 
+import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -9,14 +14,22 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import it.polimi.webeep.R
+import it.polimi.webeep.core.common.DataError
+import it.polimi.webeep.core.common.RefreshState
+import it.polimi.webeep.core.ui.util.lastUpdateText
 import it.polimi.webeep.util.setAppContent
 import it.polimi.webeep.util.string
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -143,6 +156,82 @@ class DashboardScreenTest {
         show(previewContentState(previewCourses))
 
         composeRule.onNodeWithText(string(R.string.offline_cache_message)).assertDoesNotExist()
+    }
+
+    private fun updatedText(updatedAt: Long, offline: Boolean = false) = ApplicationProvider.getApplicationContext<Context>()
+        .lastUpdateText(updatedAt, System.currentTimeMillis(), ZoneId.systemDefault(), offline)
+
+    @Test
+    fun `the header says when the courses were last updated`() {
+        val updatedAt = System.currentTimeMillis()
+
+        show(previewContentState(previewCourses).copy(lastUpdatedAt = updatedAt))
+
+        composeRule.onNodeWithText(updatedText(updatedAt)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `offline the notice gives the time and the label is not repeated`() {
+        val updatedAt = System.currentTimeMillis()
+
+        show(previewContentState(previewCourses, isOnline = false).copy(lastUpdatedAt = updatedAt))
+
+        composeRule.onNodeWithText(updatedText(updatedAt, offline = true))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        composeRule.onNodeWithText(updatedText(updatedAt)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.retry)).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h1200dp")
+    fun `a failed refresh says why above the courses and offers to retry`() {
+        val updatedAt = System.currentTimeMillis()
+        val state = previewContentState(previewCourses)
+            .copy(refresh = RefreshState.Failed(DataError.Server("x")), lastUpdatedAt = updatedAt)
+
+        show(state)
+
+        composeRule.onNodeWithText(string(R.string.refresh_failed, string(R.string.error_data_server))).assertIsDisplayed()
+        composeRule.onNodeWithText(updatedText(updatedAt)).assertIsDisplayed()
+        composeRule.onNodeWithText("Mathematical Analysis 1").assertExists()
+        composeRule.onNodeWithText(string(R.string.retry)).assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf<DashboardAction>(DashboardAction.Refresh), actions)
+    }
+
+    @Test
+    fun `an expired session adds no notice`() {
+        show(previewContentState(previewCourses).copy(refresh = RefreshState.Failed(DataError.Unauthorized)))
+
+        composeRule.onNodeWithText(string(R.string.retry)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `pulling the list down asks for a refresh`() {
+        show(previewContentState(previewCourses))
+
+        composeRule.onRoot().performTouchInput { swipeDown(startY = height / 4f, endY = bottom) }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<DashboardAction>(DashboardAction.Refresh), actions)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h1200dp")
+    fun `the failure notice keeps its button with a font twice as large`() {
+        composeRule.setAppContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                DashboardScreen(
+                    state = previewContentState(previewCourses).copy(refresh = RefreshState.Failed(DataError.Network)),
+                    onAction = { actions += it },
+                    onCourseClick = {},
+                    onSettingsClick = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.refresh_failed, string(R.string.error_data_network))).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.retry)).assertIsDisplayed()
     }
 
     @Test

@@ -4,11 +4,15 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import io.mockk.MockKAnnotations
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import it.polimi.webeep.R
+import it.polimi.webeep.core.common.CachedList
+import it.polimi.webeep.core.common.ConnectivityObserver
 import it.polimi.webeep.core.common.DataError
-import it.polimi.webeep.core.common.Resource
+import it.polimi.webeep.core.common.RefreshState
 import it.polimi.webeep.core.ui.components.GroupPosition
+import it.polimi.webeep.core.ui.util.RefreshProblem
 import it.polimi.webeep.feature.course.domain.CourseRepository
 import it.polimi.webeep.feature.course.domain.GetCourseContentsUseCase
 import it.polimi.webeep.feature.course.domain.model.FileResource
@@ -33,15 +37,18 @@ import it.polimi.webeep.util.MainDispatcherRule
 import it.polimi.webeep.util.fakes.FakeDownloadRepository
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -65,6 +72,11 @@ class CourseDetailViewModelTest {
     lateinit var courseRepository: CourseRepository
 
     private val downloadRepository = FakeDownloadRepository()
+    private val online = MutableStateFlow(true)
+    private val connectivity = object : ConnectivityObserver {
+        override val isOnline: Flow<Boolean> = online
+    }
+    private val lastSync = MutableStateFlow<Long?>(null)
     private lateinit var viewModel: CourseDetailViewModel
     private lateinit var savedStateHandle: SavedStateHandle
 
@@ -104,7 +116,8 @@ class CourseDetailViewModelTest {
         savedStateHandle = SavedStateHandle(mapOf("courseId" to 5))
 
         coEvery { courseRepository.getCourseName(5) } returns "Informatica 1"
-        coEvery { getCourseContentsUseCase(5) } returns flowOf(Resource.Success(sampleSections))
+        every { courseRepository.getLastSync(5) } returns lastSync
+        coEvery { getCourseContentsUseCase(5) } returns flowOf(CachedList(sampleSections, RefreshState.Done))
     }
 
     private fun initViewModel() {
@@ -112,6 +125,7 @@ class CourseDetailViewModelTest {
             getCourseContentsUseCase,
             downloadRepository,
             courseRepository,
+            connectivity,
             savedStateHandle,
             kotlinx.coroutines.test.UnconfinedTestDispatcher(),
             kotlinx.coroutines.test.UnconfinedTestDispatcher()
@@ -142,7 +156,7 @@ class CourseDetailViewModelTest {
 
     @Test
     fun `a course without sections is Empty`() = runTest {
-        coEvery { getCourseContentsUseCase(5) } returns flowOf(Resource.Success(emptyList()))
+        coEvery { getCourseContentsUseCase(5) } returns flowOf(CachedList(emptyList(), RefreshState.Done))
 
         initViewModel()
 
@@ -153,7 +167,7 @@ class CourseDetailViewModelTest {
 
     @Test
     fun `loadContents emits Error on failure and Retry loads again`() = runTest {
-        coEvery { getCourseContentsUseCase(5) } returns flowOf(Resource.Error(DataError.Network))
+        coEvery { getCourseContentsUseCase(5) } returns flowOf(CachedList(emptyList(), RefreshState.Failed(DataError.Network)))
 
         initViewModel()
 
@@ -161,7 +175,7 @@ class CourseDetailViewModelTest {
             val state = awaitState { it.content is CourseDetailContent.Error }
             assertEquals(R.string.error_data_network, (state.content as CourseDetailContent.Error).messageRes)
 
-            coEvery { getCourseContentsUseCase(5) } returns flowOf(Resource.Success(sampleSections))
+            coEvery { getCourseContentsUseCase(5) } returns flowOf(CachedList(sampleSections, RefreshState.Done))
             viewModel.onAction(CourseDetailAction.Retry)
             awaitState { it.content is CourseDetailContent.Content }
         }
@@ -229,16 +243,10 @@ class CourseDetailViewModelTest {
 
     @Test
     fun `module description HTML is cleaned before reaching the UI`() = runTest {
-        coEvery { getCourseContentsUseCase(5) } returns flowOf(
-            Resource.Success(
-                sampleSections.map { section ->
-                    section.copy(
-                        summary = "<p></p>",
-                        modules = section.modules.map { it.copy(description = "<b>Read</b> &amp; sign") }
-                    )
-                }
-            )
-        )
+        val sections = sampleSections.map { section ->
+            section.copy(summary = "<p></p>", modules = section.modules.map { it.copy(description = "<b>Read</b> &amp; sign") })
+        }
+        coEvery { getCourseContentsUseCase(5) } returns flowOf(CachedList(sections, RefreshState.Done))
 
         initViewModel()
 
@@ -360,7 +368,7 @@ class CourseDetailViewModelTest {
     @Test
     fun `a cache refresh keeps the download state`() = runTest {
         val cache = MutableStateFlow(sampleSections)
-        coEvery { getCourseContentsUseCase(5) } returns cache.map { Resource.Success(it) }
+        coEvery { getCourseContentsUseCase(5) } returns cache.map { CachedList(it, RefreshState.Done) }
         initViewModel()
         backgroundScope.launch { viewModel.uiState.collect {} }
         advanceUntilIdle()
@@ -373,6 +381,187 @@ class CourseDetailViewModelTest {
 
         assertEquals("General (synced)", viewModel.uiState.value.header().name)
         assertEquals(DownloadState.Queued, viewModel.uiState.value.downloads.stateOf(firstFile().download))
+    }
+
+    /** One flow per load, so that a test can answer it when it wants. */
+    private val loads = mutableListOf<MutableStateFlow<CachedList<Section>>>()
+
+    private fun TestScope.initWithControlledLoads() {
+        every { getCourseContentsUseCase(5) } answers {
+            MutableStateFlow(CachedList<Section>(emptyList(), RefreshState.Running)).also(loads::add)
+        }
+        initViewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+    }
+
+    private fun TestScope.answer(sections: List<Section>, refresh: RefreshState) {
+        loads.last().value = CachedList(sections, refresh)
+        advanceUntilIdle()
+    }
+
+    private fun content() = viewModel.uiState.value.content
+
+    private fun errorMessage() = (content() as CourseDetailContent.Error).messageRes
+
+    private val failures = listOf(
+        DataError.Network to R.string.error_data_network,
+        DataError.Server("x") to R.string.error_data_server,
+        DataError.Unauthorized to R.string.error_session_expired
+    )
+
+    @Test
+    fun `cached sections are shown whatever the refresh says`() = runTest {
+        initWithControlledLoads()
+        val outcomes = listOf(RefreshState.Running, RefreshState.Done, RefreshState.Offline) +
+            failures.map { RefreshState.Failed(it.first) }
+
+        outcomes.forEach { outcome ->
+            answer(sampleSections, outcome)
+
+            assertTrue(outcome.toString(), content() is CourseDetailContent.Content)
+            assertEquals(outcome, viewModel.uiState.value.refresh)
+        }
+    }
+
+    @Test
+    fun `without sections the refresh decides between loading, empty and error`() = runTest {
+        initWithControlledLoads()
+        assertEquals(CourseDetailContent.Loading, content())
+
+        failures.forEach { (error, message) ->
+            answer(emptyList(), RefreshState.Failed(error))
+            assertEquals(message, errorMessage())
+        }
+        answer(emptyList(), RefreshState.Offline)
+        assertEquals(R.string.error_data_network, errorMessage())
+        answer(emptyList(), RefreshState.Done)
+        assertEquals(CourseDetailContent.Empty, content())
+    }
+
+    @Test
+    fun `a failed refresh of cached sections is said, except for an expired session`() = runTest {
+        initWithControlledLoads()
+
+        answer(sampleSections, RefreshState.Failed(DataError.Server("x")))
+        assertEquals(RefreshProblem.Failed(R.string.error_data_server), viewModel.uiState.value.refreshProblem)
+
+        answer(sampleSections, RefreshState.Failed(DataError.Unauthorized))
+        assertNull(viewModel.uiState.value.refreshProblem)
+    }
+
+    @Test
+    fun `pulling keeps the sections on screen and the indicator ends on every outcome`() = runTest {
+        initWithControlledLoads()
+        answer(sampleSections, RefreshState.Done)
+        assertFalse(viewModel.uiState.value.isRefreshing)
+
+        val outcomes = listOf(RefreshState.Done, RefreshState.Offline) + failures.map { RefreshState.Failed(it.first) }
+        outcomes.forEach { outcome ->
+            viewModel.onAction(CourseDetailAction.Refresh)
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.isRefreshing)
+            assertTrue(content() is CourseDetailContent.Content)
+
+            answer(sampleSections, outcome)
+            assertFalse(outcome.toString(), viewModel.uiState.value.isRefreshing)
+        }
+    }
+
+    @Test
+    fun `an empty course stays on screen while it is refreshed`() = runTest {
+        initWithControlledLoads()
+        answer(emptyList(), RefreshState.Done)
+
+        viewModel.onAction(CourseDetailAction.Refresh)
+        advanceUntilIdle()
+
+        assertEquals(CourseDetailContent.Empty, content())
+        assertTrue(viewModel.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `a refresh during a refresh drops the one in flight`() = runTest {
+        initWithControlledLoads()
+
+        viewModel.onAction(CourseDetailAction.Refresh)
+        advanceUntilIdle()
+
+        assertEquals(2, loads.size)
+        assertEquals(0, loads.first().subscriptionCount.value)
+        loads.first().value = CachedList(sampleSections, RefreshState.Done)
+        advanceUntilIdle()
+        assertEquals(CourseDetailContent.Loading, content())
+        assertTrue(viewModel.uiState.value.isRefreshing)
+    }
+
+    private fun TestScope.reconnect() {
+        online.value = false
+        advanceUntilIdle()
+        online.value = true
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `back online what lacked the network is refreshed once`() = runTest {
+        listOf(RefreshState.Offline, RefreshState.Failed(DataError.Network)).forEach { outcome ->
+            loads.clear()
+            initWithControlledLoads()
+            answer(sampleSections, outcome)
+
+            reconnect()
+
+            assertEquals(outcome.toString(), 2, loads.size)
+            assertTrue(content() is CourseDetailContent.Content)
+            assertFalse(viewModel.uiState.value.isRefreshing)
+            answer(sampleSections, RefreshState.Done)
+            reconnect()
+            assertEquals(2, loads.size)
+        }
+    }
+
+    @Test
+    fun `back online nothing happens after other outcomes`() = runTest {
+        val outcomes = listOf(
+            RefreshState.Running,
+            RefreshState.Done,
+            RefreshState.Failed(DataError.Server("x")),
+            RefreshState.Failed(DataError.Unauthorized)
+        )
+        outcomes.forEach { outcome ->
+            loads.clear()
+            initWithControlledLoads()
+            answer(sampleSections, outcome)
+
+            reconnect()
+
+            assertEquals(outcome.toString(), 1, loads.size)
+        }
+    }
+
+    @Test
+    fun `going offline is said without loading again`() = runTest {
+        initWithControlledLoads()
+        answer(sampleSections, RefreshState.Done)
+
+        online.value = false
+        advanceUntilIdle()
+
+        assertEquals(RefreshProblem.Offline, viewModel.uiState.value.refreshProblem)
+        assertEquals(1, loads.size)
+    }
+
+    @Test
+    fun `the time of the last update follows the repository`() = runTest {
+        initViewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.lastUpdatedAt)
+
+        lastSync.value = 42L
+        advanceUntilIdle()
+
+        assertEquals(42L, viewModel.uiState.value.lastUpdatedAt)
     }
 
     private suspend fun app.cash.turbine.ReceiveTurbine<CourseDetailUiState>.awaitState(

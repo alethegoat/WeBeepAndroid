@@ -269,6 +269,25 @@ class CourseRepositoryImplTest : DaoTestBase() {
     }
 
     @Test
+    fun `a successful fetch records when it happened`() = runTest {
+        assertNull(repository.getLastSync(1).first())
+        val before = System.currentTimeMillis()
+
+        repository.getCourseContents(1)
+
+        assertTrue(repository.getLastSync(1).first()!! in before..System.currentTimeMillis())
+    }
+
+    @Test
+    fun `a failed fetch records nothing`() = runTest {
+        api.failure = IOException("offline")
+
+        repository.getCourseContents(1)
+
+        assertNull(repository.getLastSync(1).first())
+    }
+
+    @Test
     fun `getCourseName returns the stored fullname or null`() = runTest {
         assertEquals("Algebra", repository.getCourseName(1))
         assertNull(repository.getCourseName(99))

@@ -7,14 +7,19 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -26,8 +31,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import it.polimi.webeep.R
 import it.polimi.webeep.core.common.CourseTitle
+import it.polimi.webeep.core.common.DataError
+import it.polimi.webeep.core.common.RefreshState
 import it.polimi.webeep.core.ui.components.EmptyStateView
 import it.polimi.webeep.core.ui.components.StateIllustration
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
@@ -154,26 +162,37 @@ private fun CourseDetailContent(
                         .widthIn(max = MaxContentWidth)
                 )
             }
-            CourseDetailContent.Empty -> EmptyStateView(
-                illustration = StateIllustration.EmptyFolder,
-                title = stringResource(R.string.course_empty_title),
-                subtitle = stringResource(R.string.course_empty_subtitle),
-                actionLabel = stringResource(R.string.refresh),
-                onAction = { onAction(CourseDetailAction.Retry) },
-                modifier = Modifier.padding(innerPadding)
-            )
-            is CourseDetailContent.Content -> CourseContentList(
-                content = content.list,
-                courseTitle = courseTitle,
-                searchQuery = state.searchQuery,
-                downloads = state.downloads,
-                lazyListState = lazyListState,
-                contentPadding = PaddingValues(
-                    top = innerPadding.calculateTopPadding() + WeBeepSpacing.xs,
-                    bottom = innerPadding.calculateBottomPadding() + WeBeepSpacing.lg
-                ),
-                onAction = onAction
-            )
+            CourseDetailContent.Empty, is CourseDetailContent.Content -> RefreshableContents(
+                isRefreshing = state.isRefreshing,
+                topPadding = innerPadding.calculateTopPadding(),
+                onRefresh = { onAction(CourseDetailAction.Refresh) }
+            ) {
+                if (content is CourseDetailContent.Content) {
+                    CourseContentList(
+                        content = content.list,
+                        courseTitle = courseTitle,
+                        searchQuery = state.searchQuery,
+                        downloads = state.downloads,
+                        refreshProblem = state.refreshProblem,
+                        lastUpdatedAt = state.lastUpdatedAt,
+                        lazyListState = lazyListState,
+                        contentPadding = PaddingValues(
+                            top = innerPadding.calculateTopPadding() + WeBeepSpacing.xs,
+                            bottom = innerPadding.calculateBottomPadding() + WeBeepSpacing.lg
+                        ),
+                        onAction = onAction
+                    )
+                } else {
+                    EmptyStateView(
+                        illustration = StateIllustration.EmptyFolder,
+                        title = stringResource(R.string.course_empty_title),
+                        subtitle = stringResource(R.string.course_empty_subtitle),
+                        actionLabel = stringResource(R.string.refresh),
+                        onAction = { onAction(CourseDetailAction.Refresh) },
+                        modifier = Modifier.padding(innerPadding)
+                    )
+                }
+            }
             is CourseDetailContent.Error -> EmptyStateView(
                 illustration = errorIllustrationFor(content.messageRes),
                 title = stringResource(R.string.sync_error_title),
@@ -184,6 +203,35 @@ private fun CourseDetailContent(
             )
         }
     }
+}
+
+/** Pull-to-refresh with the indicator coming out from under the top bar, which the list scrolls behind. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RefreshableContents(
+    isRefreshing: Boolean,
+    topPadding: Dp,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val pullState = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        state = pullState,
+        modifier = modifier.fillMaxSize(),
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullState,
+                isRefreshing = isRefreshing,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topPadding)
+            )
+        },
+        content = content
+    )
 }
 
 @Composable
@@ -223,6 +271,15 @@ private fun CourseDetailScreenPreviewEmpty() {
 @Composable
 private fun CourseDetailScreenPreviewError() {
     PreviewScreen(previewCourseState(CourseDetailContent.Error(R.string.error_data_unknown)))
+}
+
+@Preview(name = "Refresh failed with cache")
+@Composable
+private fun CourseDetailScreenPreviewRefreshFailed() {
+    PreviewScreen(
+        previewCourseState(CourseDetailContent.Content(previewList()))
+            .copy(refresh = RefreshState.Failed(DataError.Network), lastUpdatedAt = 0L)
+    )
 }
 
 @Preview(name = "Offline")

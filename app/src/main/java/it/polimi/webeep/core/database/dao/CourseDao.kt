@@ -17,6 +17,10 @@ interface CourseDao {
     @Query("SELECT * FROM courses ORDER BY fullname ASC")
     fun getAllCourses(): Flow<List<CourseEntity>>
 
+    /** The newest sync time among the cached courses, which are all written together; `null` without courses. */
+    @Query("SELECT MAX(lastSyncTimestamp) FROM courses")
+    fun getLastSyncTimestamp(): Flow<Long?>
+
     /** Inserts a new course; returns -1 and leaves the row untouched if the id already exists. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCourse(course: CourseEntity): Long

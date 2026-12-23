@@ -2,6 +2,7 @@ package it.polimi.webeep.feature.course.presentation.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,10 +24,12 @@ import it.polimi.webeep.core.ui.components.EmptyStateView
 import it.polimi.webeep.core.ui.components.GroupPosition
 import it.polimi.webeep.core.ui.components.GroupedListGap
 import it.polimi.webeep.core.ui.components.GroupedListSectionGap
+import it.polimi.webeep.core.ui.components.RefreshStatus
 import it.polimi.webeep.core.ui.components.StateIllustration
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.util.LocalReduceMotion
+import it.polimi.webeep.core.ui.util.RefreshProblem
 import it.polimi.webeep.feature.course.presentation.BulkAction
 import it.polimi.webeep.feature.course.presentation.CourseDetailAction
 import it.polimi.webeep.feature.course.presentation.CourseListContent
@@ -48,6 +51,8 @@ internal fun CourseContentList(
     courseTitle: CourseTitle,
     searchQuery: String,
     downloads: DownloadSnapshot,
+    refreshProblem: RefreshProblem?,
+    lastUpdatedAt: Long?,
     lazyListState: LazyListState,
     contentPadding: PaddingValues,
     onAction: (CourseDetailAction) -> Unit,
@@ -67,12 +72,21 @@ internal fun CourseContentList(
             verticalArrangement = Arrangement.spacedBy(GroupedListGap)
         ) {
             item(key = "course_header", contentType = "course_header") {
-                CourseHeader(
-                    title = courseTitle,
+                // One item, so that there is no extra gap when there is nothing to say about the refresh.
+                Column(
                     modifier = Modifier
                         .padding(horizontal = WeBeepSpacing.md)
                         .padding(top = WeBeepSpacing.xs)
-                )
+                ) {
+                    CourseHeader(title = courseTitle)
+                    RefreshStatus(
+                        problem = refreshProblem,
+                        lastUpdatedAt = lastUpdatedAt,
+                        hasContent = true,
+                        onRetry = { onAction(CourseDetailAction.Refresh) },
+                        modifier = Modifier.padding(top = WeBeepSpacing.xxs)
+                    )
+                }
             }
             item(key = "course_search", contentType = "course_search") {
                 CourseSearchBar(query = searchQuery, onQueryChange = onSearchQueryChange)

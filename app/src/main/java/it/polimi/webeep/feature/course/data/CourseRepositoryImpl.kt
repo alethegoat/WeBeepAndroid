@@ -46,7 +46,8 @@ class CourseRepositoryImpl @Inject constructor(
             courseId,
             mapped.sectionEntities,
             mapped.moduleEntities,
-            mapped.contentEntities
+            mapped.contentEntities,
+            syncedAt = System.currentTimeMillis()
         )
         mapped.sections
     }
@@ -54,6 +55,8 @@ class CourseRepositoryImpl @Inject constructor(
     override fun getCachedCourseContents(courseId: Int): Flow<List<Section>> = contentDao.getSectionsByCourse(courseId)
         .map { sections -> sections.map { it.toDomain() } }
         .flowOn(defaultDispatcher)
+
+    override fun getLastSync(courseId: Int): Flow<Long?> = contentDao.getLastSyncedAt(courseId)
 
     override suspend fun getCourseName(courseId: Int): String? = courseDao.getCourseById(courseId)?.fullname
 }

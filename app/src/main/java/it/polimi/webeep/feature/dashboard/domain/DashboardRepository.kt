@@ -10,6 +10,9 @@ interface DashboardRepository {
     /** Cached courses, re-emitted when the cache changes; empty before the first sync. */
     fun getCoursesFromCache(): Flow<List<Course>>
 
+    /** When the cached list was fetched from Moodle, in epoch milliseconds; `null` while nothing is cached. */
+    fun getLastSync(): Flow<Long?>
+
     /** Fetches the enrolled courses and replaces the cached list. Looks up and stores the user id when it is not known yet. */
     suspend fun syncCourses(): Resource<List<Course>>
 
