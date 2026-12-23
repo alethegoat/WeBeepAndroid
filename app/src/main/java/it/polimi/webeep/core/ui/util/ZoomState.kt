@@ -2,6 +2,7 @@ package it.polimi.webeep.core.ui.util
 
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
+import androidx.compose.foundation.MutatorMutex
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -25,6 +26,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import it.polimi.webeep.core.ui.theme.WeBeepMotion
 
+/** The scales the zoom buttons stop at. */
+private val ZoomSteps = listOf(1f, 1.5f, 2f, 3f, 5f)
+
+/** Scales closer than this are the same step. */
+private const val STEP_TOLERANCE = 0.01f
+
 /**
  * Pinch / pan / double-tap zoom shared by the image and PDF viewers. Zoom is
  * anchored to the gesture centroid, so the point under the fingers stays put.
@@ -41,8 +48,26 @@ class ZoomState(private val maxScale: Float = 5f) {
         internal set
 
     private var containerSize = IntSize.Zero
+    private val animations = MutatorMutex()
 
-    val isZoomed: Boolean get() = scale > 1.01f
+    /** Where the running animation ends, so that a second tap on a zoom button goes a step further. */
+    private var animationTarget: Float? = null
+
+    val isZoomed: Boolean get() = scale > 1f + STEP_TOLERANCE
+
+    val canZoomIn: Boolean get() = scale < maxScale - STEP_TOLERANCE
+
+    /** The next step above the current scale, or above the one being reached. */
+    fun stepIn(): Float {
+        val from = animationTarget ?: scale
+        return ZoomSteps.firstOrNull { it > from + STEP_TOLERANCE }?.coerceAtMost(maxScale) ?: maxScale
+    }
+
+    /** The next step below the current scale, or below the one being reached. */
+    fun stepOut(): Float {
+        val from = animationTarget ?: scale
+        return ZoomSteps.lastOrNull { it < from - STEP_TOLERANCE && it <= maxScale } ?: 1f
+    }
 
     internal fun onSizeChanged(size: IntSize) {
         containerSize = size
@@ -69,16 +94,24 @@ class ZoomState(private val maxScale: Float = 5f) {
         animateTo(target, focus, spec)
     }
 
-    /** Animates to [targetScale] (clamped to `1..maxScale`) keeping [focus] under the same screen point. */
-    suspend fun animateTo(targetScale: Float, focus: Offset, spec: AnimationSpec<Float> = WeBeepMotion.smooth()) {
+    /**
+     * Animates to [targetScale] (clamped to `1..maxScale`) keeping [focus] under the same screen point.
+     * A new call takes over from a running one.
+     */
+    suspend fun animateTo(targetScale: Float, focus: Offset, spec: AnimationSpec<Float> = WeBeepMotion.smooth()) = animations.mutate {
         val startScale = scale
         val startOffset = offset
         val fromCenter = focus - center()
         val endScale = targetScale.coerceIn(1f, maxScale)
         val endOffset = clamp(fromCenter - (fromCenter - startOffset) * (endScale / startScale), endScale)
-        animate(0f, 1f, animationSpec = spec) { progress, _ ->
-            scale = startScale + (endScale - startScale) * progress
-            offset = startOffset + (endOffset - startOffset) * progress
+        animationTarget = endScale
+        try {
+            animate(0f, 1f, animationSpec = spec) { progress, _ ->
+                scale = startScale + (endScale - startScale) * progress
+                offset = startOffset + (endOffset - startOffset) * progress
+            }
+        } finally {
+            animationTarget = null
         }
     }
 
@@ -88,7 +121,8 @@ class ZoomState(private val maxScale: Float = 5f) {
         offset = Offset.Zero
     }
 
-    private fun center() = Offset(containerSize.width / 2f, containerSize.height / 2f)
+    /** The middle of the viewport, the focus of zooming without fingers. */
+    internal fun center() = Offset(containerSize.width / 2f, containerSize.height / 2f)
 
     private fun clamp(value: Offset, forScale: Float): Offset {
         val maxX = containerSize.width * (forScale - 1f) / 2f

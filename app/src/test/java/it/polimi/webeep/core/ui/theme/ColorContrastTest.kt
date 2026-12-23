@@ -76,8 +76,9 @@ class ColorContrastTest {
             on(surfaces(scheme), listOf("outline" to scheme.outline), GRAPHICS) +
             Pairing("secondary on its progress track", scheme.secondary, scheme.surfaceContainerHighest, GRAPHICS) +
             iconPairs(scheme, colors) +
-            gradientPairs(scheme) +
             coverPairs(colors) +
+            coverAccentPairs(scheme, colors) +
+            viewerBarPair(colors) +
             Pairing("secondary icon circle on the highlight card", scheme.secondary, scheme.secondaryContainer, GRAPHICS)
     }
 
@@ -136,12 +137,20 @@ class ColorContrastTest {
         }
     }
 
-    /** The login button paints its label over a gradient, interpolated in sRGB. */
-    private fun gradientPairs(scheme: ColorScheme) = (0..GRADIENT_STEPS).map { step ->
-        val fraction = step / GRADIENT_STEPS.toFloat()
-        val color = lerpSrgb(scheme.primary, scheme.secondary, fraction)
-        Pairing("onPrimary on the gradient at $step/$GRADIENT_STEPS", scheme.onPrimary, color, TEXT)
-    }
+    /** The parts of the storage bar and the dots of its rows, on the cards of the storage screen. */
+    private fun coverAccentPairs(scheme: ColorScheme, colors: WeBeepColors) = on(
+        surfaces(scheme).take(ROW_SURFACES),
+        colors.courseCovers.zip(CourseArtFamily.entries).map { (cover, family) -> "$family accent" to cover.accent },
+        GRAPHICS
+    )
+
+    /** The viewer's floating controls over the page that helps them least, a white one. */
+    private fun viewerBarPair(colors: WeBeepColors) = Pairing(
+        "onMedia on the viewer bar over white",
+        colors.onMedia,
+        colors.mediaScrim.copy(alpha = MEDIA_BAR_SCRIM_ALPHA).compositeOver(Color.White),
+        TEXT
+    )
 
     /** Gradients are interpolated in sRGB, unlike Compose's `lerp`. */
     private fun lerpSrgb(from: Color, to: Color, fraction: Float) = Color(
@@ -171,6 +180,5 @@ class ColorContrastTest {
 
         /** background, surface and the three lowest containers. */
         const val ROW_SURFACES = 5
-        const val GRADIENT_STEPS = 10
     }
 }

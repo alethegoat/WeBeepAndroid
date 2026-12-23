@@ -162,6 +162,9 @@ internal val MediaScrim = Color(0xFF000000)
 internal val OnMedia = Color(0xFFFFFFFF)
 internal val GlassHighlight = Color(0xFFFFFFFF)
 
+/** Opacity of [MediaScrim] behind the viewer's floating controls: [OnMedia] stays readable over a white page. */
+internal const val MEDIA_BAR_SCRIM_ALPHA = 0.75f
+
 // ── aurora glows ──────────────────────────────────────────────────────
 internal val AuroraPrimaryLight = Color(0xFF8BB6FF)
 internal val AuroraPrimaryDark = Color(0xFF1B6FD6)

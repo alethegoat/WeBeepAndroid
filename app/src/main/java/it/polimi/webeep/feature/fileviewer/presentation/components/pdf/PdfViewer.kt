@@ -39,7 +39,8 @@ fun PdfViewer(
     contentPadding: PaddingValues = PaddingValues(),
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     onToggleFullScreen: () -> Unit = {},
-    onZoomedChange: (Boolean) -> Unit = {}
+    onZoomedChange: (Boolean) -> Unit = {},
+    chromeVisible: Boolean = true
 ) {
     // HD pages never exceed the screen width, and pages never grow past MaxPageWidth
     // (tablets), so neither does their HD render.
@@ -83,7 +84,8 @@ fun PdfViewer(
             onToggleFullScreen = onToggleFullScreen,
             onZoomedChange = onZoomedChange,
             contentPadding = contentPadding,
-            modifier = modifier
+            modifier = modifier,
+            chromeVisible = chromeVisible
         )
     }
 }
