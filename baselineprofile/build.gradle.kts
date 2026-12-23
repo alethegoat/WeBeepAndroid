@@ -72,6 +72,9 @@ ktlint {
 }
 
 dependencies {
+    // The shared detekt configuration names its rules.
+    detektPlugins(libs.detekt.compose.rules)
+
     implementation(libs.androidx.test.ext.junit)
     implementation(libs.uiautomator)
     implementation(libs.benchmark.macro.junit4)

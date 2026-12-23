@@ -16,6 +16,7 @@ import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 private const val COURSE_COUNT = 30
 private const val SECTION_COUNT = 8
 private const val FILES_PER_FOLDER = 3
+private const val MODULE_ID_STEP = 10
 private const val FILE_SIZE = 204_800L
 
 // Invented: the names only have to look like the real ones, so that they are parsed and drawn the same way.
@@ -56,7 +57,7 @@ private fun file(courseId: Int, name: String): FileUiModel {
 }
 
 private fun sections(courseId: Int) = List(SECTION_COUNT) { index ->
-    val base = index * 10
+    val base = index * MODULE_ID_STEP
     SectionUiModel(
         id = index + 1,
         name = "Week ${index + 1}",
