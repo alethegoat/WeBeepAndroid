@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import it.polimi.webeep.R
 import it.polimi.webeep.core.ui.theme.WeBeepSpacing
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
+import it.polimi.webeep.feature.auth.presentation.LoginUiState
 
 /** The login card never stretches past this, even on tablets. */
 private val LoginCardMaxWidth = 480.dp
@@ -28,14 +30,21 @@ private const val ENTRANCE_FROM_Y = 40f
 
 /** Glass card with the SSO button, plus the "unofficial app" disclaimer under it. */
 @Composable
-fun LoginPanel(visible: Boolean, isLoading: Boolean, onLoginClick: () -> Unit, modifier: Modifier = Modifier) {
+fun LoginPanel(
+    visible: Boolean,
+    state: LoginUiState,
+    onLoginClick: () -> Unit,
+    onOpenInBrowserClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier = modifier.widthIn(max = LoginCardMaxWidth),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         LoginCard(
-            isLoading = isLoading,
+            state = state,
             onLoginClick = onLoginClick,
+            onOpenInBrowserClick = onOpenInBrowserClick,
             modifier = Modifier.loginEntrance(visible = visible, fromY = ENTRANCE_FROM_Y)
         )
 
@@ -52,7 +61,7 @@ fun LoginPanel(visible: Boolean, isLoading: Boolean, onLoginClick: () -> Unit, m
 }
 
 @Composable
-private fun LoginCard(isLoading: Boolean, onLoginClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun LoginCard(state: LoginUiState, onLoginClick: () -> Unit, onOpenInBrowserClick: () -> Unit, modifier: Modifier = Modifier) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val cardShape = MaterialTheme.shapes.extraLarge
     Column(
@@ -84,6 +93,11 @@ private fun LoginCard(isLoading: Boolean, onLoginClick: () -> Unit, modifier: Mo
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(bottom = WeBeepSpacing.lg)
         )
-        SsoLoginButton(isLoading = isLoading, onClick = onLoginClick)
+        SsoLoginButton(isLoading = state is LoginUiState.Loading, onClick = onLoginClick)
+        if (state is LoginUiState.Idle && state.offerBrowser) {
+            TextButton(onClick = onOpenInBrowserClick, modifier = Modifier.padding(top = WeBeepSpacing.sm)) {
+                Text(text = stringResource(R.string.login_open_in_browser), textAlign = TextAlign.Center)
+            }
+        }
     }
 }

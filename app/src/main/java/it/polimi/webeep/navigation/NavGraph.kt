@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.NavHost
 import it.polimi.webeep.core.datastore.SessionState
 import it.polimi.webeep.core.ui.util.LocalNavSharedTransitionScope
@@ -61,49 +62,58 @@ fun NavGraph(startLoggedIn: Boolean, modifier: Modifier = Modifier, navigator: A
                     transitions.exit(initialState.destination, targetState.destination, pop = true)
                 }
             ) {
-                loginDestination(onLoggedIn = navController::navigateToDashboard)
-                dashboardDestination(
-                    onOpenCourse = navigator::openCourse,
-                    onOpenNews = { navController.navigate(CourseNews) },
-                    onOpenDeadlines = { navController.navigate(Deadlines) },
-                    onOpenSearch = { query -> navController.navigate(Search(query)) },
-                    onOpenSettings = { navController.navigate(Settings) },
-                    panes = { entry, courses ->
-                        val courseId by remember(entry) { entry.savedStateHandle.courseInPane() }.collectAsStateWithLifecycle()
-                        CoursePanes(
-                            layout = currentPaneLayout(),
-                            courseId = courseId,
-                            onCourseClose = entry.savedStateHandle::closeCourseInPane,
-                            course = { onBack -> coursePaneDestination(onOpenViewer = { navController.navigate(it) }, onBack = onBack) },
-                            courses = courses
-                        )
-                    }
-                )
-                newsDestination(
-                    onOpenCourse = navigator::openCourse,
-                    onOpenViewer = { navController.navigate(it) },
-                    onBack = navController::navigateUp
-                )
-                deadlinesDestination(onBack = navController::navigateUp)
-                searchDestination(
-                    onOpenCourse = navigator::openCourse,
-                    onOpenViewer = { navController.navigate(it) },
-                    onBack = navController::navigateUp
-                )
-                settingsDestination(
-                    onBack = navController::navigateUp,
-                    onLoggedOut = navController::navigateToLogin,
-                    onOpenStorage = { navController.navigate(Storage) }
-                )
-                storageDestination(onBack = navController::navigateUp)
-                courseDestination(
-                    onOpenViewer = { navController.navigate(it) },
-                    onBack = navController::navigateUp
-                )
-                fileViewerDestination(onBack = navController::navigateUp)
+                appDestinations(navigator)
             }
         }
     }
+}
+
+/**
+ * Every destination of the app. None declares a deep link: the activity is exported, so one would let any app open that
+ * screen with its own arguments. A test builds the graph from this to check it.
+ */
+internal fun NavGraphBuilder.appDestinations(navigator: AppNavigator) {
+    val navController = navigator.controller
+    loginDestination(onLoggedIn = navController::navigateToDashboard)
+    dashboardDestination(
+        onOpenCourse = navigator::openCourse,
+        onOpenNews = { navController.navigate(CourseNews) },
+        onOpenDeadlines = { navController.navigate(Deadlines) },
+        onOpenSearch = { query -> navController.navigate(Search(query)) },
+        onOpenSettings = { navController.navigate(Settings) },
+        panes = { entry, courses ->
+            val courseId by remember(entry) { entry.savedStateHandle.courseInPane() }.collectAsStateWithLifecycle()
+            CoursePanes(
+                layout = currentPaneLayout(),
+                courseId = courseId,
+                onCourseClose = entry.savedStateHandle::closeCourseInPane,
+                course = { onBack -> coursePaneDestination(onOpenViewer = { navController.navigate(it) }, onBack = onBack) },
+                courses = courses
+            )
+        }
+    )
+    newsDestination(
+        onOpenCourse = navigator::openCourse,
+        onOpenViewer = { navController.navigate(it) },
+        onBack = navController::navigateUp
+    )
+    deadlinesDestination(onBack = navController::navigateUp)
+    searchDestination(
+        onOpenCourse = navigator::openCourse,
+        onOpenViewer = { navController.navigate(it) },
+        onBack = navController::navigateUp
+    )
+    settingsDestination(
+        onBack = navController::navigateUp,
+        onLoggedOut = navController::navigateToLogin,
+        onOpenStorage = { navController.navigate(Storage) }
+    )
+    storageDestination(onBack = navController::navigateUp)
+    courseDestination(
+        onOpenViewer = { navController.navigate(it) },
+        onBack = navController::navigateUp
+    )
+    fileViewerDestination(onBack = navController::navigateUp)
 }
 
 /**

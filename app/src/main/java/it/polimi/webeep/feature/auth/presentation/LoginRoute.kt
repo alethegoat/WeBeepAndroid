@@ -1,6 +1,8 @@
 package it.polimi.webeep.feature.auth.presentation
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.browser.auth.AuthTabIntent
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,11 +25,16 @@ fun LoginRoute(onLoggedIn: () -> Unit, modifier: Modifier = Modifier, viewModel:
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val retryLabel = stringResource(R.string.retry)
+    // Registered whatever will be opened: after a recreation, the result of the tab must find its receiver.
+    val authTabContract = remember { AuthTabIntent.AuthenticateUserResultContract() }
+    val authTabLauncher = rememberLauncherForActivityResult(authTabContract) { result ->
+        viewModel.onAction(LoginAction.SignInTabClosed(result.redirectOrNull()))
+    }
 
     ObserveEffects(viewModel.effects) { effect ->
         when (effect) {
             LoginEffect.LoggedIn -> onLoggedIn()
-            is LoginEffect.OpenSso -> if (!SsoBrowser.open(context, effect.url)) {
+            is LoginEffect.OpenSso -> if (!SsoBrowser.open(context, effect.url, authTabLauncher.takeIf { effect.allowAuthTab })) {
                 showErrorSnackbar(
                     snackbarHostState = snackbarHostState,
                     message = resources.getString(R.string.error_login_no_browser),
@@ -49,6 +56,7 @@ fun LoginRoute(onLoggedIn: () -> Unit, modifier: Modifier = Modifier, viewModel:
         state = state,
         snackbarHostState = snackbarHostState,
         onLoginClick = { viewModel.onAction(LoginAction.StartSso) },
+        onOpenInBrowserClick = { viewModel.onAction(LoginAction.StartSsoInBrowser) },
         modifier = modifier
     )
 }

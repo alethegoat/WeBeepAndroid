@@ -55,7 +55,7 @@ After changing the start of the app, the dashboard or the course screen, regener
 
 The debug build installs as `io.github.alethegoat.webeep.debug`, shown as "WeBeep Debug", beside the released app. A debug build from before this change has the release's id: uninstall it to install a release.
 
-Both apps answer the `moodlemobile://` scheme that the sign-in uses, so with both installed Android asks which one to open at the end of the login: choose the one you started from.
+Both apps answer the `moodlemobile://` scheme that the sign-in uses. Where the browser has Auth Tab the answer goes back to the app that opened the page; otherwise, with both installed, Android asks which one to open at the end of the login: choose the one you started from.
 
 ## Dependencies and the Gradle wrapper
 

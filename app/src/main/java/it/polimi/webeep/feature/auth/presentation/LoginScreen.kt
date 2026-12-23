@@ -67,9 +67,14 @@ private fun rememberLoginEntrance(): LoginEntrance {
  * is too short for it and stays centered otherwise.
  */
 @Composable
-fun LoginScreen(state: LoginUiState, snackbarHostState: SnackbarHostState, onLoginClick: () -> Unit, modifier: Modifier = Modifier) {
+fun LoginScreen(
+    state: LoginUiState,
+    snackbarHostState: SnackbarHostState,
+    onLoginClick: () -> Unit,
+    onOpenInBrowserClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val entrance = rememberLoginEntrance()
-    val isLoading = state is LoginUiState.Loading
 
     AuroraBackground(modifier = modifier, animated = true) {
         Scaffold(
@@ -89,8 +94,9 @@ fun LoginScreen(state: LoginUiState, snackbarHostState: SnackbarHostState, onLog
                 Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     LoginContent(
                         entrance = entrance,
-                        isLoading = isLoading,
+                        state = state,
                         onLoginClick = onLoginClick,
+                        onOpenInBrowserClick = onOpenInBrowserClick,
                         modifier = contentModifier
                     )
                 }
@@ -100,7 +106,13 @@ fun LoginScreen(state: LoginUiState, snackbarHostState: SnackbarHostState, onLog
 }
 
 @Composable
-private fun LoginContent(entrance: LoginEntrance, isLoading: Boolean, onLoginClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun LoginContent(
+    entrance: LoginEntrance,
+    state: LoginUiState,
+    onLoginClick: () -> Unit,
+    onOpenInBrowserClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     if (currentWindowSize().isWideLandscape) {
         Row(
             modifier = modifier,
@@ -110,8 +122,9 @@ private fun LoginContent(entrance: LoginEntrance, isLoading: Boolean, onLoginCli
             BrandHeader(visible = entrance.logoVisible, modifier = Modifier.weight(1f, fill = false))
             LoginPanel(
                 visible = entrance.cardVisible,
-                isLoading = isLoading,
+                state = state,
                 onLoginClick = onLoginClick,
+                onOpenInBrowserClick = onOpenInBrowserClick,
                 modifier = Modifier.weight(1f, fill = false)
             )
         }
@@ -123,7 +136,12 @@ private fun LoginContent(entrance: LoginEntrance, isLoading: Boolean, onLoginCli
         ) {
             BrandHeader(visible = entrance.logoVisible)
             Spacer(modifier = Modifier.height(WeBeepSpacing.xl))
-            LoginPanel(visible = entrance.cardVisible, isLoading = isLoading, onLoginClick = onLoginClick)
+            LoginPanel(
+                visible = entrance.cardVisible,
+                state = state,
+                onLoginClick = onLoginClick,
+                onOpenInBrowserClick = onOpenInBrowserClick
+            )
         }
     }
 }
@@ -134,7 +152,8 @@ private fun PreviewScreen(state: LoginUiState) {
         LoginScreen(
             state = state,
             snackbarHostState = remember { SnackbarHostState() },
-            onLoginClick = {}
+            onLoginClick = {},
+            onOpenInBrowserClick = {}
         )
     }
 }
@@ -142,7 +161,13 @@ private fun PreviewScreen(state: LoginUiState) {
 @Preview(name = "Idle")
 @Composable
 private fun LoginScreenPreviewIdle() {
-    PreviewScreen(LoginUiState.Idle)
+    PreviewScreen(LoginUiState.Idle())
+}
+
+@Preview(name = "Tab closed")
+@Composable
+private fun LoginScreenPreviewOfferBrowser() {
+    PreviewScreen(LoginUiState.Idle(offerBrowser = true))
 }
 
 @Preview(name = "Loading")

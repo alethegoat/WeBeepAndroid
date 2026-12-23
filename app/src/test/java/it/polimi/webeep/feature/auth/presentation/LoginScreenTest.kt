@@ -1,6 +1,9 @@
 package it.polimi.webeep.feature.auth.presentation
 
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -42,6 +45,7 @@ class LoginScreenTest {
     val composeRule = createComposeRule()
 
     private var loginClicks = 0
+    private var browserClicks = 0
     private val snackbarHostState = SnackbarHostState()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -52,13 +56,18 @@ class LoginScreenTest {
 
     private fun show(state: LoginUiState) {
         composeRule.setAppContent {
-            LoginScreen(state = state, snackbarHostState = snackbarHostState, onLoginClick = { loginClicks++ })
+            LoginScreen(
+                state = state,
+                snackbarHostState = snackbarHostState,
+                onLoginClick = { loginClicks++ },
+                onOpenInBrowserClick = { browserClicks++ }
+            )
         }
     }
 
     @Test
     fun `idle shows the SSO button and the subtitle`() {
-        show(LoginUiState.Idle)
+        show(LoginUiState.Idle())
 
         composeRule.onNodeWithText(string(R.string.login_sso_button)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.login_subtitle)).assertIsDisplayed()
@@ -67,7 +76,7 @@ class LoginScreenTest {
 
     @Test
     fun `clicking the SSO button calls onLoginClick`() {
-        show(LoginUiState.Idle)
+        show(LoginUiState.Idle())
 
         composeRule.onNodeWithText(string(R.string.login_sso_button)).performClick()
 
@@ -83,6 +92,28 @@ class LoginScreenTest {
     }
 
     @Test
+    fun `the browser is offered only after a tab closed without an answer`() {
+        var state by mutableStateOf<LoginUiState>(LoginUiState.Idle())
+        composeRule.setAppContent {
+            LoginScreen(
+                state = state,
+                snackbarHostState = snackbarHostState,
+                onLoginClick = {},
+                onOpenInBrowserClick = { browserClicks++ }
+            )
+        }
+        val offer = composeRule.onNodeWithText(string(R.string.login_open_in_browser))
+        offer.assertDoesNotExist()
+
+        state = LoginUiState.Idle(offerBrowser = true)
+        offer.performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, browserClicks)
+
+        state = LoginUiState.Loading
+        offer.assertDoesNotExist()
+    }
+
+    @Test
     fun `while loading the button says so, is disabled and takes no press`() {
         show(LoginUiState.Loading)
 
@@ -95,7 +126,7 @@ class LoginScreenTest {
 
     @Test
     fun `the app name is a heading and the logo is not read out`() {
-        show(LoginUiState.Idle)
+        show(LoginUiState.Idle())
 
         composeRule.onNodeWithText(string(R.string.app_name)).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithContentDescription(string(R.string.app_name)).assertDoesNotExist()
@@ -113,10 +144,15 @@ class LoginScreenTest {
 
     private fun assertReadableAtTwiceTheFontSize() {
         composeRule.setAppContentAtFontScale(2f) {
-            LoginScreen(state = LoginUiState.Idle, snackbarHostState = snackbarHostState, onLoginClick = {})
+            LoginScreen(
+                state = LoginUiState.Idle(offerBrowser = true),
+                snackbarHostState = snackbarHostState,
+                onLoginClick = {},
+                onOpenInBrowserClick = {}
+            )
         }
 
-        listOf(R.string.app_name, R.string.login_sso_button).forEach { text ->
+        listOf(R.string.app_name, R.string.login_sso_button, R.string.login_open_in_browser).forEach { text ->
             val node = composeRule.onNodeWithText(string(text), useUnmergedTree = true)
             node.performScrollTo().assertIsDisplayed()
             node.assertTextNotCut()
@@ -125,7 +161,7 @@ class LoginScreenTest {
 
     @Test
     fun `a message shown through the host appears with its retry action`() {
-        show(LoginUiState.Idle)
+        show(LoginUiState.Idle())
 
         composeRule.runOnUiThread {
             scope.launch { showErrorSnackbar(snackbarHostState, message = "Token non valido", actionLabel = "Riprova") }

@@ -49,7 +49,7 @@ WeBeep Android is a native application designed to make it easier for Politecnic
 - **In-app viewers**: PDF (`PdfRenderer`), video/audio (Media3), images, and code, plus open-with for other types. PDFs and images have a floating bar to zoom and, in PDFs, to go to a page.
 - **Search**: Find files, folders, links and activities of every course by name, also offline, without minding accents or the order of the words. You can also filter the courses on the dashboard and the materials inside a course.
 - **Tablets and foldables**: On a wide window the course list and the open course are side by side, and never under the hinge. Rotating or folding keeps the course open.
-- **Polimi SSO**: Login via Chrome Custom Tabs using the official Politecnico authentication system. The access token is stored encrypted (Tink AES-256-GCM, key wrapped by Android Keystore).
+- **Polimi SSO**: Login on the official Politecnico page in your browser: in an Auth Tab where the browser has it, so that no other app can receive the answer, otherwise in a Custom Tab. The access token is stored encrypted (Tink AES-256-GCM, key wrapped by Android Keystore).
 - **Bilingual Support**: Fully localized in English and Italian, including a per-app language setting.
 - **Modern UI**: Jetpack Compose and Material 3, with dark mode and optional dynamic color.
 
@@ -145,7 +145,7 @@ WeBeep Android è un'app nativa che semplifica l'accesso ai corsi di WeBeep per 
 - **Viewer in-app**: PDF (`PdfRenderer`), video/audio (Media3), immagini e codice; il resto si apre con un'app esterna. PDF e immagini hanno una barra flottante per lo zoom e, nei PDF, per andare a una pagina.
 - **Ricerca**: Trova per nome file, cartelle, link e attività di tutti i corsi, anche offline, senza badare agli accenti o all'ordine delle parole. Puoi anche filtrare i corsi in dashboard e i materiali dentro un corso.
 - **Tablet e pieghevoli**: In una finestra larga l'elenco e il corso aperto stanno affiancati, mai sotto la cerniera. Se ruoti o pieghi il dispositivo il corso resta aperto.
-- **Login ufficiale**: SSO Politecnico via Chrome Custom Tabs. Il token di accesso è salvato cifrato (Tink AES-256-GCM, chiave protetta da Android Keystore).
+- **Login ufficiale**: SSO Politecnico sulla pagina ufficiale, nel browser: in un Auth Tab dove il browser lo offre, così nessun'altra app può ricevere la risposta, altrimenti in una Custom Tab. Il token di accesso è salvato cifrato (Tink AES-256-GCM, chiave protetta da Android Keystore).
 - **Multilingua**: Italiano e inglese, anche come lingua dell'app.
 - **Interfaccia**: Jetpack Compose e Material 3, con Dark Mode e colori dinamici opzionali.
 

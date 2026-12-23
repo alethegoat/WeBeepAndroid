@@ -43,6 +43,7 @@
     <string name="login_subtitle">Log in to view your courses</string>
     <string name="login_sso_button">Login with SSO</string>
     <string name="login_loading">Signing in</string>
+    <string name="login_open_in_browser">Trouble signing in? Open in the browser</string>
     <string name="course_content_title">Course Content</string>
     <string name="cd_back">Go back</string>
     <string name="course_empty_title">Empty Course</string>

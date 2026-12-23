@@ -17,7 +17,7 @@ Only the latest release receives security fixes.
 In scope:
 
 - Token handling (storage, logging, exposure in URLs, routes or intents)
-- The SSO callback (`webeepandroid://` and `moodlemobile://` deep links)
+- The SSO callback (the Auth Tab result, and the `webeepandroid://` and `moodlemobile://` deep links)
 - Local storage (secure store, Room, downloads, caches, backups)
 - Network behavior (TLS, interceptors, redirects)
 
