@@ -4,12 +4,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -18,10 +20,13 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import it.polimi.webeep.R
 import it.polimi.webeep.feature.fileviewer.presentation.components.BarPageButton
 import it.polimi.webeep.util.assertTextNotCut
@@ -133,6 +138,25 @@ class PdfPagesTest {
         zoomOut().assertIsNotEnabled()
         zoomIn().assertIsEnabled()
         assertEquals(listOf(false, true, false), zoomed)
+    }
+
+    @Test
+    fun `while zoomed the page number follows what is on screen`() {
+        show(20)
+        repeat(4) {
+            zoomIn().performClick()
+            rule.waitForIdle()
+        }
+
+        // Starts above the bar. Most of this drag only moves the zoomed viewport, the list itself scrolls for a small part of it.
+        repeat(4) {
+            rule.onRoot().performTouchInput {
+                swipe(start = Offset(centerX, height * 0.75f), end = Offset(centerX, height * 0.1f), durationMillis = 2_000)
+            }
+            rule.waitForIdle()
+        }
+
+        rule.onNodeWithText("2 / 20").assertIsDisplayed()
     }
 
     @Test
