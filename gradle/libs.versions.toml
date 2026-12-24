@@ -3,6 +3,7 @@ agp = "9.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.14"
 composeBom = "2026.09.00"
+composeMaterial3 = "1.5.0"
 hilt = "2.61"
 okhttp = "5.5.1"
 room = "2.8.5"
@@ -58,7 +59,8 @@ compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling
 compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+# Ahead of the BOM: the first BOM with 1.5 also brings Compose 1.13, which needs compileSdk 37.1.
+compose-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "composeMaterial3" }
 compose-material3-adaptive = { group = "androidx.compose.material3.adaptive", name = "adaptive" }
 compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
 

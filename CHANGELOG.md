@@ -54,6 +54,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - What could not be refreshed for lack of a connection is refreshed when it returns.
 - File rows show the type, size and date of each file, and links that open in the browser are marked and name their site.
 - File sizes use the decimal separator of the device's language.
+- Material 3 is updated to 1.5; the app looks the same.
 
 ### Fixed
 

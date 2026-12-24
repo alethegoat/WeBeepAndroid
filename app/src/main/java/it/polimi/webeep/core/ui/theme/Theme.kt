@@ -4,7 +4,9 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -162,8 +164,10 @@ fun WeBeepTheme(
         LocalReduceMotion provides reduceMotion,
         LocalWeBeepColors provides colors
     ) {
-        MaterialTheme(
+        MaterialExpressiveTheme(
             colorScheme = colorScheme,
+            // The expressive scheme overshoots; the app moves without bounces, like WeBeepMotion.
+            motionScheme = MotionScheme.standard(),
             typography = WeBeepTypography,
             shapes = WeBeepShapes,
             content = content
