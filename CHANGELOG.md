@@ -4,6 +4,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-24
+
+What's new and deadlines of all your courses in one place, search everywhere, favourites, a layout for tablets and a new look. Courses and downloads stay with you offline, also when the session expires.
+
+It installs over 1.2.0 and keeps the sign-in, the courses, the downloads and the settings.
+
 ### Added
 
 - On tablets and unfolded foldables the course list and the open course are side by side.
@@ -187,7 +193,8 @@ First tagged version.
 
 - Background sync and notification channel are initialized at startup.
 
-[Unreleased]: https://github.com/alethegoat/WeBeepAndroid/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/alethegoat/WeBeepAndroid/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/alethegoat/WeBeepAndroid/compare/v1.2.0...v2.0.0
 [1.2.0]: https://github.com/alethegoat/WeBeepAndroid/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/alethegoat/WeBeepAndroid/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/alethegoat/WeBeepAndroid/compare/v1.0.0...v1.0.1

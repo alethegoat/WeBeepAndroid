@@ -12,7 +12,7 @@ body:
     attributes:
       label: App version
       description: In Android's Settings > Apps > WeBeep, at the bottom, or the GitHub release you installed.
-      placeholder: "1.2.0"
+      placeholder: "2.0.0"
     validations:
       required: true
   - type: input
