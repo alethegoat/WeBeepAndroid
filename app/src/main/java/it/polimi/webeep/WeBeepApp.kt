@@ -30,6 +30,7 @@ import it.polimi.webeep.core.ui.components.LoadingIndicator
 import it.polimi.webeep.core.ui.components.SessionExpiredHost
 import it.polimi.webeep.core.ui.theme.InterFamily
 import it.polimi.webeep.core.ui.theme.OutfitFamily
+import it.polimi.webeep.core.ui.theme.SystemBarIcons
 import it.polimi.webeep.core.ui.theme.WeBeepTheme
 import it.polimi.webeep.feature.settings.domain.model.ThemePreference
 import it.polimi.webeep.navigation.AppNavigator
@@ -96,6 +97,7 @@ internal fun WeBeepApp(
         ThemePreference.DARK -> true
     }
 
+    SystemBarIcons(darkTheme = isDarkTheme)
     WeBeepTheme(
         darkTheme = isDarkTheme,
         dynamicColor = theme.dynamicColor

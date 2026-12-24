@@ -64,6 +64,7 @@ It installs over 1.2.0 and keeps the sign-in, the courses, the downloads and the
 
 ### Fixed
 
+- The clock and the icons at the top stay readable when the app and the phone use different themes.
 - Subsections are shown where the teacher put them.
 - A download interrupted by closing the app or losing the connection is no longer lost.
 - The logo and the card of the sign-in screen are no longer cut while they come in.
