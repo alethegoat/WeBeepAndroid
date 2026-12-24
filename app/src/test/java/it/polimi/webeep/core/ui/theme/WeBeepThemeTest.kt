@@ -4,6 +4,7 @@ import android.app.UiModeManager
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.assertEquals
@@ -22,11 +23,13 @@ class WeBeepThemeTest {
 
     private lateinit var scheme: ColorScheme
     private lateinit var colors: WeBeepColors
+    private lateinit var motion: MotionScheme
 
     private fun show(darkTheme: Boolean, highContrast: Boolean? = null, dynamicColor: Boolean = false) = compose.setContent {
         val probe = @Composable {
             scheme = MaterialTheme.colorScheme
             colors = WeBeepTheme.colors
+            motion = MaterialTheme.motionScheme
         }
         if (highContrast == null) {
             WeBeepTheme(darkTheme = darkTheme, dynamicColor = dynamicColor, content = probe)
@@ -38,6 +41,13 @@ class WeBeepThemeTest {
     private fun setSystemContrast(contrast: Float) {
         compose.runOnUiThread { shadowOf(compose.activity.getSystemService(UiModeManager::class.java)).setContrast(contrast) }
         compose.waitForIdle()
+    }
+
+    @Test
+    fun `components move without bounces`() {
+        show(darkTheme = false)
+
+        compose.runOnIdle { assertEquals(MotionScheme.standard(), motion) }
     }
 
     @Test

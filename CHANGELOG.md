@@ -4,6 +4,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-24
+
+What's new and deadlines of all your courses in one place, search everywhere, favourites, a layout for tablets and a new look. Courses and downloads stay with you offline, also when the session expires.
+
+It installs over 1.2.0 and keeps the sign-in, the courses, the downloads and the settings.
+
 ### Added
 
 - On tablets and unfolded foldables the course list and the open course are side by side.
@@ -54,9 +60,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - What could not be refreshed for lack of a connection is refreshed when it returns.
 - File rows show the type, size and date of each file, and links that open in the browser are marked and name their site.
 - File sizes use the decimal separator of the device's language.
+- Material 3 is updated to 1.5; the app looks the same.
 
 ### Fixed
 
+- The clock and the icons at the top stay readable when the app and the phone use different themes.
 - Subsections are shown where the teacher put them.
 - A download interrupted by closing the app or losing the connection is no longer lost.
 - The logo and the card of the sign-in screen are no longer cut while they come in.
@@ -186,7 +194,8 @@ First tagged version.
 
 - Background sync and notification channel are initialized at startup.
 
-[Unreleased]: https://github.com/alethegoat/WeBeepAndroid/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/alethegoat/WeBeepAndroid/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/alethegoat/WeBeepAndroid/compare/v1.2.0...v2.0.0
 [1.2.0]: https://github.com/alethegoat/WeBeepAndroid/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/alethegoat/WeBeepAndroid/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/alethegoat/WeBeepAndroid/compare/v1.0.0...v1.0.1
