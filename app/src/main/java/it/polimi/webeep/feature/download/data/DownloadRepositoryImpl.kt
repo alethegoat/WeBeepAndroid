@@ -44,7 +44,7 @@ class DownloadRepositoryImpl internal constructor(
     @Inject
     constructor(@ApplicationContext context: Context, storage: DownloadStorage) : this(storage, { WorkManager.getInstance(context) })
 
-    /** Without it, files still being enqueued would start after the user has stopped them all. */
+    /** Without it, files still being enqueued would start after the user has stopped them all, or has logged out. */
     private val bulkMutex = Mutex()
 
     private val workManager: WorkManager
@@ -105,10 +105,13 @@ class DownloadRepositoryImpl internal constructor(
     override suspend fun currentCopy(file: DownloadableFile): File? = runCatchingCancellable { storage.currentCopyOf(file) }.getOrNull()
 
     override suspend fun clearAll() {
-        runCatchingCancellable { workManager.cancelAllWorkByTag(TAG).await() }
-        storage.clear()
-        // Finished and cancelled work keeps its input, which names the previous user's files, for a day otherwise.
-        runCatchingCancellable { workManager.pruneWork().await() }
+        // Under the lock, or the rest of a folder still being enqueued would be downloaded for the next user.
+        bulkMutex.withLock {
+            runCatchingCancellable { workManager.cancelAllWorkByTag(TAG).await() }
+            storage.clear()
+            // Finished and cancelled work keeps its input, which names the previous user's files, for a day otherwise.
+            runCatchingCancellable { workManager.pruneWork().await() }
+        }
     }
 
     private fun activeStates(infos: List<WorkInfo>): Map<String, DownloadState> {

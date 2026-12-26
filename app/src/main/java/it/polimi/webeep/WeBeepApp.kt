@@ -47,8 +47,7 @@ import kotlinx.coroutines.flow.StateFlow
  * App root: applies the theme, waits for the secure session store to open (behind the splash screen, or showing a spinner
  * if that takes too long) to pick login or dashboard as the start, offers to sign in again when the session expired and
  * navigates back to login when it is lost. Draws nothing until [themeSettings] has a value, and tells [splashGate] what
- * is ready. [startAtLogin] asks for the login screen (see [startsAtDashboard]); [onNavigatorReady] hands the navigator to the
- * activity for deep links.
+ * is ready. [onNavigatorReady] hands the navigator to the activity for deep links.
  */
 @Composable
 internal fun WeBeepApp(
@@ -56,7 +55,6 @@ internal fun WeBeepApp(
     themeSettings: StateFlow<ThemeSettings?>,
     splashGate: SplashGate,
     sessionExpiryHandler: SessionExpiryHandler,
-    startAtLogin: Boolean,
     modifier: Modifier = Modifier,
     onNavigatorReady: (AppNavigator) -> Unit = {}
 ) {
@@ -76,13 +74,15 @@ internal fun WeBeepApp(
         val state = tokenProvider.sessionState.value
         sessionEndedWhileAway = sessionEndedWhileAway(restoredStartLoggedIn = startLoggedIn, state = state)
         if (startLoggedIn == null) {
-            startLoggedIn = startsAtDashboard(state, startAtLogin)
+            startLoggedIn = startsAtDashboard(state)
         }
         storeReady = true
         if (loaded) {
+            // A store that cannot be read, such as after a Keystore failure, also loads as logged out. Its data is erased too:
+            // nobody can tell any more whose it was, and the next user must not find it.
             sessionExpiryHandler.wipeStaleDataIfLoggedOut()
         } else {
-            // Logged out only because nothing could be read: the data may well have an owner, so it stays.
+            // Not the unreadable store above, but a failure nobody expected: it says nothing about the data, so it stays.
             splashGate.onLoadFailed()
         }
     }
@@ -167,10 +167,10 @@ internal fun sessionEndedWhileAway(restoredStartLoggedIn: Boolean?, state: Sessi
 
 /**
  * Whether the dashboard is the first screen. An expired session always starts there, even with a login to complete:
- * its cached content must stay reachable below the login screen in case that login fails.
+ * its cached content must stay reachable below the login screen in case that login fails. So does an active one, which has
+ * no login to complete: the link that claims so may come from any page or app.
  */
-internal fun startsAtDashboard(state: SessionState, startAtLogin: Boolean): Boolean =
-    state == SessionState.EXPIRED || (state == SessionState.ACTIVE && !startAtLogin)
+internal fun startsAtDashboard(state: SessionState): Boolean = state != SessionState.LOGGED_OUT
 
 /** The banner belongs to the screens that show cached content or the account: never over login or the file viewer. */
 internal fun showsSessionExpiredBanner(state: SessionState, destination: NavDestination?): Boolean = state == SessionState.EXPIRED &&

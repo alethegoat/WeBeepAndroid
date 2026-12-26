@@ -136,7 +136,11 @@ internal fun NavController.navigateToLoginOnTop() {
 
 /** Shows the login screen to complete an SSO callback. With an expired session a failed login must lead back to the cached content. */
 internal fun NavController.navigateToLoginFor(state: SessionState) {
-    if (state == SessionState.EXPIRED) navigateToLoginOnTop() else navigateToLogin()
+    when (state) {
+        SessionState.ACTIVE -> Unit
+        SessionState.EXPIRED -> navigateToLoginOnTop()
+        SessionState.LOGGED_OUT -> navigateToLogin()
+    }
 }
 
 /** Replaces the login screen with the dashboard, so back never returns to it. */

@@ -4,7 +4,9 @@ import app.cash.turbine.test
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -168,5 +170,16 @@ class CourseDaoTest : DaoTestBase() {
 
         assertEquals(listOf(20L, 20L), dao.getCoursesOnce().map { it.lastSyncTimestamp })
         assertEquals(20L, dao.getLastSyncTimestamp().first())
+    }
+
+    @Test
+    fun `a list nobody wants any more leaves the stored one alone`() = runTest {
+        dao.replaceAllCourses(listOf(course(1)))
+
+        assertFalse(dao.replaceAllCoursesIf(listOf(course(2))) { false })
+        assertEquals(listOf(1), dao.getAllCourseIds())
+
+        assertTrue(dao.replaceAllCoursesIf(listOf(course(2))) { true })
+        assertEquals(listOf(2), dao.getAllCourseIds())
     }
 }

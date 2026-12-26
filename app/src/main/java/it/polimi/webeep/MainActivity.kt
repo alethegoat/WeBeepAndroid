@@ -64,7 +64,6 @@ class MainActivity : AppCompatActivity() {
             consumeSsoDeepLink(intent)
             checkNotificationIntent(intent)
         }
-        val startAtLogin = ssoCallbackRelay.hasPending
 
         setContent {
             WeBeepApp(
@@ -72,7 +71,6 @@ class MainActivity : AppCompatActivity() {
                 themeSettings = startViewModel.themeSettings,
                 splashGate = splashGate,
                 sessionExpiryHandler = sessionExpiryHandler,
-                startAtLogin = startAtLogin,
                 onNavigatorReady = { ready ->
                     navigator = ready
                     if (ssoCallbackRelay.hasPending) {
@@ -130,6 +128,8 @@ class MainActivity : AppCompatActivity() {
         if (data.scheme !in LoginUseCase.CALLBACK_SCHEMES) return false
         val token = SsoCallbackParser.extractToken(data.toString())
         intent.data = null
+        // Nobody is signing in: any page or app can open this link, and it must not take the user to the login screen.
+        if (tokenProvider.sessionState.value == SessionState.ACTIVE) return false
         return token != null && ssoCallbackRelay.offer(token)
     }
 

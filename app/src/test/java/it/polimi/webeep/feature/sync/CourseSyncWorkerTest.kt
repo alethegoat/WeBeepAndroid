@@ -339,6 +339,25 @@ class CourseSyncWorkerTest {
     }
 
     @Test
+    fun `a run stopped by another user signing in leaves nothing behind`() = runTest {
+        val state = FakeSyncStateRepository()
+        givenTwoCourses()
+        sessionState.value = SessionState.EXPIRED
+        coEvery { courseRepository.getCourseContents(COURSE_ID) } returns Resource.Success(contents(file("a.pdf", time = 100)))
+        coEvery { courseRepository.getCourseContents(OTHER_COURSE_ID) } coAnswers { awaitCancellation() }
+        val run = launch { worker(state = state, notifications = FakeSyncNotifications()).doWork() }
+        runCurrent()
+
+        // AuthRepositoryImpl.saveAuthData for user B: wipe, then the new session. LOGGED_OUT is never passed through.
+        state.clear()
+        sessionState.value = SessionState.ACTIVE
+        run.cancelAndJoin()
+
+        assertEquals(SyncState(), state.state)
+        assertTrue(news.recorded.isEmpty())
+    }
+
+    @Test
     fun `two runs that overlap work one after the other`() = runTest {
         val state = FakeSyncStateRepository()
         state.state = SyncState(

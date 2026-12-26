@@ -1,6 +1,7 @@
 package it.polimi.webeep.core.storage
 
 import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -45,6 +46,14 @@ class LocalFileStoreTest {
         assertNull(store.containedFile("../evil.pdf"))
         assertNull(store.containedFile("../../evil.pdf"))
         assertNull(store.containedFile("../store-sibling/x"))
+    }
+
+    @Test
+    fun `containedFile rejects a link that leads out of the directory`() {
+        val store = store()
+        Files.createSymbolicLink(File(directory, "link.pdf").toPath(), tmp.newFile("outside.db").toPath())
+
+        assertNull(store.containedFile("link.pdf"))
     }
 
     @Test

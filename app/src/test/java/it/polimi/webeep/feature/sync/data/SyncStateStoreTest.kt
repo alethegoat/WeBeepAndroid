@@ -93,6 +93,15 @@ class SyncStateStoreTest {
     }
 
     @Test
+    fun `every clear is counted, also without a file`() = runTest {
+        val store = store(File(tempFolder.root, SyncStateStore.FILE_NAME))
+
+        repeat(2) { store.clear() }
+
+        assertEquals(2, store.clearCount)
+    }
+
+    @Test
     fun `clear also removes the temporary file of earlier versions`() = runTest {
         val file = File(tempFolder.root, SyncStateStore.FILE_NAME).apply { writeText(EARLIER_VERSION_FILE) }
         val leftover = File(tempFolder.root, "${SyncStateStore.FILE_NAME}.tmp").apply { writeText("{") }

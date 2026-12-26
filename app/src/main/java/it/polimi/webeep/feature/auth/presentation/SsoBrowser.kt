@@ -109,13 +109,10 @@ object SsoBrowser {
         false
     }
 
+    // Never just any app with a Custom Tabs service: whoever shows the page sees the credentials and receives the token.
     private fun resolveCustomTabsPackage(context: Context): String? {
         val pm = context.packageManager
-        CHROME_PACKAGES.firstOrNull { isInstalled(pm, it) && supportsCustomTabs(pm, it) }?.let { return it }
-
-        val serviceIntent = Intent(CustomTabsService.ACTION_CUSTOM_TABS_CONNECTION)
-        val resolved = pm.queryIntentServices(serviceIntent, PackageManager.MATCH_DEFAULT_ONLY)
-        return resolved.firstOrNull()?.serviceInfo?.packageName
+        return CHROME_PACKAGES.firstOrNull { isInstalled(pm, it) && supportsCustomTabs(pm, it) }
     }
 
     private fun isInstalled(pm: PackageManager, packageName: String): Boolean = try {

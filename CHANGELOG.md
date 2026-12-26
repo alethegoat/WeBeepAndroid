@@ -4,6 +4,18 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Security
+
+- The sign-in page opens only in Chrome or in the default browser, never in another app that merely offers Custom Tabs.
+- Tokens are removed from saved links however they are written: in any case, escaped, in the fragment or inside the address of a redirect.
+
+### Fixed
+
+- Logging out while a folder is being queued for download no longer leaves the rest of it to be downloaded later.
+- A background check interrupted by another user signing in no longer leaves the previous user's courses and files in its records.
+- A course list that arrives during a logout is no longer saved after the local data has been erased.
+- A sign-in link opened from a page or another app while you are signed in no longer takes you to the login screen.
+
 ## [2.0.0] - 2026-12-24
 
 What's new and deadlines of all your courses in one place, search everywhere, favourites, a layout for tablets and a new look. Courses and downloads stay with you offline, also when the session expires.

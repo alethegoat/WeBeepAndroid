@@ -19,6 +19,7 @@ import it.polimi.webeep.feature.download.domain.model.DownloadableFile
 import it.polimi.webeep.feature.download.domain.model.StoredFile
 import it.polimi.webeep.util.fakes.FakeTokenProvider
 import java.io.File
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -178,6 +179,25 @@ class DownloadRepositoryImplTest {
     }
 
     @Test
+    fun `a wipe while many are being enqueued leaves nothing in the queue`() {
+        var calls = 0
+        var wipe: Thread? = null
+        lateinit var repository: DownloadRepositoryImpl
+        repository = DownloadRepositoryImpl(storage) {
+            if (++calls == 3) {
+                // The third file is on its way. The wipe either ends now, too early, or waits for the others.
+                wipe = thread { runBlocking { repository.clearAll() } }.apply { join(RACE_MS) }
+            }
+            workManager
+        }
+
+        runBlocking { repository.enqueueAll((1..6).map { resourceFile(id = it) }) }
+        wipe!!.join()
+
+        assertTrue(works().isEmpty())
+    }
+
+    @Test
     fun `stored files follow saves and deletions`() = runBlocking {
         repository.storedFiles.test {
             assertEquals(emptyList<StoredFile>(), awaitItem())
@@ -219,5 +239,6 @@ class DownloadRepositoryImplTest {
 
     private companion object {
         const val TIMEOUT_MS = 10_000L
+        const val RACE_MS = 500L
     }
 }

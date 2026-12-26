@@ -9,6 +9,9 @@ interface SyncStateRepository {
     /** Emits again whenever the background sync completes a check. */
     val lastCheckAt: Flow<Long?>
 
+    /** How many times [clear] ran in this process: a run that sees it change is working for a user who is gone. */
+    val clearCount: Int
+
     /** The stored state. */
     suspend fun read(): SyncState
 
