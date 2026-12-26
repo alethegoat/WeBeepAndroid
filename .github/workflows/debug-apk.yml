@@ -6,22 +6,25 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: debug-apk
   cancel-in-progress: true
 
+# Two jobs, so that the build, with its plugins and dependencies, never runs with the right to write to the repository.
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Only the publishing step needs the token.
           persist-credentials: false
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Set up JDK 17
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -36,11 +39,32 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleDebug --no-daemon
 
+      - name: Hand the APK to the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 1
+          # A second attempt of the same run replaces the file of the first.
+          overwrite: true
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read # download the APK of the build job
+      contents: write # replace the pre-release and its tag
+    steps:
       - name: Publish as the debug-latest pre-release
         env:
           GH_TOKEN: ${{ github.token }}
+          # There is no checkout here to tell gh the repository.
+          GH_REPO: ${{ github.repository }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk WeBeep-debug.apk
+          gh run download "$GITHUB_RUN_ID" --name debug-apk
+          mv app-debug.apk WeBeep-debug.apk
           gh release delete debug-latest --yes --cleanup-tag || true
           gh release create debug-latest WeBeep-debug.apk \
             --prerelease \

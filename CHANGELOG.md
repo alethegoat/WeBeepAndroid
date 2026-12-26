@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Security
+
+- Releases and debug builds are published by a job of their own, so the build and its plugins never hold the right to publish or to sign the proof of origin. A release signed with any certificate other than the project's is refused.
+
 ## [2.0.0] - 2026-12-24
 
 What's new and deadlines of all your courses in one place, search everywhere, favourites, a layout for tablets and a new look. Courses and downloads stay with you offline, also when the session expires.
