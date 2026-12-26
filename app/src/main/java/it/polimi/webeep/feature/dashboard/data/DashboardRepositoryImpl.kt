@@ -96,9 +96,10 @@ class DashboardRepositoryImpl @Inject constructor(
         }
 
         val written = cacheLock.withLock {
-            // A logout or user switch while waiting for the answer must not repopulate the cache.
-            if (tokenProvider.getToken() != token) throw MissingTokenException()
-            entities.map { it.withChangeSince(askedAt) }.also { courseDao.replaceAllCourses(it) }
+            entities.map { it.withChangeSince(askedAt) }.also { courses ->
+                // A logout or user switch while waiting for the answer must not repopulate the cache.
+                if (!courseDao.replaceAllCoursesIf(courses) { tokenProvider.getToken() == token }) throw MissingTokenException()
+            }
         }
 
         written.map { it.toDomain() }

@@ -35,17 +35,10 @@ class WeBeepAppTest {
     }
 
     @Test
-    fun `an expired session starts at the dashboard even with a login to complete`() {
-        assertTrue(startsAtDashboard(SessionState.EXPIRED, startAtLogin = true))
-        assertTrue(startsAtDashboard(SessionState.EXPIRED, startAtLogin = false))
-    }
-
-    @Test
-    fun `other sessions start at the dashboard only when active and with no login to complete`() {
-        assertTrue(startsAtDashboard(SessionState.ACTIVE, startAtLogin = false))
-        assertFalse(startsAtDashboard(SessionState.ACTIVE, startAtLogin = true))
-        assertFalse(startsAtDashboard(SessionState.LOGGED_OUT, startAtLogin = false))
-        assertFalse(startsAtDashboard(SessionState.LOGGED_OUT, startAtLogin = true))
+    fun `only a missing session starts at the login screen`() {
+        assertTrue(startsAtDashboard(SessionState.ACTIVE))
+        assertTrue(startsAtDashboard(SessionState.EXPIRED))
+        assertFalse(startsAtDashboard(SessionState.LOGGED_OUT))
     }
 
     @Test

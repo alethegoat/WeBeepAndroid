@@ -37,6 +37,10 @@ class SyncStateStore internal constructor(private val fileProvider: () -> File, 
     private val json = Json { ignoreUnknownKeys = true }
     private val version = MutableStateFlow(0)
 
+    @Volatile
+    override var clearCount = 0
+        private set
+
     override val lastCheckAt: Flow<Long?> = version
         .map { read().lastCheckAt }
         .distinctUntilChanged()
@@ -58,6 +62,7 @@ class SyncStateStore internal constructor(private val fileProvider: () -> File, 
 
     override suspend fun clear() {
         mutex.withLock {
+            clearCount++
             withContext(ioDispatcher) {
                 val file = fileProvider()
                 AtomicFile(file).delete()

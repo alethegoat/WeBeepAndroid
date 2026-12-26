@@ -97,6 +97,31 @@ class SsoBrowserTest {
         assertEquals("com.android.chrome", launcher.launched!!.`package`)
     }
 
+    // Robolectric resolves a web link to the first package by name, which plays the default browser in these two.
+    @Test
+    fun `an app that only offers Custom Tabs never takes the page from the default browser`() {
+        context.installBrowser("org.example.browser")
+        context.installBrowser("zz.other.app", defaultCategory = true)
+        val launcher = FakeLauncher()
+
+        SsoBrowser.open(context, url, launcher)
+        SsoBrowser.open(context, url)
+
+        assertEquals("org.example.browser", launcher.launched!!.`package`)
+        assertNull("Left to the system, which knows the default browser", started()!!.`package`)
+    }
+
+    @Test
+    fun `nor from a Chrome whose service has no default category`() {
+        context.installBrowser("com.android.chrome")
+        context.installBrowser("zz.other.app", defaultCategory = true)
+        val launcher = FakeLauncher()
+
+        SsoBrowser.open(context, url, launcher)
+
+        assertEquals("com.android.chrome", launcher.launched!!.`package`)
+    }
+
     @Test
     fun `a browser that does not declare Auth Tab gets a Custom Tab`() {
         context.installBrowser("org.example.browser", authTab = false)

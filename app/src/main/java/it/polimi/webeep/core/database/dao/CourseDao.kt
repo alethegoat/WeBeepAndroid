@@ -70,6 +70,19 @@ interface CourseDao {
         courses.maxOfOrNull { it.lastSyncTimestamp }?.let { updateLastSyncTimestamp(it) }
     }
 
+    /**
+     * [replaceAllCourses] if [isStillWanted], asked inside the transaction: a logout forgets the session first and empties the
+     * tables next, so an answer that arrives in between is either refused here or wiped with the rest.
+     *
+     * @return whether the list was replaced.
+     */
+    @Transaction
+    suspend fun replaceAllCoursesIf(courses: List<CourseEntity>, isStillWanted: suspend () -> Boolean): Boolean {
+        if (!isStillWanted()) return false
+        replaceAllCourses(courses)
+        return true
+    }
+
     /** Marks or unmarks a course as a favourite, leaving the rest of its row alone. */
     @Query("UPDATE courses SET isFavourite = :favourite WHERE id = :courseId")
     suspend fun setFavourite(courseId: Int, favourite: Boolean)

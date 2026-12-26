@@ -148,7 +148,7 @@ class DashboardRepositoryTest {
         coEvery { tokenProvider.getToken() } returns "mock_token"
         coEvery { tokenProvider.getUserId() } returns 12345
         coEvery { apiService.getEnrolledCourses(userId = 12345) } returns sampleCourseDtos
-        coEvery { courseDao.replaceAllCourses(any()) } returns Unit
+        coEvery { courseDao.replaceAllCoursesIf(any(), any()) } returns true
 
         val result = repository.syncCourses()
 
@@ -157,7 +157,7 @@ class DashboardRepositoryTest {
         assertEquals(1, courses.size)
         assertEquals("Intro to CS", courses.first().fullname)
 
-        coVerify(exactly = 1) { courseDao.replaceAllCourses(any()) }
+        coVerify(exactly = 1) { courseDao.replaceAllCoursesIf(any(), any()) }
     }
 
     @Test
@@ -168,7 +168,7 @@ class DashboardRepositoryTest {
         coEvery { tokenProvider.getUserId() } returns 12345
         coEvery { apiService.getEnrolledCourses(userId = 12345) } returns
             sampleCourseDtos.map { it.copy(shortname = name, fullname = name, displayname = name, summary = name) }
-        coEvery { courseDao.replaceAllCourses(capture(stored)) } returns Unit
+        coEvery { courseDao.replaceAllCoursesIf(capture(stored), any()) } returns true
         language = "en"
 
         repository.syncCourses()
@@ -184,7 +184,7 @@ class DashboardRepositoryTest {
         coEvery { apiService.getSiteInfo(wsToken = "mock_token") } returns sampleSiteInfo
         coEvery { tokenProvider.updateUserId("mock_token", 12345) } returns Unit
         coEvery { apiService.getEnrolledCourses(userId = 12345) } returns sampleCourseDtos
-        coEvery { courseDao.replaceAllCourses(any()) } returns Unit
+        coEvery { courseDao.replaceAllCoursesIf(any(), any()) } returns true
 
         val result = repository.syncCourses()
 
@@ -200,7 +200,7 @@ class DashboardRepositoryTest {
         coEvery { apiService.getSiteInfo(wsToken = "mock_token") } returns sampleSiteInfo
         coEvery { tokenProvider.updateUserId("mock_token", 12345) } returns Unit
         coEvery { apiService.getEnrolledCourses(userId = 12345) } returns sampleCourseDtos
-        coEvery { courseDao.replaceAllCourses(any()) } returns Unit
+        coEvery { courseDao.replaceAllCoursesIf(any(), any()) } returns true
 
         val result = repository.syncCourses()
 
@@ -230,12 +230,12 @@ class DashboardRepositoryTest {
             coEvery { tokenProvider.getToken() } returnsMany listOf("mock_token", later)
             coEvery { tokenProvider.getUserId() } returns 12345
             coEvery { apiService.getEnrolledCourses(userId = 12345) } returns sampleCourseDtos
+            coEvery { courseDao.replaceAllCoursesIf(any(), any()) } coAnswers { secondArg<suspend () -> Boolean>().invoke() }
 
             val result = repository.syncCourses()
 
             assertTrue((result as Resource.Error).throwable is MissingTokenException)
         }
-        coVerify(exactly = 0) { courseDao.replaceAllCourses(any()) }
     }
 
     @Test

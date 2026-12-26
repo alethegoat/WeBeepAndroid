@@ -107,6 +107,7 @@ class CourseSyncWorker @AssistedInject constructor(
 
     // Unexpected failures bubble up to doWork, which turns them into a retry.
     private suspend fun syncAllCourses(): Result {
+        val clearsAtStart = syncState.clearCount
         // Changes found by a run that was stopped before notifying.
         notifications.deliverPending()
 
@@ -133,7 +134,7 @@ class CourseSyncWorker @AssistedInject constructor(
             checkCourses(courses, tally)
         } finally {
             // A stopped run keeps what it already fetched.
-            withContext(NonCancellable) { recordRun(courses, tally) }
+            withContext(NonCancellable) { recordRun(courses, tally, clearsAtStart) }
         }
         notifications.deliverPending()
         updateDeadlines()
@@ -195,7 +196,7 @@ class CourseSyncWorker @AssistedInject constructor(
      * The news come first: a run killed between the two finds the same changes again, and recording them twice is harmless.
      * The other way round they would be lost, because the new snapshots hide them.
      */
-    private suspend fun recordRun(courses: List<Course>, tally: Tally) {
+    private suspend fun recordRun(courses: List<Course>, tally: Tally, clearsAtStart: Int) {
         val fetched = tally.fetched.toList()
         val enrolledIds = courses.map { it.id }.toSet()
         val checkedAt = System.currentTimeMillis()
@@ -206,10 +207,9 @@ class CourseSyncWorker @AssistedInject constructor(
         val changes = fetched.map { course ->
             CourseChanges(course.id, course.name, FileChangeDetector.detect(known[course.id] ?: course.fallback, course.snapshot))
         }
-        recordNews(changes, checkedAt)
+        if (!isDataGone(clearsAtStart)) recordNews(changes, checkedAt)
         syncState.update { state ->
-            // Logging out stops this run, which still gets here: what it fetched must not come back after the wipe.
-            if (tokenProvider.sessionState.value == SessionState.LOGGED_OUT) return@update state to Unit
+            if (isDataGone(clearsAtStart)) return@update state to Unit
 
             state.copy(
                 snapshots = (state.snapshots + fetched.associate { it.id to it.snapshot }).filterKeys { it in enrolledIds },
@@ -219,9 +219,13 @@ class CourseSyncWorker @AssistedInject constructor(
         }
     }
 
+    // A logout, or another user signing in, stops this run, which still records: what it fetched must not come back after the
+    // wipe. The session alone does not tell, because a user switch never goes through LOGGED_OUT.
+    private fun isDataGone(clearsAtStart: Int): Boolean =
+        tokenProvider.sessionState.value == SessionState.LOGGED_OUT || syncState.clearCount != clearsAtStart
+
     // The list of the news must not cost the notifications: if it cannot be written, these still go out.
     private suspend fun recordNews(changes: List<CourseChanges>, checkedAt: Long) {
-        if (tokenProvider.sessionState.value == SessionState.LOGGED_OUT) return
         val outcome = resourceOf { courseNews.record(changes, checkedAt) }
         if (outcome is Resource.Error) Log.e(TAG, "News not recorded type=${outcome.throwable?.let { it::class.simpleName }}")
     }

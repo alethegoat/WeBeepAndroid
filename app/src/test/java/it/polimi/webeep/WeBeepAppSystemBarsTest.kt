@@ -42,8 +42,7 @@ class WeBeepAppSystemBarsTest {
                 tokenProvider = tokenProvider,
                 themeSettings = theme,
                 splashGate = SplashGate { 0L },
-                sessionExpiryHandler = SessionExpiryHandler(tokenProvider, FakeAuthRepository()),
-                startAtLogin = false
+                sessionExpiryHandler = SessionExpiryHandler(tokenProvider, FakeAuthRepository())
             )
         }
     }
