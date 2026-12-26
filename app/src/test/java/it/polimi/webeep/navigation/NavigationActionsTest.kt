@@ -44,7 +44,7 @@ class NavigationActionsTest {
 
     @Test
     fun `a login callback keeps the screens underneath only while the session is expired`() {
-        mapOf(SessionState.EXPIRED to 2, SessionState.ACTIVE to 1, SessionState.LOGGED_OUT to 1).forEach { (state, screens) ->
+        mapOf(SessionState.EXPIRED to 2, SessionState.LOGGED_OUT to 1).forEach { (state, screens) ->
             val controller = NavTestSupport.newController(Dashboard)
 
             controller.navigateToLoginFor(state)
@@ -52,6 +52,16 @@ class NavigationActionsTest {
             assertTrue(controller.currentDestination!!.hasRoute<Login>())
             assertEquals(state.name, screens, controller.stack().size)
         }
+    }
+
+    @Test
+    fun `a login callback nobody asked for leaves an active session where it is`() {
+        val controller = NavTestSupport.newController(Dashboard)
+        controller.navigate(CourseDetail(3))
+
+        controller.navigateToLoginFor(SessionState.ACTIVE)
+
+        assertEquals(3, controller.currentBackStackEntry!!.toRoute<CourseDetail>().courseId)
     }
 
     @Test

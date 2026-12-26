@@ -8,6 +8,7 @@ class FakeSyncStateRepository : SyncStateRepository {
     override val lastCheckAt = MutableStateFlow<Long?>(null)
     var state = SyncState()
     var updateCount = 0
+    override var clearCount = 0
 
     override suspend fun read(): SyncState = state
 
@@ -19,6 +20,7 @@ class FakeSyncStateRepository : SyncStateRepository {
     }
 
     override suspend fun clear() {
+        clearCount++
         state = SyncState()
     }
 }
