@@ -4,6 +4,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-27
+
+Fixes to the sign-in and to what a logout leaves behind. Updating is recommended to everyone.
+
+It installs over 2.0.0 and keeps the sign-in, the courses, the downloads and the settings.
+
 ### Security
 
 - The sign-in page opens only in Chrome or in the default browser, never in another app that merely offers Custom Tabs.
@@ -207,7 +213,8 @@ First tagged version.
 
 - Background sync and notification channel are initialized at startup.
 
-[Unreleased]: https://github.com/alethegoat/WeBeepAndroid/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/alethegoat/WeBeepAndroid/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/alethegoat/WeBeepAndroid/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/alethegoat/WeBeepAndroid/compare/v1.2.0...v2.0.0
 [1.2.0]: https://github.com/alethegoat/WeBeepAndroid/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/alethegoat/WeBeepAndroid/compare/v1.0.1...v1.1.0
