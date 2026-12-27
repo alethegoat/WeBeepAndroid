@@ -17,14 +17,16 @@ concurrency:
   group: release-${{ inputs.tag || github.ref }}
   cancel-in-progress: false
 
+# Two jobs, so that no Gradle plugin or build dependency ever runs with the right to publish or to sign the provenance.
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
-      contents: write # create the release
-      id-token: write # sign the build provenance
-      attestations: write # store the build provenance
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version_name: ${{ steps.version.outputs.version_name }}
     steps:
       - name: Checkout the tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,6 +46,7 @@ jobs:
           # No Gradle cache: a signed release must not restore state written by other runs.
 
       - name: Resolve the tag and check it against versionName
+        id: version
         env:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
@@ -52,7 +55,7 @@ jobs:
           else
             TAG="$GITHUB_REF_NAME"
           fi
-          # Strict format before the value reaches GITHUB_ENV or any command line.
+          # Strict format before the value reaches GITHUB_OUTPUT or any command line.
           if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "::error::Tag must look like v1.2.3"
             exit 1
@@ -66,8 +69,8 @@ jobs:
             echo "::error::Tag $TAG does not match versionName $VERSION_NAME in app/build.gradle.kts. Bump versionName or tag v$VERSION_NAME."
             exit 1
           fi
-          echo "TAG=$TAG" >> "$GITHUB_ENV"
-          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
 
       - name: Decode the release keystore
         env:
@@ -75,12 +78,14 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          RELEASE_CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
         run: |
-          # Fail early: a missing secret must never fall back to a debug-signed release.
-          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+          # Fail early: a missing secret must never fall back to a debug-signed release, and the certificate is checked
+          # only after the build.
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD RELEASE_CERT_SHA256; do
             eval "value=\${$name}"
             if [ -z "$value" ]; then
-              echo "::error::Repository secret $name is empty or missing"
+              echo "::error::Repository secret or variable $name is empty or missing"
               exit 1
             fi
           done
@@ -95,32 +100,76 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon
 
-      - name: Verify the APK signature
+      - name: Delete the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Prepare release files
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          APK=$(ls app/build/outputs/apk/release/*.apk | head -n1)
+          mkdir release
+          cp app/build/outputs/apk/release/*.apk "release/WeBeep-${TAG}.apk"
+          cp app/build/outputs/bundle/release/*.aab "release/WeBeep-${TAG}.aab"
+
+      - name: Hand the files to the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: release/
+          if-no-files-found: error
+          retention-days: 1
+          # A second attempt of the same run replaces the files of the first.
+          overwrite: true
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read # download the files of the build job
+      contents: write # create the release
+      id-token: write # sign the build provenance
+      attestations: write # store the build provenance
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
+      VERSION_NAME: ${{ needs.build.outputs.version_name }}
+    steps:
+      # Only for CHANGELOG.md: nothing of the repository is built or run here.
+      - name: Checkout the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          persist-credentials: false
+
+      - name: Download the files of the build job
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --name release-files --dir release
+
+      # Here and not in the build job, where a compromised build could change the outcome.
+      - name: Check that the APK is signed with the release certificate
+        env:
+          RELEASE_CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
+        run: |
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
-          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK" > "$RUNNER_TEMP/certs.txt"
-          # Refuse to publish a debug-signed release.
-          if grep -q "CN=Android Debug" "$RUNNER_TEMP/certs.txt"; then
-            echo "::error::The APK is signed with the Android debug key, refusing to publish"
-            exit 1
-          fi
-          # Only the public certificate digest is printed.
-          CERT_SHA256=$(grep -m1 'certificate SHA-256 digest' "$RUNNER_TEMP/certs.txt" | sed 's/.*: //')
-          if [ -z "$CERT_SHA256" ]; then
-            echo "::error::No certificate SHA-256 digest found in apksigner output"
+          "$BUILD_TOOLS/apksigner" verify --print-certs "release/WeBeep-${TAG}.apk" > "$RUNNER_TEMP/certs.txt"
+          # Every signer, so a second one is refused too. keytool writes the digest in capitals and with colons.
+          CERT_SHA256=$(sed -n 's/.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/certs.txt" | sort -u)
+          EXPECTED=$(printf '%s' "$RELEASE_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          if [ -z "$EXPECTED" ] || [ "$CERT_SHA256" != "$EXPECTED" ]; then
+            echo "::error::The APK is not signed with the certificate in the variable RELEASE_CERT_SHA256, refusing to publish"
+            cat "$RUNNER_TEMP/certs.txt"
             exit 1
           fi
           echo "Signing certificate SHA-256: $CERT_SHA256"
           echo "CERT_SHA256=$CERT_SHA256" >> "$GITHUB_ENV"
 
-      - name: Prepare release files
+      - name: Write the checksums
         run: |
-          mkdir release
-          cp app/build/outputs/apk/release/*.apk "release/WeBeep-${TAG}.apk"
-          cp app/build/outputs/bundle/release/*.aab "release/WeBeep-${TAG}.aab"
-          (cd release && sha256sum "WeBeep-${TAG}.apk" "WeBeep-${TAG}.aab" > SHA256SUMS.txt)
-          cat release/SHA256SUMS.txt
+          cd release
+          sha256sum "WeBeep-${TAG}.apk" "WeBeep-${TAG}.aab" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       # Before publishing: a release without its proof of origin is not published.
       - name: Attest the build provenance
@@ -169,7 +218,3 @@ jobs:
               --notes-file notes.md \
               --verify-tag
           fi
-
-      - name: Delete the keystore
-        if: always()
-        run: rm -f "$RUNNER_TEMP/release.jks"

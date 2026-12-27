@@ -8,6 +8,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 - The sign-in page opens only in Chrome or in the default browser, never in another app that merely offers Custom Tabs.
 - Tokens are removed from saved links however they are written: in any case, escaped, in the fragment or inside the address of a redirect.
+- Releases and debug builds are published by a job of their own, so the build and its plugins never hold the right to publish or to sign the proof of origin. A release signed with any certificate other than the project's is refused.
 
 ### Fixed
 

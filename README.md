@@ -65,7 +65,7 @@ Releases after 1.2.0 also carry a signed proof of where they were built. With th
 gh attestation verify WeBeep-vX.Y.Z.apk --repo alethegoat/WeBeepAndroid
 ```
 
-Maintainers publish a release by pushing a tag `vX.Y.Z` that matches `versionName`, or by running the Release workflow manually for an existing tag. The workflow needs these repository secrets: `KEYSTORE_BASE64` (the keystore, base64-encoded), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`.
+Maintainers publish a release by pushing a tag `vX.Y.Z` that matches `versionName`, or by running the Release workflow manually for an existing tag. The workflow needs these repository secrets: `KEYSTORE_BASE64` (the keystore, base64-encoded), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. It also needs the repository variable `RELEASE_CERT_SHA256`, the SHA-256 of the signing certificate: an APK signed with any other certificate is not published.
 
 ### Build it yourself
 
@@ -161,7 +161,7 @@ Le release successive alla 1.2.0 hanno anche una prova firmata di dove sono stat
 gh attestation verify WeBeep-vX.Y.Z.apk --repo alethegoat/WeBeepAndroid
 ```
 
-I maintainer pubblicano una release facendo il push di un tag `vX.Y.Z` uguale a `versionName`, oppure lanciando a mano il workflow Release per un tag esistente. Il workflow richiede questi secret del repository: `KEYSTORE_BASE64` (il keystore codificato in base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS` e `KEY_PASSWORD`.
+I maintainer pubblicano una release facendo il push di un tag `vX.Y.Z` uguale a `versionName`, oppure lanciando a mano il workflow Release per un tag esistente. Il workflow richiede questi secret del repository: `KEYSTORE_BASE64` (il keystore codificato in base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS` e `KEY_PASSWORD`. Serve anche la variabile del repository `RELEASE_CERT_SHA256`, lo SHA-256 del certificato di firma: un APK firmato con un altro certificato non viene pubblicato.
 
 ### Compilazione manuale
 

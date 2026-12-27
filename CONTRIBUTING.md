@@ -113,5 +113,5 @@ Release builds need a keystore and fail without one. Set `KEYSTORE_FILE`, `KEYST
 ## Releases
 
 1. Bump `versionName` and `versionCode` in `app/build.gradle.kts` (Android refuses an update whose code is not higher), update both in the README and move the `## [Unreleased]` entries of [CHANGELOG.md](CHANGELOG.md) under a `## [x.y.z]` heading.
-2. Push a tag `vX.Y.Z` that matches `versionName`. The Release workflow builds the signed APK and AAB, attests their build provenance and publishes them with the changelog section as notes. To rebuild an existing tag, run the workflow manually with that tag.
-3. The repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` must be set. The workflow fails if any is empty or if the APK is debug-signed.
+2. Push a tag `vX.Y.Z` that matches `versionName`. The Release workflow builds the signed APK and AAB in one job; a second one, which runs no code of the build, checks the certificate, attests their build provenance and publishes them with the changelog section as notes. To rebuild an existing tag, run the workflow manually with that tag.
+3. The repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` must be set, and so must the repository variable `RELEASE_CERT_SHA256` (the SHA-256 of the signing certificate, as the notes of every release show it). The workflow fails if any is empty or if the APK is signed with another certificate.
